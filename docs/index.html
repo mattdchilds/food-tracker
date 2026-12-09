@@ -67,6 +67,7 @@ button,.card,.preset-chip,.cmp-card{touch-action:manipulation}
 #recompute-banner{display:flex;align-items:center;gap:8px;padding:8px 20px calc(8px + env(safe-area-inset-bottom));font-size:12px;font-weight:600;border-top:2px solid var(--warn);background:var(--warn-lt);color:var(--warn);position:fixed;bottom:0;left:0;right:0;z-index:200}
 #recompute-banner.computing{border-color:var(--primary);background:var(--primary-lt);color:var(--primary)}
 #recompute-banner.hidden{display:none}
+a.btn{text-decoration:none}
 .btn{padding:5px 12px;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:12px;font-weight:700;cursor:pointer;transition:background .15s,border-color .15s;white-space:nowrap}
 .btn:hover{background:var(--bg)}
 .btn.pri{background:var(--primary);color:#fff;border-color:var(--primary)}.btn.pri:hover{background:#1d4ed8}
@@ -209,6 +210,7 @@ select:disabled{opacity:.6;cursor:not-allowed}
       <button class="btn" id="btn-settings">⚙ Goals</button>
       <button class="btn" id="btn-tabs">⊞ Tabs</button>
       <button class="btn" id="btn-compare">⚔ Compare</button>
+      <a class="btn" id="btn-todos" href="https://desktop.tail595cdb.ts.net:8444/?app=meals" target="_blank" rel="noopener" title="Report something to fix or change: opens the to-do page on the PC (Tailscale on)">✅ To-dos</a>
       <button class="btn" id="btn-reset">↺ Reset Day</button>
     </div>
   </div>

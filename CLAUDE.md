@@ -2,9 +2,11 @@
 
 ## Working agreements
 
-**Todos live in `todo.txt`.** When a todo is done, **delete the line**. Do not
-rewrite it as `[DONE]`, do not keep a changelog there — the file is a queue, not
-a log. When everything is finished the file is empty. (Git history is the log.)
+**Todos live in the phone inbox** (`I:/todo-inbox` on the PC, not in this repo).
+`python I:/todo-inbox/todo.py` prints this project's queue, top first; when a todo is
+done, `python I:/todo-inbox/todo.py done ID "what came of it"` takes it off. The user
+adds to it from the app's ✅ To-dos button (a link to the inbox's page over Tailscale).
+It is a queue, not a log. (Git history is the log.)
 
 **Always push when you're finished.** The app is served to the user's phone from
 GitHub Pages, so work that isn't pushed doesn't exist. Commit and `git push` at
