@@ -112,11 +112,12 @@ A goal is never relaxed by a bespoke number. Every goal has a **fixed step**
   same size no matter how far the day is already relaxed. Passing an
   already-relaxed copy from `effGoals()` into `relaxStep`/`effRange` would
   double-count — don't.
-- `S.relaxScore` is the day's score: the **high-water mark** of total steps
-  held at once (`applyRelaxSteps`). **0 is a perfect day.** Loosen → tighten →
-  loosen again never charges the same rung twice, but a rung once needed stays
-  on the books: `autoUnrelax()` and "Restore goals" give steps back without
-  refunding the score.
+- The day's score (the 🔓 chip) is the steps **held right now**,
+  `totalSteps(S.relaxSteps)`; there is no separate score field. **0 is a perfect
+  day.** Try a food, back it out, and once `autoUnrelax()` or "Restore goals"
+  gives the rung back the score drops with it (the user's ask, to-do 5108; it was
+  a high-water mark until 2026-12-14). `saveDayState()` writes the held total as
+  `relaxScore` so `HIST` keeps what the day ended on.
 - The score is read **per day**, not as a running total: `weekRelaxDays()` gives
   the window's days oldest→newest with each day's score, the week strip prints
   that number inside each day's pip, and `weekRelaxAvg()` — the one weekly figure
@@ -130,9 +131,12 @@ Two paths produce a relaxation, both returning `{goalId: totalSteps}`:
    `bump(gid, slack, rel)` converts the raw slack a goal is short by into whole
    rungs via `stepsForSlack`. Can under-relax; the exact solver re-runs after.
 2. `searchJointRelax(f, tok)` — when goals conflict only in combination.
-   Probes the exact solver with uniform rungs from `RELAX_LADDER = [1,2,3,5,8,13]`,
-   then drops goals that weren't needed and steps survivors back a rung. One
-   worker run per probe.
+   Probes the exact solver with uniform rungs from `RELAX_LADDER` (1, 2, 3, 5, 8,
+   … 233) across **every** enabled goal, calories included and tried first for
+   removal, then drops goals that weren't needed and steps survivors back a rung.
+   One worker run per probe. Calories were once left out, so a plate already over
+   the window had no fix and showed the dead-end message (to-do b417); the top
+   rungs are loose enough that the plate eaten is itself a finished day.
 
 **Relaxation is symmetric.** `autoUnrelax()` is the mirror of `autoRelax()`:
 when the exact solver reports the day *can* finish (`incFeas.count > 0`, even

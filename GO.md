@@ -37,6 +37,19 @@ Candidate free-time work, one line each.
 
 Newest first: date, item, what came of it.
 
+- **2026-12-14 — to-dos 5108 and b417, the 🔓 score and the dead-end message.** 5108: the
+  score is now the rungs held right now (`totalSteps(S.relaxSteps)`), not a high-water mark, so
+  trying a food and backing out leaves it at 0; `S.relaxScore` is gone, the day key still saves
+  the held total for `HIST`. b417: `searchJointRelax` left calories out, so a plate already over
+  the window had no fix and showed "Even relaxing every goal can't finish today"; calories now
+  join the search (tried first for removal) and the ladder runs on to 233. Proof, headless
+  Chrome against HEAD and the edit: two burritos (2100 cal against 1900±50) gave the old
+  message on HEAD, and on the edit auto-relaxed calories +3 and health +1 (the burrito's .55
+  health is under the .6 floor, so that rung is real); relaxing protein 3 on one oatmeal and
+  letting autoUnrelax hand it back left the chip at 3 on HEAD, 0 on the edit. Leads to: the
+  dead-end message can still appear in principle (a probe the worker cannot finish), never
+  seen.
+
 - **2026-12-14 — to-do 282e, automatic calorie goal.** Shipped: ⚖ Weight (weigh-in log,
   estimated weight, chart, settings) and 🌙 Ate extra to sleep. The estimate is a two-state
   Kalman filter (weight, maintenance burn) over weigh-ins and each finished day's logged

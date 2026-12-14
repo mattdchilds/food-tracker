@@ -368,7 +368,6 @@ let S = {
   excluded: {},
   trackingMode: false,
   relaxSteps: {},       // goalId→# of fixed relaxation steps taken today (see relaxStep)
-  relaxScore: 0,        // total relaxation steps today (cumulative; restore doesn't undo)
 };
 
 let _computing    = false;
@@ -1095,7 +1094,6 @@ function loadDayState(){
   S.excluded     = day.excluded     || {};
   S.trackingMode = day.trackingMode || false;
   S.relaxSteps   = day.relaxSteps   || {};
-  S.relaxScore   = day.relaxScore   || 0;
   S.temp         = Array.isArray(day.temp) ? day.temp : [];
 }
 
@@ -1130,7 +1128,7 @@ function saveState(){
   saveLibraryToFile();
 }
 function saveDayState(){
-  LS.set(dayKeyFor(S.dayDate||todayStr()), {servings:S.servings, exCals:S.exCals, insomnia:S.insomnia||0, calGoal:S.goals.find(g=>g.id==='cal')?.goal, excluded:S.excluded, trackingMode:S.trackingMode, relaxSteps:S.relaxSteps||{}, relaxScore:S.relaxScore||0, temp:S.temp||[]});
+  LS.set(dayKeyFor(S.dayDate||todayStr()), {servings:S.servings, exCals:S.exCals, insomnia:S.insomnia||0, calGoal:S.goals.find(g=>g.id==='cal')?.goal, excluded:S.excluded, trackingMode:S.trackingMode, relaxSteps:S.relaxSteps||{}, relaxScore:totalSteps(S.relaxSteps), temp:S.temp||[]});
 }
 
 // ═══════════════════════════════════════════════
@@ -1380,7 +1378,7 @@ function finalizeHistory(){
       exCals: day.exCals || 0,
       insomnia: day.insomnia || 0,
       calGoal: day.calGoal || 0,
-      relaxScore: day.relaxScore || 0,
+      relaxScore: day.relaxSteps ? totalSteps(day.relaxSteps) : (day.relaxScore || 0), // older keys stored a high-water mark
       completionPct: completionPctFor(day),
     };
     changed = true;
@@ -1471,7 +1469,7 @@ function weekRelaxDays(){
   return weekWindowDates().reverse().map(d=>({
     date : d,
     today: d===today,
-    score: d===today ? (S.relaxScore||0) : (HIST[d]?.relaxScore||0),
+    score: d===today ? totalSteps(S.relaxSteps) : (HIST[d]?.relaxScore||0),
     pct  : d===today ? null : (HIST[d]?.completionPct||0)
   }));
 }
@@ -2787,17 +2785,15 @@ function goalsWithSteps(steps){
 function effGoals(){ return goalsWithSteps(S.relaxSteps||{}); }
 
 // Applies a {goalId: totalSteps} relaxation. Steps never decrease here —
-// autoUnrelax() / "Restore goals" take them back — and the day's score is the
-// HIGH-WATER MARK of total steps held at once, so loosening, tightening and
-// loosening again doesn't charge the same rung twice, while a rung once needed
-// stays on the books even after it's given back.
+// autoUnrelax() / "Restore goals" take them back. The day's score is simply the
+// steps held RIGHT NOW (totalSteps(S.relaxSteps)): try a food, back it out, and
+// once the rung is given back the score drops with it.
 function applyRelaxSteps(steps){
   const next={...(S.relaxSteps||{})};
   for(const [gid,n] of Object.entries(steps)){
     if(n>(next[gid]||0)) next[gid]=n;
   }
   S.relaxSteps=next;
-  S.relaxScore=Math.max(S.relaxScore||0, totalSteps(next));
 }
 function totalSteps(steps){ return Object.values(steps||{}).reduce((a,b)=>a+(b||0),0); }
 
@@ -2859,9 +2855,10 @@ function renderStats(st){
   document.getElementById('stats-row').innerHTML=html;
   document.getElementById('goals-badge').classList.toggle('show', allGoalsMet(sums,avgs));
   const rs=document.getElementById('relax-score');
-  rs.textContent='🔓 '+(S.relaxScore||0);
-  rs.title=(S.relaxScore||0)+' goal-relaxation step'+(S.relaxScore===1?'':'s')+' today — 0 is a perfect day';
-  rs.classList.toggle('bad',(S.relaxScore||0)>0);
+  const score=totalSteps(S.relaxSteps);
+  rs.textContent='🔓 '+score;
+  rs.title=score+' goal-relaxation step'+(score===1?'':'s')+' held right now — 0 is a perfect day';
+  rs.classList.toggle('bad',score>0);
 }
 
 function makeCard(f, feas, ppcRange, relaxCache, repeatTags){
@@ -3029,14 +3026,16 @@ function enterTrackingMode(){
 // When no single per-goal bound fails (relaxNeededFor returns empty changes)
 // the exact solver still says the food doesn't fit: the goals conflict in
 // combination. Rather than punting to free tracking, probe the exact solver
-// with progressively larger uniform relaxations of every non-cal goal until
-// the food becomes feasible, then shrink the winning set: restore goals that
+// with progressively larger uniform relaxations of every goal, calories
+// included, until the food becomes feasible, then shrink the winning set: restore goals that
 // weren't needed, and step the survivors back one rung. Each probe costs one
 // worker run (same work as the recompute after any tap), so the whole search
 // finishes while the dialog is open.
 // Rungs are step COUNTS, so whatever the search lands on is a value the user
 // could have dialed in by hand — no bespoke thresholds.
-const RELAX_LADDER=[1,2,3,5,8,13];
+// It climbs far: loose enough, the plate already eaten is itself a finished
+// day, so the top rungs exist to make "can't finish today" not happen.
+const RELAX_LADDER=[1,2,3,5,8,13,21,34,55,89,144,233];
 let _relaxWorker=null, _relaxResolve=null, _relaxSearchTok=null;
 let _autoRelaxHash=null, _autoRelaxFailed=false; // see autoRelax()
 let _autoUnrelaxHash=null; // see autoUnrelax()
@@ -3070,14 +3069,16 @@ function exactFeasWithGoals(goals, foodId){
   });
 }
 
-// Returns {changes,deg} like relaxNeededFor, or null if even relaxing every
-// non-cal goal to nothing doesn't make the food fit (or the search was
+// Returns {changes,deg} like relaxNeededFor, or null if even the top rung on
+// every goal doesn't make the food fit (or the search was
 // cancelled). tok must stay === _relaxSearchTok for the search to continue.
 // f=null searches for the relaxation that unsticks the CURRENT state instead
 // of one that admits an extra serving of f.
 async function searchJointRelax(f, tok, onTick){
   const cur=S.relaxSteps||{};
-  const cands=S.goals.filter(g=>g.enabled!==false&&g.id!=='cal'&&g.type!=='range');
+  // Calories first, so phase 2 tries to hand the calorie window back before
+  // any other goal: a day stuck over its window is fixed by widening it.
+  const cands=S.goals.filter(g=>g.enabled!==false).sort((a,b)=>(b.id==='cal')-(a.id==='cal'));
   if(!cands.length) return null;
   let runs=0;
   const feas=async ch=>{
@@ -3189,7 +3190,7 @@ function openRelaxDialog(f, info){
       const p=document.getElementById('relax-joint');
       if(!p) return; // dialog replaced/closed meanwhile
       if(!res||!Object.keys(res.changes).length){
-        p.textContent='Even relaxing every other goal doesn\'t make it fit — the calorie window itself can\'t be completed with it. You can still add it with free tracking.';
+        p.textContent='Even relaxing every goal doesn\'t make it fit. You can still add it with free tracking.';
         return;
       }
       const many=Object.keys(res.changes).length>1;
@@ -3242,7 +3243,7 @@ function autoRelax(banner){
 // food was removed, a mis-tap undone, or the earlier estimate over-relaxed).
 // Each relaxed goal is stepped down one rung at a time while a valid completion
 // still exists — one worker probe per rung tried. Keyed to the state+steps so it
-// runs once per state; the score is a high-water mark, so nothing is refunded.
+// runs once per state; the score is the steps held, so it drops with them.
 function autoUnrelax(){
   const h=incFeasHash()+'|'+JSON.stringify(S.relaxSteps||{});
   const overlayOpen=!document.getElementById('overlay').classList.contains('h');
@@ -4076,7 +4077,7 @@ function endDayNow(){
 // ── Reset Day ─────────────────────────────────
 function resetDay(){
   if(!confirm('Clear all eaten foods for today?')) return;
-  S.servings={}; S.exCals=0; S.insomnia=0; S.temp=[]; S.excluded={}; S.trackingMode=false; S.relaxSteps={}; S.relaxScore=0;
+  S.servings={}; S.exCals=0; S.insomnia=0; S.temp=[]; S.excluded={}; S.trackingMode=false; S.relaxSteps={};
   cancelIncFeas();
   S.incFeas=null;
   document.getElementById('ex-input').value='';
