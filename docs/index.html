@@ -1631,7 +1631,7 @@ function varietyWorkerCtx(goals){
 const BODY = {LB_CAL:3500, SD_SCALE:2, SD_LOG:200, SD_NOLOG:500, SD_PRIOR:250, SD_DRIFT:8,
               HABIT:0.15, HABIT_DAYS:14, LOGGED:0.45, SLEW:20, KEEP:365,
               SNACK_DAYS:28, SNACK_CAP:100, CHART_DAYS:120};
-const BODY_DEF = {on:false, heightIn:0, age:0, sex:'m', activity:1.2, rate:1.25, floor:1500, snack:300,
+const BODY_DEF = {on:false, heightIn:0, age:0, sex:'m', activity:1.25, rate:1.25, floor:1500, snack:300,
                   weights:[], days:{}, goal:0, goalDate:'', band:null};
 function normBody(b){
   const o={...BODY_DEF, ...(b&&typeof b==='object'?b:{})};
@@ -1913,7 +1913,7 @@ function openBodyModal(){
         <div class="fg"><label>Sex <small style="color:var(--muted);font-weight:400">(for the formula)</small></label><select name="sex"><option value="m"${b.sex!=='f'?' selected':''}>Male</option><option value="f"${b.sex==='f'?' selected':''}>Female</option></select></div>
       </div>
       <div class="fg"><label>Everyday activity <small style="color:var(--muted);font-weight:400">(not counting exercise you log)</small></label>
-        <select name="activity">${opt([[1.2,'Mostly sitting'],[1.3,'Sitting, with regular walks and chores'],[1.45,'On my feet much of the day'],[1.6,'Physical work most of the day']],b.activity)}</select></div>
+        <select name="activity">${opt([[1.2,'Mostly sitting'],[1.25,'Mostly sitting, some walks and chores'],[1.3,'Sitting, with regular walks and chores'],[1.45,'On my feet much of the day'],[1.6,'Physical work most of the day']],b.activity)}</select></div>
       <div class="fg"><label>Pace</label>
         <select name="rate">${opt([[0,'Hold my weight'],[0.5,'Lose 0.5 lb a week (gentle)'],[0.75,'Lose 0.75 lb a week'],[1,'Lose 1 lb a week (moderate)'],[1.25,'Lose 1.25 lb a week (moderately aggressive)'],[1.5,'Lose 1.5 lb a week (aggressive)']],b.rate)}</select></div>
       <div class="body-grid">
