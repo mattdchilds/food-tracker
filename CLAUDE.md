@@ -150,6 +150,53 @@ Only a genuinely unfixable state (even full relaxation can't finish the day)
 shows a message. `_autoRelaxHash` keys the attempt to `incFeasHash()` so it runs
 once per state; `cancelRelaxSearch()` resets it so a cancelled search retries.
 
+## Automatic calorie goal  (⚖ Weight)
+
+`S.body` holds a profile, the weigh-ins, and its own per-day calorie log; when
+`body.on`, the calorie goal's **target** (`g.goal`) is written by the app instead
+of by hand. Range, relaxation steps and everything downstream are untouched —
+the solver just sees a different number.
+
+- **Estimate.** `bodyFilter(b, today)` is a two-state Kalman filter over calendar
+  days from the first weigh-in: `w` true weight (lb), `T` maintenance burn
+  *before logged exercise* (cal/day). A finished day moves `w` by
+  `(eaten − exCals − T)/3500`; a weigh-in pulls both states toward the scale.
+  The prior for `T` is Mifflin-St Jeor × an everyday-activity factor
+  (`bodyPrior`); the noise constants live in `BODY` and say what each one blurs.
+  It is a pure function of `S.body`: `node tools/body-sim.js` pulls it out of
+  the HTML and runs it against simulated dieters. Run that before changing a
+  constant — what has to hold is the last column (weight actually lost per week
+  lands on the chosen pace, sloppy logging included), and that the goal does not
+  climb when nothing is logged.
+- **Unlogged days.** A day counts as logged when its calories reach
+  `BODY.LOGGED × T`. Otherwise it is assumed to look like recent logged days
+  (`habit`), so never-logged food gets absorbed into `T` and the goal still
+  produces the intended loss. With no recent log at all the day is weight-neutral
+  and teaches `T` nothing (the `a=0` branch) — without that, weight lost during a
+  stretch of no logging reads as a fast metabolism and the goal runs away upward.
+  Runs of unlogged days widen the weight variance quadratically (`gap`).
+- **Target.** `bodyEstimate()` = `T − rate·3500/7 − sleep-snack set-aside`, to
+  the nearest 10, never under `body.floor`. `applyAutoGoal()` settles it **when
+  a day starts** and re-asserts it on launch and after the library file loads.
+  It may move at most `BODY.SLEW` cal per day from the previous day's (`band`),
+  and a weigh-in logged after eating never changes today's target — a goal that
+  shifts under food already eaten can strand the day and charge a relaxation.
+  Saving the profile clears `goal/goalDate/band`, which makes the next call a jump.
+- **`body.days`** (`{r,e,g,i}` per date) is filled by `syncBodyDays()` at the end
+  of `finalizeHistory()`, whether or not the feature is on. It exists because
+  `HIST` prunes at 60 days and re-prices from the current library; the weight
+  model needs a year of calories frozen as eaten.
+- **🌙 Ate extra to sleep** sets `S.insomnia` (day state) to `body.snack` cal of
+  room **above** the calorie window only: `calHi(g)` → `applySteps` puts it on
+  the solver's copy as `hi`, and the worker, DP fallback, `relaxNeededFor`,
+  `allGoalsMet` and `precompHash` all read it there. Not a relaxation, no score.
+  The night is recorded (`HIST.insomnia` → `days[d].i`) and `sleepSnackInfo`
+  takes its average cost off every day's target, capped, so the occasional snack
+  is paid for in advance.
+- Weigh-ins can't be recomputed, so `body` rides in the library file and the
+  JSON export — but `applyLibrary` only adopts a file's copy when this browser
+  has no weigh-ins. No personal numbers belong in the source: the repo is public.
+
 ## Day boundary
 
 Dates are **local** calendar days (`localDateStr`; the old `toISOString` keys
@@ -195,7 +242,7 @@ edit instead of dropping it.
 ## Persistence
 
 - **localStorage** is the source of truth (`mpv7_` prefix via `lk()`): library
-  (goals/overrides/custom/categories), per-day state (`day_YYYY-MM-DD`), `hist`,
+  (goals/overrides/custom/categories), per-day state (`day_YYYY-MM-DD`), `hist`, `body`,
   `precomp`.
 - **IndexedDB** (`mpv7-lib`) stores only the File System Access handle.
 - `initPersistentStorage()` requests `navigator.storage.persist()` once at
@@ -212,7 +259,7 @@ edit instead of dropping it.
   when `writeLibraryFile()` has an actual change to push out, carries a "Not now"
   (`_reauthMuted`, session-scoped), and the status plus a Re-authorize button
   live in 📚 Library. `reauthLibFile(handle, action)` is the one re-grant path.
-- Day state is ephemeral by design: `servings`, `exCals`, `excluded`,
+- Day state is ephemeral by design: `servings`, `exCals`, `insomnia`, `excluded`,
   `trackingMode`, `relaxSteps`, `relaxScore`, `temp` foods.
 
 ## AI assistant
@@ -223,6 +270,9 @@ variety is on). The system prompt embeds the enabled goals, the whole library,
 and what's been eaten.
 
 ## Testing
+
+`node tools/body-sim.js` checks the weight/maintenance estimator (see Automatic
+calorie goal). Everything else:
 
 No harness exists, but headless Chrome is a good one. The pattern used so far:
 copy `docs/index.html` to the scratchpad, inject a `<script>` before `</body>`

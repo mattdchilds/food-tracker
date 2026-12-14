@@ -1,0 +1,72 @@
+// Simulated dieters for the weight/maintenance estimator in docs/index.html.
+//   node tools/body-sim.js
+// Pulls BODY, bodyPrior and bodyFilter straight out of the app (no copy to keep
+// in step), feeds them a synthetic person whose true burn the estimator is not
+// told, and has that person log whatever target the estimator produces. What
+// matters is the last column: the weight actually lost per week over weeks 9-16
+// should sit near the chosen pace whatever the true burn is.
+'use strict';
+const fs = require('fs'), path = require('path');
+const html = fs.readFileSync(path.join(__dirname, '..', 'docs', 'index.html'), 'utf8');
+const a = html.indexOf('const BODY = {'), z = html.indexOf('// Copy each finalized day');
+if (a < 0 || z < a) throw new Error('estimator not found in docs/index.html');
+const addDays = (ds, n) => new Date(Date.parse(ds + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+const { BODY, bodyPrior, bodyFilter } =
+  new Function('addDays', html.slice(a, z) + '\nreturn {BODY, bodyPrior, bodyFilter};')(addDays);
+
+let seed = 1;
+const rnd = () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
+const gauss = () => { let u = 0; for (let i = 0; i < 12; i++) u += rnd(); return u - 6; };
+
+// under: share of calories never logged. weekendSkip: weekends unlogged and 400 over.
+function sim({ trueT0, weeks = 16, weighEvery = 3.5, under = 0, weekendSkip = false, noLog = false, scaleSd = 1.5, rate = 1.25, floor = 1500, s = 1 }) {
+  seed = s;
+  const b = { heightIn: 68, age: 40, sex: 'm', activity: 1.3, weights: [], days: {} };
+  const k = 4.536 * b.activity, W0 = 185;
+  let w = W0, d = '2030-01-01', next = weighEvery, goal = null, w8 = 0, jump = 0, lo = 1e9, hi = 0;
+  b.weights.push({ d, lb: Math.round((w + gauss() * scaleSd) * 10) / 10 });
+  for (let day = 0; day < weeks * 7; day++) {
+    const est = bodyFilter(b, d);
+    const target = Math.max(floor, Math.round((est.T - rate * BODY.LB_CAL / 7) / 10) * 10);
+    const g = goal === null ? target : Math.max(goal - BODY.SLEW, Math.min(goal + BODY.SLEW, target));
+    if (goal !== null) jump = Math.max(jump, Math.abs(g - goal));
+    goal = g; lo = Math.min(lo, g); hi = Math.max(hi, g);
+    // What goes into the app follows the target (the planner sees to that); what
+    // is really eaten is that plus whatever never gets logged.
+    const weekend = day % 7 >= 5, logged = goal + gauss() * 120;
+    const eat = logged / (1 - under) + (weekend && weekendSkip ? 400 : 0);
+    if (!noLog && !(weekend && weekendSkip)) b.days[d] = { r: Math.round(logged), e: 0 };
+    w += (eat - (trueT0 + k * (w - W0))) / BODY.LB_CAL;
+    d = addDays(d, 1);
+    if (day + 1 >= next) { b.weights.push({ d, lb: Math.round((w + gauss() * scaleSd) * 10) / 10 }); next += weighEvery * (0.6 + 0.8 * rnd()); }
+    if (day + 1 === 56) w8 = w;
+  }
+  const e = bodyFilter(b, d);
+  return { late: (w8 - w) / (weeks - 8), errT: e.T - (trueT0 + k * (w - W0)), errW: e.w - w, jump, lo, hi, prior: bodyPrior(b, W0) };
+}
+
+function mc(label, opts, n = 200) {
+  const rs = []; for (let s = 1; s <= n; s++) rs.push(sim({ ...opts, s: s * 7919 }));
+  const col = f => rs.map(f).sort((x, y) => x - y), mean = v => v.reduce((x, y) => x + y) / v.length;
+  const late = col(r => r.late), eT = col(r => r.errT), eW = col(r => Math.abs(r.errW));
+  console.log(label.padEnd(46) +
+    `burn err ${String(Math.round(mean(eT))).padStart(5)}  |wt err| ${mean(eW).toFixed(1)}  goal ${Math.min(...rs.map(r => r.lo))}-${Math.max(...rs.map(r => r.hi))}` +
+    `  max step ${Math.max(...rs.map(r => r.jump))}  lost/wk ${mean(late).toFixed(2)} (p5 ${late[Math.floor(n * .05)].toFixed(2)}, p95 ${late[Math.floor(n * .95)].toFixed(2)})`);
+  return mean(late);
+}
+
+console.log(`pace 1.25 lb/wk, formula says ${Math.round(sim({ trueT0: 2400 }).prior)} cal/day\n`);
+const fails = [];
+for (const T of [1950, 2150, 2350, 2550]) for (const we of [3.5, 10]) {
+  const r = mc(`true burn ${T}, weigh-in every ~${we} d`, { trueT0: T, weighEvery: we, floor: 0 });
+  if (Math.abs(r - 1.25) > 0.15) fails.push(`true burn ${T}/${we}d lost ${r.toFixed(2)}/wk`);
+}
+const sloppy = mc('10% never logged, weekends unlogged +400', { trueT0: 2500, under: .1, weekendSkip: true, floor: 0 });
+if (Math.abs(sloppy - 1.25) > 0.15) fails.push(`sloppy logging lost ${sloppy.toFixed(2)}/wk`);
+mc('formula 650 too low (true burn 2900), ~10 d', { trueT0: 2900, weighEvery: 10, floor: 0 });
+mc('very noisy scale (sd 3 lb)', { trueT0: 2300, scaleSd: 3, floor: 0 });
+const none = sim({ trueT0: 2100, noLog: true, floor: 0 });
+console.log(`no calorie logs at all: goal stays ${none.lo}-${none.hi} (must not climb), weight err ${none.errW.toFixed(1)} lb`);
+if (none.hi - none.lo > 20) fails.push('goal moved with no calorie logs');
+console.log(fails.length ? '\nFAIL: ' + fails.join('; ') : '\nOK: achieved loss within 0.15 lb/wk of the pace wherever the formula starts within ~300 cal of the truth');
+process.exit(fails.length ? 1 : 0);

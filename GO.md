@@ -6,10 +6,50 @@ Written by `/go` sessions (`.claude/skills/go/SKILL.md`). Matthew's own queue is
 
 What waits on your eyes or a decision. Delete an entry once answered.
 
+- **Start the automatic calorie goal (1 minute, on the phone).** Open the app, scroll the top
+  button row to **⚖ Weight**, enter height, age, sex and today's weigh-in, press Save. The
+  target appears at once and the Calories bar gets a small "auto" tag. To judge: is the first
+  target one you can live on? It starts from "mostly sitting" and 1.25 lb a week, and will not
+  go below the "Lowest target allowed" field (1500 as shipped), so the opening number may well
+  be that floor. The pace and the floor are both in the same dialog. Age and sex are asked
+  because the formula needs them and I did not have them.
+- **🌙 Ate extra to sleep: is 300 the right size?** The button (next to exercise Presets) gives
+  300 cal of room above the day's window with no relaxation step, and the goal then sets aside
+  the average cost of those nights. Change the number in ⚖ Weight if your usual snack is
+  bigger or smaller. Ten seconds.
+- **Proposal: keep the weigh-ins on the PC over Tailscale.** Today they live in the phone's
+  browser storage and nowhere else (phones cannot link the library file; the only copy out is
+  📚 Library → Export). A small endpoint beside the to-do inbox could take a copy every time
+  the app saves and hand it back after a reinstall. It needs a new `tailscale serve` port and
+  a service that starts with the PC, so I did not set it up unasked. To judge: do you want
+  it? If yes, add a to-do saying so.
+
 ## Menu
 
 Candidate free-time work, one line each.
 
+- `storePrecomp` files a finished precompute under the hash of the state it finishes in, not the one it started from: a goal change mid-run (a library file load at launch is one) could cache plans for the wrong goals. Reproduce, then capture the hash at start as `startIncFeasCompute` does.
+- The weight chart is only checked by screenshot at 500px; look at it on a real phone-width viewport once there are a few weigh-ins (headless Chrome will not go under 500px wide).
+- A chart or line in ⚖ Weight for calories logged per day against the target, from `body.days`: the data is already kept.
+- The estimator ignores today's food until the day finalizes; a weigh-in taken the morning after a big untracked day reads as scale noise. Fine so far, worth a second look once real data exists.
+
 ## Done and dead ends
 
 Newest first: date, item, what came of it.
+
+- **2026-12-14 — to-do 282e, automatic calorie goal.** Shipped: ⚖ Weight (weigh-in log,
+  estimated weight, chart, settings) and 🌙 Ate extra to sleep. The estimate is a two-state
+  Kalman filter (weight, maintenance burn) over weigh-ins and each finished day's logged
+  calories; the target is burn minus the pace's deficit minus a set-aside for sleep-snack
+  nights, settled each morning and moved at most 20 cal a day. Proof: `node tools/body-sim.js`
+  (simulated dieters lose 1.17 to 1.32 lb a week against a 1.25 pace across true burns 300
+  either side of the formula, 1.25 with 10% never logged and weekends unlogged; the goal does
+  not move when nothing is logged), and 41 checks in headless Chrome against the built page
+  (goal maths, day rollover into the calorie log, library-file rules, and the real solver
+  admitting exactly the foods that fit under the extra room, with no relaxation charged).
+  Dead ends on the way, so nobody repeats them: assuming an unlogged day was eaten at
+  maintenance made lost weight look like a fast metabolism and the goal climbed until the loss
+  stopped (fixed: with no recent log the day teaches the burn nothing); treating unlogged days
+  as independent noise left the weight estimate 2 lb behind the scale after a gap (fixed: a
+  run's variance grows with its square); an unsmoothed target jumped up to 250 cal on one
+  weigh-in (fixed: the 20-a-day limit). Leads to: the three For Matthew entries above.
