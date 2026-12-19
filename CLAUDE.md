@@ -186,7 +186,7 @@ the solver just sees a different number.
   and teaches `T` nothing (the `a=0` branch) — without that, weight lost during a
   stretch of no logging reads as a fast metabolism and the goal runs away upward.
   Runs of unlogged days widen the weight variance quadratically (`gap`).
-- **Target.** `bodyEstimate()` = `T − rate·3500/7 − sleep-snack set-aside`, to
+- **Target.** `bodyEstimate()` = `T − rate·3500/7`, to
   the nearest 10, never under `body.floor`. `applyAutoGoal()` settles it **when
   a day starts** and re-asserts it on launch and after the library file loads.
   It may move at most `BODY.SLEW` cal per day from the previous day's (`band`),
@@ -203,8 +203,11 @@ the solver just sees a different number.
   plan and settled target never see it (the user's ask, to-do ba96; until
   2026-12-19 it was room above today's window). `bodyFilter` counts `x` as eaten
   on top of whatever the day otherwise is (logged, habit or neutral) and keeps
-  it out of `habit`; `sleepSnackInfo` takes the nights' average cost off every
-  later day's target, capped, so the pace still holds. A second tap removes it.
+  it out of `habit`. **The snack is written off as a loss**: nothing takes it
+  back out of a later target (the user's decision, 2026-12-19; a set-aside that
+  did so was removed). Counting it is what makes that true — an unmarked snack
+  is absorbed into `T` like any unlogged food and the target quietly comes down
+  to repay it. A second tap removes it.
   `x` is the one field written after a day is frozen: a date can hold `x` alone
   (yesterday never tracked), and `syncBodyDays` keeps it when the day's food
   arrives later.

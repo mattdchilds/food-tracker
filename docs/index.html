@@ -1627,8 +1627,7 @@ function varietyWorkerCtx(goals){
 //   SD_PRIOR  cal  the height/weight/age formula vs this person's real burn
 //   SD_DRIFT  cal  how far the real burn may wander per day
 const BODY = {LB_CAL:3500, SD_SCALE:2, SD_LOG:200, SD_NOLOG:500, SD_PRIOR:250, SD_DRIFT:8,
-              HABIT:0.15, HABIT_DAYS:14, LOGGED:0.45, SLEW:20, KEEP:365,
-              SNACK_DAYS:28, SNACK_CAP:100, CHART_DAYS:120};
+              HABIT:0.15, HABIT_DAYS:14, LOGGED:0.45, SLEW:20, KEEP:365, CHART_DAYS:120};
 const BODY_DEF = {on:false, heightIn:0, age:0, sex:'m', activity:1.25, rate:1.25, floor:1500, snack:300,
                   weights:[], days:{}, goal:0, goalDate:'', band:null};
 function normBody(b){
@@ -1661,6 +1660,8 @@ function bodyPrior(b, lb){
 // teaches T nothing: a stretch without logs must not be read as a fast metabolism.
 // A sleep snack (x) is eaten on top of whichever of those the day is, and is
 // kept out of `habit`: it is the exception, not what a usual day looks like.
+// It is written off: counted so T stays honest, and never taken back out of a
+// later day's target (unmarked, it would be absorbed into T and quietly repaid).
 //   `trace` is the history, one point per day, and it is rewritten with
 // hindsight: after the forward pass a backward (Rauch-Tung-Striebel) pass
 // carries each later weigh-in and logged day back into the days before it, so a
@@ -1715,23 +1716,6 @@ function bodyFilter(b, today){
   return {w, T, sdW:Math.sqrt(Pww), sdT:Math.sqrt(PTT), trace, logged, days, habit};
 }
 
-// Sleep-snack nights are real calories the plan didn't include. Their average
-// cost per day over the last SNACK_DAYS comes off every day's target, so the
-// occasional snack is paid for in advance and the week still lands on pace.
-// A night costs what it put the day over its target (a snack after a light day
-// costs less), and the total is capped at SNACK_CAP a day so a bad stretch
-// can't squeeze the ordinary days into causing more of the same.
-function sleepSnackInfo(b, today){
-  let over=0, nights=0;
-  for(let n=1;n<=BODY.SNACK_DAYS;n++){
-    const rec=b.days[addDays(today,-n)];
-    if(!rec||!rec.x) continue;
-    nights++;
-    over+=rec.g ? Math.min(rec.x, Math.max(0, rec.r+rec.x-(rec.e||0)-rec.g)) : rec.x;
-  }
-  return {nights, perDay:Math.min(BODY.SNACK_CAP, over/BODY.SNACK_DAYS)};
-}
-
 // Copy each finalized day's calories out of HIST, once. Runs after every
 // finalize whether or not the automatic goal is on, so turning it on later
 // finds the history already there.
@@ -1751,17 +1735,16 @@ function syncBodyDays(){
 }
 
 // The whole estimate for the current day, memoized (render asks every time).
-// target = maintenance - the deficit that loses `rate` lb a week - the sleep-
-// snack set-aside, to the nearest 10 and never under the floor.
+// target = maintenance - the deficit that loses `rate` lb a week, to the
+// nearest 10 and never under the floor.
 let _bodyEst=null;
 function bodyEstimate(){
   const b=S.body, today=todayStr();
   if(!b||!bodyReady(b)) return null;
   if(_bodyEst&&_bodyEst.today===today) return _bodyEst;
   const f=bodyFilter(b,today); if(!f) return null;
-  const deficit=b.rate*BODY.LB_CAL/7, snack=sleepSnackInfo(b,today);
-  const raw=f.T-deficit-snack.perDay;
-  return _bodyEst={today, ...f, deficit, snack, floored:raw<b.floor, target:Math.max(b.floor||0, Math.round(raw/10)*10)};
+  const deficit=b.rate*BODY.LB_CAL/7, raw=f.T-deficit;
+  return _bodyEst={today, ...f, deficit, floored:raw<b.floor, target:Math.max(b.floor||0, Math.round(raw/10)*10)};
 }
 
 // Writes the automatic target into the calorie goal. The target is settled when
@@ -1812,7 +1795,7 @@ function renderBodyButtons(){
   m.textContent = x ? `🌙 +${x} on ${fmtDay(d)} ✓` : '🌙 Ate extra to sleep';
   m.title = x
     ? `${x} cal counted on ${fmtDay(d)} for the weight estimate. Tap to undo.`
-    : `Ate after yesterday was over, to get to sleep? Tap to count ${S.body.snack||BODY_DEF.snack} cal on ${fmtDay(d)} for the weight estimate. Today's plan is not touched.`;
+    : `Ate after yesterday was over, to get to sleep? Tap to count ${S.body.snack||BODY_DEF.snack} cal on ${fmtDay(d)} for the weight estimate. Your plan and target are not touched.`;
 }
 
 function fmtDay(d){ return new Date(d+'T12:00:00').toLocaleDateString(undefined,{month:'short',day:'numeric'}); }
@@ -1892,7 +1875,6 @@ function openBodyModal(){
   } else {
     const lastW=b.weights[b.weights.length-1];
     const pace=b.rate>0 ? `− ${num(est.deficit)} to lose ${b.rate} lb a week` : 'no deficit: holding weight';
-    const snack=est.snack.perDay>=5 ? `<br>− ${num(est.snack.perDay)} set aside for sleep snacks (${est.snack.nights} night${est.snack.nights===1?'':'s'} in the last ${BODY.SNACK_DAYS} days)` : '';
     const todayLine=!b.on
       ? `Automatic goal is off: your target stays where you set it (${g.goal}).`
       : b.goal===est.target
@@ -1902,7 +1884,7 @@ function openBodyModal(){
       Estimated weight now <b class="big">${est.w.toFixed(1)} lb</b> ±${est.sdW.toFixed(1)}
       <small>· last weigh-in ${lastW.lb} on ${fmtDay(lastW.d)}</small><br>
       You burn about <b>${num(est.T)} cal</b> a day before exercise <small>±${num(est.sdT)}, learned from ${est.logged} logged day${est.logged===1?'':'s'} and ${b.weights.length} weigh-in${b.weights.length===1?'':'s'}</small><br>
-      ${pace}${snack}<br>
+      ${pace}<br>
       = <b>${num(est.target)} cal</b>${est.floored?' <small>(held at your lowest allowed target)</small>':''}<br>
       ${todayLine}
     </div>`;

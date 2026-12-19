@@ -13,12 +13,10 @@ What waits on your eyes or a decision. Delete an entry once answered.
   go below the "Lowest target allowed" field (1500 as shipped), so the opening number may well
   be that floor. The pace and the floor are both in the same dialog. Age and sex are asked
   because the formula needs them and I did not have them.
-- **🌙 Ate extra to sleep: is 300 the right size?** The button (next to exercise Presets) now
-  counts 300 cal on yesterday for the weight estimate and leaves today alone; you do not log
+- **🌙 Ate extra to sleep: is 300 the right size?** The button (next to exercise Presets)
+  counts 300 cal on yesterday for the weight estimate and changes nothing else; you do not log
   the snack as food. Change the number in ⚖ Weight ("Sleep-snack size") if your usual snack
-  is bigger or smaller. Ten seconds. One thing I kept that you did not mention: the target
-  still comes down a few calories for four weeks after such a night (about 10 a day per
-  night), so the pace holds. If you want that gone too, say so in a to-do.
+  is bigger or smaller. Ten seconds.
 - **Proposal: keep the weigh-ins on the PC over Tailscale.** Today they live in the phone's
   browser storage and nowhere else (phones cannot link the library file; the only copy out is
   📚 Library → Export). A small endpoint beside the to-do inbox could take a copy every time
@@ -38,6 +36,15 @@ Candidate free-time work, one line each.
 ## Done and dead ends
 
 Newest first: date, item, what came of it.
+
+- **2026-12-19 — the sleep snack is written off (Matthew, in chat).** Asked whether the target
+  should still come down after a marked night, he said no: the snack is a loss and nothing
+  adjusts. `sleepSnackInfo`, `SNACK_DAYS`, `SNACK_CAP` and the dialog's set-aside line are
+  deleted; the target is burn minus the pace's deficit. Proof: `node tools/body-sim.js`, 300
+  cal on 2 nights in 7, marked, now loses 1.08 lb a week (1.25 less the 0.17 eaten) with the
+  burn estimate 2 cal off, and the run fails if either drifts; in headless Chrome a tap left
+  the estimate's target at 1,790 and 28 marked nights in a row left it at burn minus deficit.
+  This supersedes the set-aside described in the two entries below.
 
 - **2026-12-19 — to-do a6e7, the weight history is revised by what is learned later.** Read
   as: the chart's estimated-weight line never moved once drawn. `bodyFilter` now ends with a
