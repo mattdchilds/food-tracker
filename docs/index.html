@@ -4118,6 +4118,22 @@ const SUGAR_RUBRIC=`The "sugar" metric is Sugar Equivalent points per serving, N
 - 0: lactose in plain dairy, starch, and the natural sugar in vegetables and tomato
 Use the label's "added sugars" line when there is one. Examples: 250 cal of regular ice cream = 21; a Quest-style protein bar = 4.5; an apple = 2; plain oatmeal, eggs, cheese = 0. Round to the nearest 0.5.`;
 
+// What the health score means. Health is the catch-all for whatever no other
+// goal measures, so the list of things it must ignore is built from the goals
+// that are switched on: add a Fiber or a Sodium goal and health stops counting
+// them, in either direction, instead of charging for them twice. The user's
+// ask, 2026-12-19, when fiber, saturated fat and sodium became goals.
+function aiHealthNote(){
+  if(!S.goals.some(g=>g.id==='health'&&g.enabled!==false)) return '';
+  const others=aiMetricGoals().filter(g=>g.id!=='health');
+  const has=re=>others.some(g=>re.test(g.id+' '+g.name));
+  const fib=has(/fib(er|re)/i), sat=has(/satfat|saturated/i), sod=has(/sodium|salt/i), sug=has(/sugar/i);
+  const ignore=['Calories',...others.map(g=>g.name)].join(', ');
+  const up=['whole or minimally processed ingredients', fib?'':'fibre', 'vegetables, fruit and legumes', 'whole grains', 'nuts and seeds', 'vitamin and mineral density', 'unsaturated fats'].filter(Boolean).join(', ');
+  const down=['ultra-processing (protein isolates, refined starches, emulsifiers, flavourings)', 'deep frying', 'refined flour', 'processed or cured meat', sat?'':'saturated fat', sod?'':'high sodium'].filter(Boolean).join(', ');
+  return `\nThe "health" metric is a 0–1 score per food for everything the other goals do NOT measure. These already have a goal of their own: ${ignore}. Judge health as if none of them existed — a food is neither marked down nor marked up for anything on that list. Raise it for ${up}; lower it for ${down}. Anchors: ~0.15 donut, candy, ~0.25–0.35 chips, puffs, protein bars and snacks built from isolates, ~0.35–0.50 pizza, ice cream, fast food, white bread, ~0.55–0.70 decent home cooking, whole-grain bread, cheese, ~0.80–0.90 oats, eggs, beans, nuts and seeds, ~0.95 whole fruit/vegetables.${sug?' A sweet food is not unhealthy merely for being sweet — the sugar goal already charges for that.':''}`;
+}
+
 function aiSystemPrompt(){
   const vOn=aiVarietyOn();
   const goalLines=S.goals.filter(g=>g.enabled!==false).map(g=>{
@@ -4144,10 +4160,7 @@ function aiSystemPrompt(){
   const eaten=allFoods().filter(f=>servingsOf(f.id)>0)
     .map(f=>`- ${f.name} ×${servingsOf(f.id)} (${f.cal*servingsOf(f.id)} cal)`).join('\n')||'- nothing yet';
 
-  const hasHealth=S.goals.some(g=>g.id==='health'&&g.enabled!==false);
-  const healthNote=hasHealth
-    ?'\nThe "health" metric is a 0–1 score per food for everything the other goals do NOT measure — judge it as if calories, protein and sugar/sweeteners did not exist. Raise it for whole or minimally processed ingredients, fibre, vegetables, legumes, whole grains, unsaturated fats; lower it for ultra-processing, frying, refined flour, saturated fat, high sodium. Anchors: ~0.15 donut, ~0.25–0.35 chips, ice cream, pizza, ~0.40–0.50 fast food, white bread, ~0.55–0.65 decent home cooking, whole-grain bread, ~0.75–0.90 oats, eggs, beans, ~0.95 whole fruit/vegetables. A sweet food is not unhealthy merely for being sweet — the sugar goal already charges for that.'
-    :'';
+  const healthNote=aiHealthNote();
   const hasSugar=S.goals.some(g=>g.id==='sugar'&&g.enabled!==false);
   const sugarNote=hasSugar?'\n'+SUGAR_RUBRIC:'';
 

@@ -47,8 +47,13 @@ There is no build step, no package.json, no test suite. Edit the HTML, reload.
 (35 pts/day) scored in weighted points, not grams: each sweetener counts as the
 grams of sugar it stands in for times a badness weight (`SUGAR_RUBRIC`, which is
 also what the AI assistant is given). `health` is the catch-all for whatever no
-other goal measures — score it as if calories, protein and sugar didn't exist,
-so a dessert isn't marked down twice for being sweet.
+other goal measures — score it as if every other enabled goal's metric didn't
+exist, so a dessert isn't marked down twice for being sweet. `aiHealthNote()`
+builds that ignore-list from the goals that are on, so adding a goal narrows
+health by itself: the user's library carries Fiber, Saturated Fat and Sodium as
+added goals (ids `fiber`, `satfat`, `sodium`, since 2026-12-19) and health there
+means processing, whole-food content and micronutrients only. Stored health
+scores are not rewritten when a goal is added — re-score the foods too.
 
 `enabled === false` means off — `effGoals()` drops those, which removes them
 from the workers, the DP fallback, the relax estimator, and `precompHash()` in
