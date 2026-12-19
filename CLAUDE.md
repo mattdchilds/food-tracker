@@ -172,6 +172,13 @@ the solver just sees a different number.
   constant — what has to hold is the last column (weight actually lost per week
   lands on the chosen pace, sloppy logging included), and that the goal does not
   climb when nothing is logged.
+- **History is hindsight.** `trace` (the chart's line and the "est" beside each
+  weigh-in) is not what was believed on each day: a backward Rauch-Tung-Striebel
+  pass at the end of `bodyFilter` rewrites every past day with everything
+  learned since, so a surprising weigh-in bends the line instead of stepping it
+  (to-do a6e7). Today's `w`, `T` and the target come from the forward pass and
+  are untouched by it. The sim's last line checks that looking back is closer to
+  the true weight than the estimate made on the day.
 - **Unlogged days.** A day counts as logged when its calories reach
   `BODY.LOGGED × T`. Otherwise it is assumed to look like recent logged days
   (`habit`), so never-logged food gets absorbed into `T` and the goal still

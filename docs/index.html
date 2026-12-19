@@ -1661,6 +1661,12 @@ function bodyPrior(b, lb){
 // teaches T nothing: a stretch without logs must not be read as a fast metabolism.
 // A sleep snack (x) is eaten on top of whichever of those the day is, and is
 // kept out of `habit`: it is the exception, not what a usual day looks like.
+//   `trace` is the history, one point per day, and it is rewritten with
+// hindsight: after the forward pass a backward (Rauch-Tung-Striebel) pass
+// carries each later weigh-in and logged day back into the days before it, so a
+// weigh-in that surprises the estimate bends the whole line toward it instead
+// of leaving a step on the day it was taken. Today's w and T are the forward
+// result and do not change; only what is now believed about the past does.
 //   Unlogged days in a row share one unknown (whatever was really being eaten),
 // so their error adds up instead of averaging out: the weight variance grows
 // with the square of the run (`gap`, restarted by a weigh-in or a logged day).
@@ -1673,7 +1679,7 @@ function bodyFilter(b, today){
   const C=BODY.LB_CAL, k=4.536*b.activity, R=BODY.SD_SCALE**2;
   let d=ws[0].d, w=ws[0].lb, T=bodyPrior(b,w);
   let Pww=25, PwT=0, PTT=BODY.SD_PRIOR**2;
-  let habit=null, stale=0, gap=0, logged=0, days=0; const trace=[];
+  let habit=null, stale=0, gap=0, logged=0, days=0; const trace=[], back=[];
   for(;;){
     const z=byDate[d];
     if(z!==undefined){
@@ -1695,8 +1701,16 @@ function bodyFilter(b, today){
     const c=1-k/C, dw=(I+(rec&&rec.x||0)-T)/C;
     w+=dw; T+=k*dw;
     const nPww=Pww+2*a*PwT+a*a*PTT+q/(C*C), nPwT=c*(PwT+a*PTT), nPTT=c*c*PTT+BODY.SD_DRIFT**2;
+    // Smoother gain for this step, P·Fᵀ·(next P)⁻¹ with F=[[1,a],[0,c]], and
+    // the prediction it will be compared against on the way back.
+    const m1=Pww+a*PwT, m2=c*PwT, m3=PwT+a*PTT, m4=c*PTT, det=nPww*nPTT-nPwT*nPwT;
+    back.push([w, T, (m1*nPTT-m2*nPwT)/det, (m2*nPww-m1*nPwT)/det, (m3*nPTT-m4*nPwT)/det, (m4*nPww-m3*nPwT)/det]);
     Pww=nPww; PwT=nPwT; PTT=nPTT;
     d=addDays(d,1); days++;
+  }
+  for(let i=back.length-1;i>=0;i--){
+    const [pw,pT,g1,g2,g3,g4]=back[i], p=trace[i], n=trace[i+1], ew=n.w-pw, eT=n.T-pT;
+    p.w+=g1*ew+g2*eT; p.T+=g3*ew+g4*eT;
   }
   return {w, T, sdW:Math.sqrt(Pww), sdT:Math.sqrt(PTT), trace, logged, days, habit};
 }

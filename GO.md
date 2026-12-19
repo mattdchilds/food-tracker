@@ -26,6 +26,13 @@ What waits on your eyes or a decision. Delete an entry once answered.
   a service that starts with the PC, so I did not set it up unasked. To judge: do you want
   it? If yes, add a to-do saying so.
 
+- **Is the redrawn weight line what you meant? (20 seconds.)** Your to-do "Update weight
+  estimate history with new info" I took to mean the blue line in ⚖ Weight: it used to keep
+  what was guessed on each day and step at every weigh-in; now each weigh-in or logged day
+  also corrects the days before it, so the line and the "est" beside each weigh-in change
+  after the fact. Today's weight, burn and target are the same numbers as before. Open
+  ⚖ Weight and look at the line. If you meant something else, add a to-do saying what.
+
 ## Menu
 
 Candidate free-time work, one line each.
@@ -38,6 +45,19 @@ Candidate free-time work, one line each.
 ## Done and dead ends
 
 Newest first: date, item, what came of it.
+
+- **2026-12-19 — to-do a6e7, the weight history is revised by what is learned later.** Read
+  as: the chart's estimated-weight line never moved once drawn. `bodyFilter` now ends with a
+  backward (RTS) smoothing pass over `trace`; today's `w`, `T` and the target are the forward
+  result, unchanged. Proof: on three random all-logged histories (30, 90, 200 days) the new
+  trace equals a brute-force least-squares solve over every day at once to 1e-9 lb, where the
+  old trace was 0.6 to 5.7 lb from it; `node tools/body-sim.js` gained a history line (mean
+  error against the true weight 0.79 lb as estimated on the day, 0.40 looking back, and it
+  fails on the old build), every other row identical; in headless Chrome a 4.6 lb surprise
+  weigh-in gave a 1.5 lb one-day step on the old build and 0.16 on the new with the same
+  186.4 lb / 2,289 cal / 1,790 target. Leads to: the For Matthew check that this was the
+  meaning. The Menu item about a big untracked day reading as scale noise is a forward-pass
+  matter and still stands.
 
 - **2026-12-19 — to-do ba96, 🌙 Ate extra to sleep goes on yesterday.** The button no longer
   widens today's calorie window; it writes the snack (`body.snack`, 300) as `x` on yesterday's

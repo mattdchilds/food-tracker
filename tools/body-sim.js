@@ -4,7 +4,10 @@
 // in step), feeds them a synthetic person whose true burn the estimator is not
 // told, and has that person log whatever target the estimator produces. What
 // matters is the last column: the weight actually lost per week over weeks 9-16
-// should sit near the chosen pace whatever the true burn is.
+// should sit near the chosen pace whatever the true burn is. It also checks the
+// history (the chart's line): the estimate of each past day as revised by
+// everything learned since must sit closer to the true weight than the
+// estimate made on the day.
 'use strict';
 const fs = require('fs'), path = require('path');
 const html = fs.readFileSync(path.join(__dirname, '..', 'docs', 'index.html'), 'utf8');
@@ -26,9 +29,11 @@ function sim({ trueT0, weeks = 16, weighEvery = 3.5, under = 0, weekendSkip = fa
   const b = { heightIn: 68, age: 40, sex: 'm', activity: 1.3, weights: [], days: {} };
   const k = 4.536 * b.activity, W0 = 185;
   let w = W0, d = '2030-01-01', next = weighEvery, goal = null, w8 = 0, jump = 0, lo = 1e9, hi = 0;
+  const truth = {}, then = {};
   b.weights.push({ d, lb: Math.round((w + gauss() * scaleSd) * 10) / 10 });
   for (let day = 0; day < weeks * 7; day++) {
     const est = bodyFilter(b, d);
+    truth[d] = w; then[d] = est.w;
     const target = Math.max(floor, Math.round((est.T - rate * BODY.LB_CAL / 7 - sleepSnackInfo(b, d).perDay) / 10) * 10);
     const g = goal === null ? target : Math.max(goal - BODY.SLEW, Math.min(goal + BODY.SLEW, target));
     if (goal !== null) jump = Math.max(jump, Math.abs(g - goal));
@@ -46,11 +51,15 @@ function sim({ trueT0, weeks = 16, weighEvery = 3.5, under = 0, weekendSkip = fa
     if (day + 1 === 56) w8 = w;
   }
   const e = bodyFilter(b, d);
-  return { late: (w8 - w) / (weeks - 8), errT: e.T - (trueT0 + k * (w - W0)), errW: e.w - w, jump, lo, hi, prior: bodyPrior(b, W0) };
+  let hThen = 0, hNow = 0, hN = 0;
+  for (const p of e.trace) if (p.d in truth) { hThen += Math.abs(then[p.d] - truth[p.d]); hNow += Math.abs(p.w - truth[p.d]); hN++; }
+  return { hThen: hThen / hN, hNow: hNow / hN, late: (w8 - w) / (weeks - 8), errT: e.T - (trueT0 + k * (w - W0)), errW: e.w - w, jump, lo, hi, prior: bodyPrior(b, W0) };
 }
 
+const hist = { then: 0, now: 0, n: 0 };
 function mc(label, opts, n = 200) {
   const rs = []; for (let s = 1; s <= n; s++) rs.push(sim({ ...opts, s: s * 7919 }));
+  for (const r of rs) { hist.then += r.hThen; hist.now += r.hNow; hist.n++; }
   const col = f => rs.map(f).sort((x, y) => x - y), mean = v => v.reduce((x, y) => x + y) / v.length;
   const late = col(r => r.late), eT = col(r => r.errT), eW = col(r => Math.abs(r.errW));
   console.log(label.padEnd(46) +
@@ -75,5 +84,7 @@ mc('very noisy scale (sd 3 lb)', { trueT0: 2300, scaleSd: 3, floor: 0 });
 const none = sim({ trueT0: 2100, noLog: true, floor: 0 });
 console.log(`no calorie logs at all: goal stays ${none.lo}-${none.hi} (must not climb), weight err ${none.errW.toFixed(1)} lb`);
 if (none.hi - none.lo > 20) fails.push('goal moved with no calorie logs');
+console.log(`history, mean |estimate - true weight| per day over every run above: ${(hist.then / hist.n).toFixed(2)} lb as estimated on the day, ${(hist.now / hist.n).toFixed(2)} lb looking back`);
+if (!(hist.now < hist.then * 0.9)) fails.push('looking back does not improve the weight history');
 console.log(fails.length ? '\nFAIL: ' + fails.join('; ') : '\nOK: achieved loss within 0.15 lb/wk of the pace wherever the formula starts within ~300 cal of the truth');
 process.exit(fails.length ? 1 : 0);
