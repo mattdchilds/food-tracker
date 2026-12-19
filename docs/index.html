@@ -238,7 +238,7 @@ input[type=date]{color-scheme:dark}
     <input type="number" id="ex-input" min="0" max="5000" step="10" placeholder="0">
     <span style="font-size:11px;color:var(--muted)">cal</span>
     <button class="btn btn-sm" id="btn-ex-presets">Presets ▾</button>
-    <button class="btn btn-sm moon" id="btn-insomnia">🌙 Ate extra to sleep</button>
+    <button class="btn btn-sm moon" id="btn-sleep-snack">🌙 Ate extra to sleep</button>
     <div class="relax-score" id="relax-score" title="Goal relaxations today">🔓 0</div>
     <div class="goals-badge" id="goals-badge">✓ All Goals Met!</div>
   </div>
@@ -357,7 +357,6 @@ let S = {
   sort:             'name', // active sort key
   servings: {},          // id→count (fractional allowed)
   exCals:   0,
-  insomnia: 0,           // cal of extra room above today's calorie window ("ate extra to sleep"); 0 = off
   body:     null,        // profile + weigh-ins + per-day calorie log behind the automatic calorie goal (see BODY)
   overrides:{},          // id→{name?,cal?,extras?,category?}  (base food edits)
   custom:   [],          // permanent custom foods [{id,name,cal,extras,category?}]
@@ -388,7 +387,7 @@ self.onmessage = function(e) {
   // Locate goals by type
   const calGoal     = goals.find(g => g.id === 'cal');
   const calMin      = calGoal.goal - calGoal.range + exCals;
-  const calMax      = calGoal.goal + calGoal.range + exCals + (calGoal.hi || 0);
+  const calMax      = calGoal.goal + calGoal.range + exCals;
   const calGoalIdx  = goals.indexOf(calGoal);
 
   const minGoals    = goals.filter(g => g.type === 'min');
@@ -1090,7 +1089,6 @@ function loadDayState(){
   S.dayDate      = today;
   S.servings     = day.servings     || {};
   S.exCals       = day.exCals       || 0;
-  S.insomnia     = day.insomnia     || 0;
   S.excluded     = day.excluded     || {};
   S.trackingMode = day.trackingMode || false;
   S.relaxSteps   = day.relaxSteps   || {};
@@ -1128,7 +1126,7 @@ function saveState(){
   saveLibraryToFile();
 }
 function saveDayState(){
-  LS.set(dayKeyFor(S.dayDate||todayStr()), {servings:S.servings, exCals:S.exCals, insomnia:S.insomnia||0, calGoal:S.goals.find(g=>g.id==='cal')?.goal, excluded:S.excluded, trackingMode:S.trackingMode, relaxSteps:S.relaxSteps||{}, relaxScore:totalSteps(S.relaxSteps), temp:S.temp||[]});
+  LS.set(dayKeyFor(S.dayDate||todayStr()), {servings:S.servings, exCals:S.exCals, calGoal:S.goals.find(g=>g.id==='cal')?.goal, excluded:S.excluded, trackingMode:S.trackingMode, relaxSteps:S.relaxSteps||{}, relaxScore:totalSteps(S.relaxSteps), temp:S.temp||[]});
 }
 
 // ═══════════════════════════════════════════════
@@ -1325,7 +1323,7 @@ function allGoalsMet(sums, avgs){
     if(g.type==='range'){
       const netCal = sums['cal'];
       const eg = effGoalCal(g), r = effRange(g);
-      if(netCal < eg-r || netCal > eg+r+calHi(g)) return false;
+      if(netCal < eg-r || netCal > eg+r) return false;
     } else {
       const isAvg = g.type==='avg_min'||g.type==='avg_max';
       const v = isAvg ? (avgs[g.id]||0) : (sums[g.id]||0);
@@ -1339,7 +1337,7 @@ function allGoalsMet(sums, avgs){
 // ═══════════════════════════════════════════════
 //  WEEKLY HISTORY  (7-day qualifying window)
 // ═══════════════════════════════════════════════
-// HIST: date('YYYY-MM-DD') → {servings, temp, exCals, insomnia, calGoal, relaxScore, completionPct}.
+// HIST: date('YYYY-MM-DD') → {servings, temp, exCals, calGoal, relaxScore, completionPct}.
 // Device-local (like day states). Spend is recomputed live from the current
 // library so cost edits apply retroactively; foods deleted later are skipped.
 let HIST = {};
@@ -1376,7 +1374,6 @@ function finalizeHistory(){
       servings: day.servings || {},
       temp: Array.isArray(day.temp) ? day.temp : [],
       exCals: day.exCals || 0,
-      insomnia: day.insomnia || 0,
       calGoal: day.calGoal || 0,
       relaxScore: day.relaxSteps ? totalSteps(day.relaxSteps) : (day.relaxScore || 0), // older keys stored a high-water mark
       completionPct: completionPctFor(day),
@@ -1614,11 +1611,14 @@ function varietyWorkerCtx(goals){
 // ═══════════════════════════════════════════════
 // S.body = {on, heightIn, age, sex, activity, rate, floor, snack,
 //           weights:[{d,lb}]  one per date, oldest first,
-//           days:{date:{r,e,g,i}},  goal, goalDate, band}
+//           days:{date:{r,e,g,x}},  goal, goalDate, band}
 // days is the weight model's own calorie log, frozen as each day finalizes:
-// r raw calories eaten, e exercise burned, g that day's calorie target, i the
-// "ate extra to sleep" room. (HIST prunes at HIST_KEEP days and re-prices from
-// the current library; a year of weight history can use neither.)
+// r raw calories eaten, e exercise burned, g that day's calorie target. x is
+// the one part added afterwards: calories eaten on top of r to get to sleep
+// (the 🌙 button, pressed the next day). A date can hold x alone, when the day
+// itself was never tracked. (HIST prunes at HIST_KEEP days and re-prices from
+// the current library; a year of weight history can use neither. Records from
+// the feature's first week may carry an `i`: it is not read.)
 //
 // All standard deviations, in the unit of the thing they blur:
 //   SD_SCALE  lb   one weigh-in vs true weight (water, clothes, the gym's scale)
@@ -1659,6 +1659,8 @@ function bodyPrior(b, lb){
 // is absorbed into T and the goal still produces the intended loss. With no
 // recent log to go by, the day is assumed weight-neutral and — the a=0 branch —
 // teaches T nothing: a stretch without logs must not be read as a fast metabolism.
+// A sleep snack (x) is eaten on top of whichever of those the day is, and is
+// kept out of `habit`: it is the exception, not what a usual day looks like.
 //   Unlogged days in a row share one unknown (whatever was really being eaten),
 // so their error adds up instead of averaging out: the weight variance grows
 // with the square of the run (`gap`, restarted by a weigh-in or a logged day).
@@ -1690,13 +1692,30 @@ function bodyFilter(b, today){
       q=BODY.SD_NOLOG**2*(2*++gap-1);
       if(habit===null){ I=T; a=0; } else I=habit;
     }
-    const c=1-k/C, dw=(I-T)/C;
+    const c=1-k/C, dw=(I+(rec&&rec.x||0)-T)/C;
     w+=dw; T+=k*dw;
     const nPww=Pww+2*a*PwT+a*a*PTT+q/(C*C), nPwT=c*(PwT+a*PTT), nPTT=c*c*PTT+BODY.SD_DRIFT**2;
     Pww=nPww; PwT=nPwT; PTT=nPTT;
     d=addDays(d,1); days++;
   }
   return {w, T, sdW:Math.sqrt(Pww), sdT:Math.sqrt(PTT), trace, logged, days, habit};
+}
+
+// Sleep-snack nights are real calories the plan didn't include. Their average
+// cost per day over the last SNACK_DAYS comes off every day's target, so the
+// occasional snack is paid for in advance and the week still lands on pace.
+// A night costs what it put the day over its target (a snack after a light day
+// costs less), and the total is capped at SNACK_CAP a day so a bad stretch
+// can't squeeze the ordinary days into causing more of the same.
+function sleepSnackInfo(b, today){
+  let over=0, nights=0;
+  for(let n=1;n<=BODY.SNACK_DAYS;n++){
+    const rec=b.days[addDays(today,-n)];
+    if(!rec||!rec.x) continue;
+    nights++;
+    over+=rec.g ? Math.min(rec.x, Math.max(0, rec.r+rec.x-(rec.e||0)-rec.g)) : rec.x;
+  }
+  return {nights, perDay:Math.min(BODY.SNACK_CAP, over/BODY.SNACK_DAYS)};
 }
 
 // Copy each finalized day's calories out of HIST, once. Runs after every
@@ -1706,31 +1725,15 @@ function syncBodyDays(){
   const b=S.body; if(!b) return;
   let changed=false;
   for(const [d,rec] of Object.entries(HIST)){
-    if(b.days[d]) continue;
+    const had=b.days[d]; if(had&&had.r!==undefined) continue;
     const foods=histFoodMap(rec.temp); let r=0;
     for(const [id,s] of Object.entries(rec.servings||{})){ const f=foods[id]; if(f&&s) r+=f.cal*s; }
-    b.days[d]={r:Math.round(r), e:rec.exCals||0, g:rec.calGoal||0, i:rec.insomnia||0};
+    b.days[d]={r:Math.round(r), e:rec.exCals||0, g:rec.calGoal||0, ...(had&&had.x?{x:had.x}:{})};
     changed=true;
   }
   const cutoff=dateStrDaysAgo(BODY.KEEP);
   for(const d of Object.keys(b.days)) if(d<cutoff){ delete b.days[d]; changed=true; }
   if(changed){ _bodyEst=null; LS.set(lk('body'),b); }
-}
-
-// "Ate extra to sleep" nights are real calories the plan didn't include. Their
-// average cost per day over the last SNACK_DAYS comes off every day's target, so
-// the occasional snack is paid for in advance and the week still lands on pace.
-// Capped (per night at the room given, per day at SNACK_CAP) so a bad stretch
-// can't squeeze the ordinary days into causing more of the same.
-function sleepSnackInfo(b, today){
-  let over=0, nights=0;
-  for(let n=1;n<=BODY.SNACK_DAYS;n++){
-    const rec=b.days[addDays(today,-n)];
-    if(!rec||!rec.i) continue;
-    nights++;
-    if(rec.g) over+=Math.min(rec.i, Math.max(0, rec.r-(rec.e||0)-rec.g));
-  }
-  return {nights, perDay:Math.min(BODY.SNACK_CAP, over/BODY.SNACK_DAYS)};
 }
 
 // The whole estimate for the current day, memoized (render asks every time).
@@ -1776,22 +1779,26 @@ function applyAutoGoal(recalc){
   return true;
 }
 
-function toggleInsomnia(){
-  S.insomnia = S.insomnia ? 0 : (S.body.snack||BODY_DEF.snack);
-  cancelPrecomp();   // like exercise: the calorie window moved
-  startIncFeasCompute();
-  saveState(); render();
+// 🌙 Ate extra to sleep: the snack was eaten after the day it belongs to was
+// over, so it goes on YESTERDAY's line of the weight model's calorie log and
+// nowhere else. Today's window, plan and already-settled target are untouched.
+// A second tap takes it back.
+function toggleSleepSnack(){
+  const b=S.body, d=addDays(todayStr(),-1), rec=b.days[d];
+  if(rec&&rec.x){ delete rec.x; if(rec.r===undefined) delete b.days[d]; }
+  else b.days[d]={...rec, x:b.snack||BODY_DEF.snack};
+  saveBody(); render();
 }
 
 function renderBodyButtons(){
   const est=bodyEstimate();
   document.getElementById('btn-body').textContent = est ? `⚖ ${est.w.toFixed(1)} lb` : '⚖ Weight';
-  const m=document.getElementById('btn-insomnia');
-  m.classList.toggle('on', !!S.insomnia);
-  m.textContent = S.insomnia ? `🌙 +${S.insomnia} to sleep ✓` : '🌙 Ate extra to sleep';
-  m.title = S.insomnia
-    ? 'Today has room above the calorie window and is marked as a sleep-snack night. Tap to undo.'
-    : `Too hungry to sleep? Tap for ${S.body.snack||BODY_DEF.snack} cal of room above today's window, with no relaxation step. The night is remembered, and the automatic goal sets a little aside for nights like it.`;
+  const m=document.getElementById('btn-sleep-snack'), d=addDays(todayStr(),-1), x=S.body.days[d]?.x||0;
+  m.classList.toggle('on', !!x);
+  m.textContent = x ? `🌙 +${x} on ${fmtDay(d)} ✓` : '🌙 Ate extra to sleep';
+  m.title = x
+    ? `${x} cal counted on ${fmtDay(d)} for the weight estimate. Tap to undo.`
+    : `Ate after yesterday was over, to get to sleep? Tap to count ${S.body.snack||BODY_DEF.snack} cal on ${fmtDay(d)} for the weight estimate. Today's plan is not touched.`;
 }
 
 function fmtDay(d){ return new Date(d+'T12:00:00').toLocaleDateString(undefined,{month:'short',day:'numeric'}); }
@@ -1916,7 +1923,7 @@ function openBodyModal(){
         <select name="rate">${opt([[0,'Hold my weight'],[0.5,'Lose 0.5 lb a week (gentle)'],[0.75,'Lose 0.75 lb a week'],[1,'Lose 1 lb a week (moderate)'],[1.25,'Lose 1.25 lb a week (moderately aggressive)'],[1.5,'Lose 1.5 lb a week (aggressive)']],b.rate)}</select></div>
       <div class="body-grid">
         <div class="fg"><label>Lowest target allowed</label><input type="number" name="floor" value="${b.floor}" min="0" max="5000" step="10" inputmode="numeric"></div>
-        <div class="fg"><label>🌙 Sleep-snack room (cal)</label><input type="number" name="snack" value="${b.snack}" min="50" max="1000" step="10" inputmode="numeric"></div>
+        <div class="fg"><label>🌙 Sleep-snack size (cal)</label><input type="number" name="snack" value="${b.snack}" min="50" max="1000" step="10" inputmode="numeric"></div>
       </div>
       <div class="note">Height, age, sex and activity only give the estimate somewhere to start. From then on your weigh-ins and logged calories correct it, so the target follows what your body actually does and comes down gradually as you get lighter.</div>
       <div class="mactions">
@@ -1959,7 +1966,7 @@ function openBodyModal(){
 function precompHash(){
   const goals = effGoals();
   const goalSig = goals.map(g=>
-    `${g.id}:${g.type}:${g.threshold??g.goal}:${g.range??''}${g.hi?'+'+g.hi:''}:${g.default??0}:${g.targetCategory??''}`
+    `${g.id}:${g.type}:${g.threshold??g.goal}:${g.range??''}:${g.default??0}:${g.targetCategory??''}`
   ).join('|');
   const nonCalGoals = S.goals.filter(g=>g.type!=='count_min'&&g.id!=='cal'&&!isVarietyGoal(g));
   // With variety enforced, plans also depend on food tags + the window's
@@ -2153,7 +2160,7 @@ function computeFeasibilityDP(foods, feasMap){
   const calGoal = goals.find(g=>g.id==='cal');
   if(!calGoal) return feasMap;
   const calMinRaw = calGoal.goal - calGoal.range + S.exCals;
-  const calMaxRaw = calGoal.goal + calGoal.range + S.exCals + (calGoal.hi||0);
+  const calMaxRaw = calGoal.goal + calGoal.range + S.exCals;
 
   // Accumulate current state from eaten foods
   let rawCalNow=0;
@@ -2326,7 +2333,7 @@ function relaxNeededFor(f){
   const calGoal=goals.find(g=>g.id==='cal');
   if(!calGoal) return {changes:{},deg:0};
   const calMinRaw=calGoal.goal-calGoal.range+S.exCals;
-  const calMaxRaw=calGoal.goal+calGoal.range+S.exCals+(calGoal.hi||0);
+  const calMaxRaw=calGoal.goal+calGoal.range+S.exCals;
 
   let rawCalNow=0;
   const sumsNow={}, hwNow={};
@@ -2753,10 +2760,6 @@ function stepsForSlack(g, from, slack){
 // Step size always comes from the RAW goal, so rungs stay the same size no
 // matter how far the day has already been relaxed.
 function applySteps(g, n){
-  // Calories also carry `hi`: one-sided room above the window (calHi). The
-  // solver, the DP fallback, the relax estimator and precompHash all read it
-  // off this copy, so the raw goal's target and range stay what was configured.
-  if(g.id==='cal'){ const hi=calHi(g); return (n||hi) ? {...g, range:g.range+(n||0)*relaxStep(g), hi} : g; }
   if(!n) return (g.weekly||g.type==='variety_min') ? {...g, threshold:baseThr(g)} : g;
   const d=n*relaxStep(g);
   if(g.type==='range') return {...g, range:g.range+d};
@@ -2769,10 +2772,6 @@ function applySteps(g, n){
 function effThr(g){ return applySteps(g,stepsOf(g)).threshold; }
 function effRange(g){ return g.range+stepsOf(g)*relaxStep(g); }
 function effGoalCal(g){ return g.goal; } // calorie relaxation widens the window; the target never moves
-// "Ate extra to sleep": room ABOVE today's calorie window only. The floor and
-// the target stay put, so pressing it never turns a finished day into one that
-// asks for more food. It is not a relaxation and costs no score.
-function calHi(g){ return g.id==='cal' ? (S.insomnia||0) : 0; }
 // Goals with a given relaxation applied — feed these to the solver so
 // feasibility honors relaxed values (raw S.goals stay untouched in settings).
 // Disabled goals (enabled===false; undefined = enabled for back-compat) are
@@ -2819,12 +2818,11 @@ function renderStats(st){
       const netCal=sums['cal']||0;
       const rawCal=netCal+S.exCals;
       const baseGoal=effGoalCal(g), rg=effRange(g);
-      const effGoal=baseGoal+S.exCals, effMin=baseGoal-rg+S.exCals, effMax=baseGoal+rg+S.exCals+calHi(g);
+      const effGoal=baseGoal+S.exCals, effMin=baseGoal-rg+S.exCals, effMax=baseGoal+rg+S.exCals;
       const pctFill=Math.min(100,effMax>0?rawCal/effMax*100:0).toFixed(1)+'%';
       const inWin=rawCal>=effMin&&rawCal<=effMax;
       const color=inWin?'g':rawCal>effMax?'b':rawCal>=effMin*.9?'w':'b';
       const exNote=(S.exCals>0?` <small style="color:var(--ok)">+${S.exCals} burn</small>`:'')
-        +(calHi(g)?` <small style="color:#a5b4fc" title="Ate extra to sleep: room above the window, not a relaxation">🌙 +${calHi(g)}</small>`:'')
         +(g.id==='cal'&&S.body.on?` <small style="color:var(--muted);text-transform:none" title="Set automatically from your weigh-ins and logged calories (⚖ Weight)">auto</small>`:'');
       html+=`<div class="stat">
         <div class="stat-lbl"><span>${goalLabel(g)}${exNote}</span><span>${rawCal} / ${effGoal} <small style="color:var(--muted)">(${effMin}–${effMax})</small></span></div>
@@ -4077,7 +4075,7 @@ function endDayNow(){
 // ── Reset Day ─────────────────────────────────
 function resetDay(){
   if(!confirm('Clear all eaten foods for today?')) return;
-  S.servings={}; S.exCals=0; S.insomnia=0; S.temp=[]; S.excluded={}; S.trackingMode=false; S.relaxSteps={};
+  S.servings={}; S.exCals=0; S.temp=[]; S.excluded={}; S.trackingMode=false; S.relaxSteps={};
   cancelIncFeas();
   S.incFeas=null;
   document.getElementById('ex-input').value='';
@@ -4127,7 +4125,7 @@ Use the label's "added sugars" line when there is one. Examples: 250 cal of regu
 function aiSystemPrompt(){
   const vOn=aiVarietyOn();
   const goalLines=S.goals.filter(g=>g.enabled!==false).map(g=>{
-    if(g.type==='range') return `- ${g.name} (id "${g.id}"): target ${effGoalCal(g)} ± ${effRange(g)}${g.unit?' '+g.unit:''}${calHi(g)?` (tonight up to ${calHi(g)} over the top is allowed: the user ate extra to be able to sleep)`:''}`;
+    if(g.type==='range') return `- ${g.name} (id "${g.id}"): target ${effGoalCal(g)} ± ${effRange(g)}${g.unit?' '+g.unit:''}`;
     if(isVarietyGoal(g)){
       return g.type==='variety_min'
         ? `- ${g.name} (id "${g.id}"): at least ${g.threshold} distinct food families (vtags) across the rolling 7-day window; today's enforced floor is ${effThr(g)}`
@@ -4486,7 +4484,7 @@ document.getElementById('btn-ex-presets').addEventListener('click', showPresetPi
 document.getElementById('btn-library').addEventListener('click', openLibraryModal);
 document.getElementById('btn-settings').addEventListener('click', openSettings);
 document.getElementById('btn-body').addEventListener('click', openBodyModal);
-document.getElementById('btn-insomnia').addEventListener('click', toggleInsomnia);
+document.getElementById('btn-sleep-snack').addEventListener('click', toggleSleepSnack);
 document.getElementById('btn-tabs').addEventListener('click', openCategoriesModal);
 document.getElementById('btn-compare').addEventListener('click', openCompare);
 document.getElementById('btn-reset').addEventListener('click', resetDay);

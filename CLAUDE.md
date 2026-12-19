@@ -186,17 +186,21 @@ the solver just sees a different number.
   and a weigh-in logged after eating never changes today's target — a goal that
   shifts under food already eaten can strand the day and charge a relaxation.
   Saving the profile clears `goal/goalDate/band`, which makes the next call a jump.
-- **`body.days`** (`{r,e,g,i}` per date) is filled by `syncBodyDays()` at the end
+- **`body.days`** (`{r,e,g,x}` per date) is filled by `syncBodyDays()` at the end
   of `finalizeHistory()`, whether or not the feature is on. It exists because
   `HIST` prunes at 60 days and re-prices from the current library; the weight
   model needs a year of calories frozen as eaten.
-- **🌙 Ate extra to sleep** sets `S.insomnia` (day state) to `body.snack` cal of
-  room **above** the calorie window only: `calHi(g)` → `applySteps` puts it on
-  the solver's copy as `hi`, and the worker, DP fallback, `relaxNeededFor`,
-  `allGoalsMet` and `precompHash` all read it there. Not a relaxation, no score.
-  The night is recorded (`HIST.insomnia` → `days[d].i`) and `sleepSnackInfo`
-  takes its average cost off every day's target, capped, so the occasional snack
-  is paid for in advance.
+- **🌙 Ate extra to sleep** (`toggleSleepSnack`) writes `body.snack` cal as `x`
+  on **yesterday's** `body.days` record, and that is all it does: the snack was
+  eaten after its day was over, so it is not logged as food and today's window,
+  plan and settled target never see it (the user's ask, to-do ba96; until
+  2026-12-19 it was room above today's window). `bodyFilter` counts `x` as eaten
+  on top of whatever the day otherwise is (logged, habit or neutral) and keeps
+  it out of `habit`; `sleepSnackInfo` takes the nights' average cost off every
+  later day's target, capped, so the pace still holds. A second tap removes it.
+  `x` is the one field written after a day is frozen: a date can hold `x` alone
+  (yesterday never tracked), and `syncBodyDays` keeps it when the day's food
+  arrives later.
 - Weigh-ins can't be recomputed, so `body` rides in the library file and the
   JSON export — but `applyLibrary` only adopts a file's copy when this browser
   has no weigh-ins. No personal numbers belong in the source: the repo is public.
@@ -263,7 +267,7 @@ edit instead of dropping it.
   when `writeLibraryFile()` has an actual change to push out, carries a "Not now"
   (`_reauthMuted`, session-scoped), and the status plus a Re-authorize button
   live in 📚 Library. `reauthLibFile(handle, action)` is the one re-grant path.
-- Day state is ephemeral by design: `servings`, `exCals`, `insomnia`, `excluded`,
+- Day state is ephemeral by design: `servings`, `exCals`, `excluded`,
   `trackingMode`, `relaxSteps`, `relaxScore`, `temp` foods.
 
 ## AI assistant

@@ -13,10 +13,12 @@ What waits on your eyes or a decision. Delete an entry once answered.
   go below the "Lowest target allowed" field (1500 as shipped), so the opening number may well
   be that floor. The pace and the floor are both in the same dialog. Age and sex are asked
   because the formula needs them and I did not have them.
-- **🌙 Ate extra to sleep: is 300 the right size?** The button (next to exercise Presets) gives
-  300 cal of room above the day's window with no relaxation step, and the goal then sets aside
-  the average cost of those nights. Change the number in ⚖ Weight if your usual snack is
-  bigger or smaller. Ten seconds.
+- **🌙 Ate extra to sleep: is 300 the right size?** The button (next to exercise Presets) now
+  counts 300 cal on yesterday for the weight estimate and leaves today alone; you do not log
+  the snack as food. Change the number in ⚖ Weight ("Sleep-snack size") if your usual snack
+  is bigger or smaller. Ten seconds. One thing I kept that you did not mention: the target
+  still comes down a few calories for four weeks after such a night (about 10 a day per
+  night), so the pace holds. If you want that gone too, say so in a to-do.
 - **Proposal: keep the weigh-ins on the PC over Tailscale.** Today they live in the phone's
   browser storage and nowhere else (phones cannot link the library file; the only copy out is
   📚 Library → Export). A small endpoint beside the to-do inbox could take a copy every time
@@ -36,6 +38,20 @@ Candidate free-time work, one line each.
 ## Done and dead ends
 
 Newest first: date, item, what came of it.
+
+- **2026-12-19 — to-do ba96, 🌙 Ate extra to sleep goes on yesterday.** The button no longer
+  widens today's calorie window; it writes the snack (`body.snack`, 300) as `x` on yesterday's
+  line of the weight model's calorie log and a second tap takes it back. `S.insomnia`, `calHi`
+  and the solver's `hi` are deleted. The set-aside (`sleepSnackInfo`) stays, reading `x`: he
+  did not ask for it to go and without it a marked night slows the loss. Proof: 21 checks in
+  headless Chrome on the built page (tap raises the estimated weight by exactly 300/3500 lb,
+  moves the burn estimate under 1 cal, leaves today's goal, stats row and solver hash
+  identical; undo; an untracked yesterday; a later fold from HIST keeps `x`; a day key saved
+  by the old build with its +300 room loads with the plain window; the real solver still finds
+  plans), and `node tools/body-sim.js` with two new rows: 300 cal on 2 nights in 7, marked,
+  loses 1.21 lb a week against 1.25 with the burn estimate 2 cal off; the same nights never
+  marked lose 1.23 but the burn reads 80 low (the snack is absorbed as a slow metabolism).
+  The existing rows did not move. Leads to: the For Matthew note on the set-aside.
 
 - **2026-12-14 — to-dos 5108 and b417, the 🔓 score and the dead-end message.** 5108: the
   score is now the rungs held right now (`totalSteps(S.relaxSteps)`), not a high-water mark, so

@@ -1,6 +1,6 @@
 // Simulated dieters for the weight/maintenance estimator in docs/index.html.
 //   node tools/body-sim.js
-// Pulls BODY, bodyPrior and bodyFilter straight out of the app (no copy to keep
+// Pulls BODY, bodyPrior, bodyFilter and sleepSnackInfo straight out of the app (no copy to keep
 // in step), feeds them a synthetic person whose true burn the estimator is not
 // told, and has that person log whatever target the estimator produces. What
 // matters is the last column: the weight actually lost per week over weeks 9-16
@@ -11,15 +11,17 @@ const html = fs.readFileSync(path.join(__dirname, '..', 'docs', 'index.html'), '
 const a = html.indexOf('const BODY = {'), z = html.indexOf('// Copy each finalized day');
 if (a < 0 || z < a) throw new Error('estimator not found in docs/index.html');
 const addDays = (ds, n) => new Date(Date.parse(ds + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
-const { BODY, bodyPrior, bodyFilter } =
-  new Function('addDays', html.slice(a, z) + '\nreturn {BODY, bodyPrior, bodyFilter};')(addDays);
+const { BODY, bodyPrior, bodyFilter, sleepSnackInfo } =
+  new Function('addDays', html.slice(a, z) + '\nreturn {BODY, bodyPrior, bodyFilter, sleepSnackInfo};')(addDays);
 
 let seed = 1;
 const rnd = () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
 const gauss = () => { let u = 0; for (let i = 0; i < 12; i++) u += rnd(); return u - 6; };
 
 // under: share of calories never logged. weekendSkip: weekends unlogged and 400 over.
-function sim({ trueT0, weeks = 16, weighEvery = 3.5, under = 0, weekendSkip = false, noLog = false, scaleSd = 1.5, rate = 1.25, floor = 1500, s = 1 }) {
+// snackOdds: chance a night ends with a 300 cal sleep snack, eaten on top of the
+// day's food; mark: whether the 🌙 button is pressed for it (x on that day).
+function sim({ trueT0, weeks = 16, weighEvery = 3.5, under = 0, weekendSkip = false, noLog = false, scaleSd = 1.5, rate = 1.25, floor = 1500, snackOdds = 0, mark = true, s = 1 }) {
   seed = s;
   const b = { heightIn: 68, age: 40, sex: 'm', activity: 1.3, weights: [], days: {} };
   const k = 4.536 * b.activity, W0 = 185;
@@ -27,15 +29,17 @@ function sim({ trueT0, weeks = 16, weighEvery = 3.5, under = 0, weekendSkip = fa
   b.weights.push({ d, lb: Math.round((w + gauss() * scaleSd) * 10) / 10 });
   for (let day = 0; day < weeks * 7; day++) {
     const est = bodyFilter(b, d);
-    const target = Math.max(floor, Math.round((est.T - rate * BODY.LB_CAL / 7) / 10) * 10);
+    const target = Math.max(floor, Math.round((est.T - rate * BODY.LB_CAL / 7 - sleepSnackInfo(b, d).perDay) / 10) * 10);
     const g = goal === null ? target : Math.max(goal - BODY.SLEW, Math.min(goal + BODY.SLEW, target));
     if (goal !== null) jump = Math.max(jump, Math.abs(g - goal));
     goal = g; lo = Math.min(lo, g); hi = Math.max(hi, g);
     // What goes into the app follows the target (the planner sees to that); what
     // is really eaten is that plus whatever never gets logged.
     const weekend = day % 7 >= 5, logged = goal + gauss() * 120;
-    const eat = logged / (1 - under) + (weekend && weekendSkip ? 400 : 0);
-    if (!noLog && !(weekend && weekendSkip)) b.days[d] = { r: Math.round(logged), e: 0 };
+    const snack = snackOdds && rnd() < snackOdds ? 300 : 0;
+    const eat = logged / (1 - under) + (weekend && weekendSkip ? 400 : 0) + snack;
+    if (!noLog && !(weekend && weekendSkip)) b.days[d] = { r: Math.round(logged), e: 0, g: goal };
+    if (snack && mark) b.days[d] = { ...b.days[d], x: snack };
     w += (eat - (trueT0 + k * (w - W0))) / BODY.LB_CAL;
     d = addDays(d, 1);
     if (day + 1 >= next) { b.weights.push({ d, lb: Math.round((w + gauss() * scaleSd) * 10) / 10 }); next += weighEvery * (0.6 + 0.8 * rnd()); }
@@ -63,6 +67,9 @@ for (const T of [1950, 2150, 2350, 2550]) for (const we of [3.5, 10]) {
 }
 const sloppy = mc('10% never logged, weekends unlogged +400', { trueT0: 2500, under: .1, weekendSkip: true, floor: 0 });
 if (Math.abs(sloppy - 1.25) > 0.15) fails.push(`sloppy logging lost ${sloppy.toFixed(2)}/wk`);
+const snacky = mc('300 cal sleep snack 2 nights in 7, marked', { trueT0: 2300, snackOdds: 2 / 7, floor: 0 });
+if (Math.abs(snacky - 1.25) > 0.15) fails.push(`marked sleep snacks lost ${snacky.toFixed(2)}/wk`);
+mc('  the same nights, never marked', { trueT0: 2300, snackOdds: 2 / 7, mark: false, floor: 0 });
 mc('formula 650 too low (true burn 2900), ~10 d', { trueT0: 2900, weighEvery: 10, floor: 0 });
 mc('very noisy scale (sd 3 lb)', { trueT0: 2300, scaleSd: 3, floor: 0 });
 const none = sim({ trueT0: 2100, noLog: true, floor: 0 });
