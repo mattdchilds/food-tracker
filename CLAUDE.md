@@ -53,7 +53,10 @@ builds that ignore-list from the goals that are on, so adding a goal narrows
 health by itself: the user's library carries Fiber, Saturated Fat and Sodium as
 added goals (ids `fiber`, `satfat`, `sodium`, since 2026-12-19) and health there
 means processing, whole-food content and micronutrients only. Stored health
-scores are not rewritten when a goal is added — re-score the foods too.
+scores are not rewritten when a goal is added — re-score the foods too. Snacks built
+from protein isolates and added fibre anchor with candy (0.15–0.20): their
+protein, fibre and low sugar are other goals' business and nothing else
+recommends them (agreed with the user, 2026-12-19).
 
 `enabled === false` means off — `effGoals()` drops those, which removes them
 from the workers, the DP fallback, the relax estimator, and `precompHash()` in
