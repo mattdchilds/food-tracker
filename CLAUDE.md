@@ -65,9 +65,10 @@ property to the AI's tool schema — that coupling is the point, and it's why
 parking unused goals (below) matters.
 
 **The solver** is a branch-and-bound enumerator whose source is the
-`WORKER_CODE` string, spawned via blob URL. Four call sites: `precompute`
+`WORKER_CODE` string, spawned via blob URL. Five call sites: `precompute`
 (which foods can start a plan), `startIncFeasCompute` (which foods can still be
 added given what's eaten), `startRestrictCompute` (`mode:'restrict'`, below),
+`ensurePushCosts` (`mode:'push'`, the +N on cards, below),
 and `exactFeasWithGoals` (one-off probes for the relax search). Results are
 cached against `precompHash()` / `incFeasHash()` — if you add anything that
 changes feasibility, fold it into those hashes or you'll serve stale plans.
@@ -110,6 +111,8 @@ A goal is never relaxed by a bespoke number. Every goal has a **fixed step**
 `g.relaxStep`), and a day's relaxation is stored as **whole step counts**:
 `S.relaxSteps = {goalId: n}`.
 
+- Calories carry an explicit `relaxStep: 50` in `DEF_GOALS` (the user's ask,
+  2026-12-19); `mergeGoals` hands it to saved goals that lack one.
 - `applySteps(g, n)` produces the relaxed goal. `range` goals **widen**
   (`range + n*step`); the target never moves. Everything else slides its
   threshold in its slack direction, floored at 0.
@@ -142,6 +145,19 @@ Two paths produce a relaxation, both returning `{goalId: totalSteps}`:
    One worker run per probe. Calories were once left out, so a plate already over
    the window had no fix and showed the dead-end message (to-do b417); the top
    rungs are loose enough that the plate eaten is itself a finished day.
+
+**The +N on a card that doesn't fit** is what adding it does to the day's score
+(`S.push`, `ensurePushCosts`, `fillPush`). It is exact, not path 1's estimate:
+the worker's `pushSweep` finds the fewest total steps a finished day holding that
+food can do with, by raising a price ceiling one step at a time, and N is that
+total less the steps held now. It is counted from the unrelaxed goals because a
+food can make a held step unnecessary, and `autoUnrelax()` would hand it back;
+so N can be +0 or negative. The dialog swaps in the same whole step set
+(`info.exact`), so the card, the button and the resulting score agree: keep that.
+A search that runs out of time shows `≥N`, never a guess. While the number is
+still unknown the badge is hidden and a tap falls back to the two paths above.
+`pushSweep` repeats `applySteps`' arithmetic and `search()`'s goal tests, so a
+new goal type or step rule has to be added there too.
 
 **Relaxation is symmetric.** `autoUnrelax()` is the mirror of `autoRelax()`:
 when the exact solver reports the day *can* finish (`incFeas.count > 0`, even

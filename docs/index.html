@@ -122,11 +122,20 @@ select:disabled{opacity:.6;cursor:not-allowed}
 .card{background:var(--surface);border:2px solid var(--border);border-radius:var(--r);cursor:pointer;text-align:left;transition:transform .12s,border-color .12s,box-shadow .12s,opacity .2s,filter .2s;position:relative;overflow:hidden;box-shadow:var(--sh);display:flex;flex-direction:column;min-height:88px;user-select:none}
 .card:hover:not(.grey){border-color:var(--primary);box-shadow:var(--sh2);transform:translateY(-2px)}
 .card.grey{opacity:.32;filter:grayscale(.7);cursor:pointer}
-.card.grey.dof1{opacity:.5;filter:grayscale(.35);border-color:rgba(239,68,68,.35)}
-.card.grey.dof2{opacity:.56;filter:grayscale(.22);border-color:rgba(239,68,68,.62)}
-.card.grey.dof3{opacity:.62;filter:grayscale(.1);border-color:var(--bad)}
+/* Doesn't fit but can be forced in: dim the parts, not the card, so the step
+   count in the corner stays readable */
+.card.grey.dof1,.card.grey.dof2,.card.grey.dof3{opacity:1;filter:none}
+.card.grey[class*=" dof"] :is(.hbar,.nm,.rpt,.cstats,.cfoot){opacity:var(--dim);filter:grayscale(var(--gray))}
+.card.grey.dof1{--dim:.5;--gray:.35;border-color:rgba(239,68,68,.35)}
+.card.grey.dof2{--dim:.56;--gray:.22;border-color:rgba(239,68,68,.62)}
+.card.grey.dof3{--dim:.62;--gray:.1;border-color:var(--bad)}
 .card.eaten{border-color:var(--primary);background:var(--primary-lt)}
 .card.grey.eaten{opacity:.65;filter:grayscale(.35);border-color:var(--primary);background:var(--primary-lt)}
+.card.grey.eaten[class*=" dof"]{opacity:1;filter:none;--dim:.65;--gray:.35}
+.push{float:right;margin:0 0 2px 5px;padding:1px 5px;border-radius:8px;font-size:11px;font-weight:800;line-height:1.3;background:var(--warn);color:#0f172a}
+.push.rx0{background:var(--ok)}
+.push.rx2{background:var(--bad);color:#fff}
+.push:empty{display:none}
 .card.xed{opacity:.35;filter:grayscale(.8);cursor:not-allowed;border-style:dashed;border-color:var(--bad)}
 .card.xed.eaten{opacity:.55;filter:grayscale(.4);border-color:var(--bad);background:var(--bad-lt)}
 .card.xed .cname{text-decoration:line-through;text-decoration-color:var(--bad);text-decoration-thickness:2px}
@@ -313,7 +322,7 @@ const BASE_FOODS = [
 //  DEFAULT GOALS
 // ═══════════════════════════════════════════════
 const DEF_GOALS = [
-  {id:'cal',    name:'Calories',     unit:'cal', type:'range',     goal:1900, range:50,    default:0,   builtin:true},
+  {id:'cal',    name:'Calories',     unit:'cal', type:'range',     goal:1900, range:50,    default:0,   builtin:true, relaxStep:50},
   {id:'pro',    name:'Protein',      unit:'g',   type:'min',       threshold:80,            default:0,   builtin:true},
   {id:'health', name:'Health Score', unit:'',    type:'avg_min',   threshold:0.6,           default:0.5, builtin:true},
   // Sugar Equivalent: a daily ceiling on weighted sweetener points, not grams.
@@ -364,6 +373,7 @@ let S = {
   precomp:  null,
   incFeas:  null,
   restrict: null,       // {map:{foodId→#foods it rules out}, total, partial, hash}
+  push:     null,       // {map:{foodId→{n,steps}|{n,atLeast:true}}, key} — steps each non-fitting food would cost
   excluded: {},
   trackingMode: false,
   relaxSteps: {},       // goalId→# of fixed relaxation steps taken today (see relaxStep)
@@ -374,6 +384,7 @@ let _worker       = null;
 let _incComputing = false;
 let _incWorker    = null;
 let _restrictWorker = null;
+let _pushWorker     = null;
 
 // ═══════════════════════════════════════════════
 //  WEB WORKER  (generalized branch-and-bound)
@@ -383,6 +394,7 @@ const WORKER_CODE = `
 self.onmessage = function(e) {
   const {foods, goals, exCals = 0, currentServings = {}, excludedIds = [], variety = null,
          mode = 'feas', budgetMs = 6000} = e.data;
+  if (mode === 'push') { pushSweep(e.data); return; }
 
   // Locate goals by type
   const calGoal     = goals.find(g => g.id === 'cal');
@@ -735,6 +747,176 @@ self.onmessage = function(e) {
 
   self.postMessage({feasMap, count: planCount, truncated: done, foodIds: foods.map(f => f.id), n});
 };
+
+// Push mode: for each food in ids, the FEWEST relaxation steps, over all goals
+// together, that a finished day holding one more serving of it can do with.
+// Counted from the unrelaxed goals, not from today's steps: a new food can make
+// a step already taken unnecessary, and autoUnrelax() would then hand it back.
+// Goals arrive with their rungs: base (the limit at 0 steps) and step. This is
+// the same tree as search() with a price ceiling T in place of hard limits: no
+// plan at T means try T+1, and the first hit is the minimum.
+// One message per food: {id, total, steps} when exact, {id, atLeast} when the
+// time ran out with every total below atLeast already ruled out.
+function pushSweep(d) {
+  const {goals, exCals = 0, currentServings = {}, excludedIds = [], variety = null,
+         ids = [], budgetMs = 20000} = d;
+  const foods = d.foods.slice().sort((a, b) => b.cal - a.cal);
+  const n = foods.length, MAXT = 400;
+  const cntGoal = goals.find(g => g.type === 'count_min'); // search() enforces the first one only
+  const gs = goals.filter(g => g.type !== 'count_min' || g === cntGoal);
+  const K = gs.length;
+  const ci = gs.findIndex(g => g.id === 'cal');
+  const target = gs[ci].goal + exCals;
+  const calRange = k => gs[ci].base + k * gs[ci].step;
+  // Same arithmetic as applySteps(), so both land on identical limits
+  const thr = (g, k) => g.type === 'max' || g.type === 'avg_max' ? g.base + k * g.step
+    : g.type === 'variety_max' ? (k ? Math.min(100, g.base + k * g.step) : g.base)
+    : k ? Math.max(0, g.base - k * g.step) : g.base;
+  const val = (f, g) => {
+    if (g.type === 'count_min') return g.targetCategory ? (f._cat === g.targetCategory ? 1 : 0) : (f.meal ? 1 : 0);
+    const v = f.extras && f.extras[g.id] !== undefined ? f.extras[g.id] : (g.default || 0);
+    return +v;
+  };
+  const isVar = gs.map(g => g.type === 'variety_min' || g.type === 'variety_max');
+  const isAvg = gs.map(g => g.type === 'avg_min' || g.type === 'avg_max');
+  const M = gs.map((g, k) => foods.map(f => k === ci ? f.cal : isVar[k] ? 0 : isAvg[k] ? val(f, g) * f.cal : val(f, g)));
+
+  const excluded = new Set(excludedIds), eaten = foods.map(f => currentServings[f.id] || 0);
+  const cap = foods.map((f, i) => excluded.has(f.id) ? 0 : Math.max(0, (f.maxServings || 2) - eaten[i]));
+  const sufCal = new Float64Array(n + 1);
+  for (let i = n - 1; i >= 0; i--) sufCal[i] = sufCal[i + 1] + foods[i].cal * cap[i];
+  const start = new Float64Array(K);
+  for (let i = 0; i < n; i++) if (eaten[i]) for (let k = 0; k < K; k++) start[k] += M[k][i] * eaten[i];
+
+  // best(i, h): the most of a value foods i.. can still add within h calories.
+  // Food sizes round down to Q-cal buckets, so it never understates.
+  const Q = 10, W = Math.ceil(Math.max(0, target + calRange(20) - start[ci]) / Q) + 1;
+  function gainTable(v) {
+    const t = new Float64Array((n + 1) * (W + 1));
+    for (let i = n - 1; i >= 0; i--) {
+      const w = Math.floor(foods[i].cal / Q), at = i * (W + 1), nx = at + W + 1;
+      for (let h = 0; h <= W; h++) {
+        let b = t[nx + h];
+        if (v[i] > 0) for (let s = 1; s <= cap[i] && s * w <= h; s++) b = Math.max(b, t[nx + h - s * w] + s * v[i]);
+        t[at + h] = b;
+      }
+    }
+    const all = new Float64Array(n + 1); // past the table's edge: no calorie limit
+    for (let i = n - 1; i >= 0; i--) all[i] = all[i + 1] + Math.max(0, v[i]) * cap[i];
+    return (i, h) => h < 0 ? 0 : h >= W * Q ? all[i] : t[i * (W + 1) + Math.floor(h / Q)];
+  }
+  const sumGain = gs.map((g, k) => g.type === 'min' || g.type === 'count_min' ? gainTable(M[k]) : null);
+  // Averages: what counts is surplus against the limit, so one table per rung
+  const avgGain = gs.map(() => []);
+  const avgTable = (k, r) => avgGain[k][r] || (avgGain[k][r] = gainTable(
+    foods.map((f, i) => gs[k].type === 'avg_min' ? M[k][i] - thr(gs[k], r) * f.cal : thr(gs[k], r) * f.cal - M[k][i])));
+
+  let trail = null, tagsOf = null;
+  if (variety) {
+    trail = Object.assign({}, variety.trailCounts || {});
+    tagsOf = foods.map(f => f._vt || []);
+    for (let i = 0; i < n; i++) for (const t of (eaten[i] ? tagsOf[i] : [])) trail[t] = (trail[t] || 0) + eaten[i];
+  }
+  const trailTotal = variety ? (variety.trailTotal || 0) + eaten.reduce((a, b) => a + b, 0) : 0;
+
+  const sums = new Float64Array((n + 2) * K), rungs = new Int32Array((n + 2) * K);
+  const srv = new Uint8Array(n);
+  let T = 0, pin = -1, nodes = 0, deadline = 0, timedOut = false, best = null;
+
+  // Cheapest total rungs per goal for a day standing at sums[at..] with foods
+  // i.. still to choose, written to rungs[at..]. Returns the price, or T+1 as
+  // soon as it is over T. from = the parent's row: rungs only grow with depth.
+  function price(at, i, from) {
+    const leaf = i === n, cal = sums[at + ci];
+    let cost = 0;
+    for (let k = 0; k < K; k++) { rungs[at + k] = rungs[from + k]; cost += rungs[at + k]; }
+    const climb = k => { rungs[at + k]++; return ++cost > T; };
+    while (Math.max(cal - target, target - cal - sufCal[i]) > calRange(rungs[at + ci])) if (climb(ci)) return T + 1;
+    for (let k = 0; k < K; k++) {
+      const g = gs[k], v = sums[at + k];
+      if (k === ci) continue;
+      if (g.type === 'max') {
+        while (v > thr(g, rungs[at + k])) if (climb(k)) return T + 1;
+      } else if (sumGain[k]) {
+        // Calorie room if every step left in the price went to calories
+        const room = target + calRange(rungs[at + ci] + T - cost) - cal;
+        const reach = leaf ? v : v + sumGain[k](i, room) + 1e-9;
+        while (reach < thr(g, rungs[at + k])) if (climb(k)) return T + 1;
+      } else if (isAvg[k] && cal > 0) {
+        for (;;) {
+          const lim = thr(g, rungs[at + k]);
+          const room = target + calRange(rungs[at + ci] + T - cost) - cal;
+          const ok = g.type === 'avg_min'
+            ? (leaf ? v / cal >= lim : v - lim * cal + avgTable(k, rungs[at + k])(i, room) >= -1e-6)
+            : (leaf ? v / cal <= lim : lim * cal - v + avgTable(k, rungs[at + k])(i, room) >= -1e-6);
+          if (ok) break;
+          if (climb(k)) return T + 1;
+        }
+      }
+    }
+    if (leaf && variety) {
+      const c = Object.assign({}, trail);
+      let tot = trailTotal, distinct = 0, top = 0;
+      for (let j = 0; j < n; j++) {
+        const s = srv[j] + (j === pin ? 1 : 0);
+        if (s) { tot += s; for (const t of tagsOf[j]) c[t] = (c[t] || 0) + s; }
+      }
+      for (const t in c) if (c[t] > 0) { distinct++; if (c[t] >= (variety.repeatFloor || 3)) top = Math.max(top, c[t]); }
+      for (let k = 0; k < K; k++) {
+        if (gs[k].type === 'variety_min') while (distinct < thr(gs[k], rungs[at + k])) if (climb(k)) return T + 1;
+        if (gs[k].type === 'variety_max') while (top > thr(gs[k], rungs[at + k]) / 100 * tot + 1e-9) if (climb(k)) return T + 1;
+      }
+    }
+    return cost;
+  }
+  // Row i of sums/rungs describes the day before food i is decided.
+  function walk(i) {
+    if ((++nodes & 1023) === 0 && Date.now() > deadline) { timedOut = true; return true; }
+    const at = i * K, nx = at + K;
+    if (i === n) { best = Array.from(rungs.subarray(at, at + K)); return true; }
+    const most = cap[i] - (i === pin ? 1 : 0); // the pinned serving is already in the sums
+    for (let s = 0; s <= most; s++) {
+      for (let k = 0; k < K; k++) sums[nx + k] = sums[at + k] + M[k][i] * s;
+      srv[i] = s;
+      if (price(nx, i + 1, at) <= T && walk(i + 1)) return true;
+    }
+    srv[i] = 0;
+    return false;
+  }
+
+  const lastRow = (n + 1) * K; // spare all-zero row: the root's parent
+  const floor = {};            // id -> totals below this are ruled out
+  const end = Date.now() + budgetMs;
+  let todo = ids.filter(id => foods.some(f => f.id === id));
+  // Short turns first, so one hard food can't keep the easy ones waiting
+  for (const slice of [150, 1000, 5000]) {
+    const left = [];
+    for (const id of todo) {
+      pin = foods.findIndex(f => f.id === id);
+      if (cap[pin] < 1) continue;
+      deadline = Math.min(end, Date.now() + slice);
+      timedOut = false; best = null;
+      for (T = floor[id] || 1; T <= MAXT; T++) {
+        for (let k = 0; k < K; k++) sums[k] = start[k] + M[k][pin];
+        srv.fill(0);
+        if (price(0, 0, lastRow) <= T && walk(0)) break;
+        floor[id] = T + 1;
+      }
+      if (best) {
+        const steps = {};
+        let total = 0;
+        for (let k = 0; k < K; k++) if (best[k]) { steps[gs[k].id] = best[k]; total += best[k]; }
+        self.postMessage({id, total, steps});
+      } else {
+        self.postMessage({id, atLeast: floor[id] || 1});
+        if (timedOut) left.push(id);
+      }
+    }
+    todo = left;
+    if (!todo.length || Date.now() >= end) break;
+  }
+  self.postMessage({finished: true});
+}
 `;
 
 // ═══════════════════════════════════════════════
@@ -2115,6 +2297,67 @@ function restrictInfo(f){
 }
 
 // ═══════════════════════════════════════════════
+//  PUSH COST  (steps a food that doesn't fit would add to the day's score)
+// ═══════════════════════════════════════════════
+// Exact, not relaxNeededFor's estimate: the worker finds the fewest steps the
+// whole day could hold with one more serving in it, and n is that less the steps
+// held now (so it can be 0 or below when the food frees up a step). `steps` is
+// the day's whole new step set; the relax dialog swaps it in as is, so the
+// card's number is exactly what the tap does to the score. Runs from render() once the solver has settled which foods don't fit.
+function cancelPush(){ if(_pushWorker){_pushWorker.terminate();_pushWorker=null;} }
+function ensurePushCosts(feas){
+  if(S.trackingMode||_computing||_incComputing){ cancelPush(); S.push=null; return; }
+  const goals=S.goals.filter(g=>g.enabled!==false)
+    .map(g=>({...g, base:g.type==='range'?g.range:baseThr(g), step:relaxStep(g)}));
+  const held=totalSteps(S.relaxSteps);
+  const foods=allFoods();
+  const ids=foods.filter(f=>feas[f.id]===false&&!isExcluded(f.id)).map(f=>f.id);
+  const key=incFeasHash()+'|'+goals.map(g=>`${g.base}:${g.step}:${stepsOf(g)}`).join(',')+'|'+ids.join(',');
+  if(S.push&&S.push.key===key) return; // done or on its way
+  cancelPush();
+  const push=S.push={map:{}, key};
+  if(!ids.length) return;
+  const w=_pushWorker=spawnWorker(
+    ev=>{
+      if(S.push!==push) return; // the plate moved on
+      const m=ev.data;
+      if(m.finished){ w.terminate(); if(_pushWorker===w) _pushWorker=null; return; }
+      push.map[m.id]=m.steps?{n:m.total-held, steps:m.steps}:{n:m.atLeast-held, atLeast:true};
+      // Answers trickle in food by food: fill the card in place, no re-render
+      for(const el of document.querySelectorAll('.push')) if(el.dataset.push===m.id) fillPush(el);
+    },
+    err=>{ console.error('Push worker error:',err); if(_pushWorker===w) _pushWorker=null; }
+  );
+  w.postMessage({
+    mode:'push', ids, goals,
+    foods: foods.map(f=>({...f,_cat:getFoodCategory(f),_vt:vtagsOf(f)})),
+    exCals: S.exCals,
+    currentServings: S.servings,
+    excludedIds: Object.keys(S.excluded),
+    variety: varietyWorkerCtx(effGoals())
+  });
+}
+function fillPush(el){
+  const p=S.push&&S.push.map[el.dataset.push];
+  if(!p||(p.atLeast&&p.n<1)) return; // nothing known yet: the badge stays empty (hidden)
+  const n=p.n;
+  el.textContent=p.atLeast?'≥'+n:signed(n);
+  el.className='push rx'+relaxTone(n);
+  el.title=p.atLeast
+    ? `Adding this costs at least ${n} relaxation step${n===1?'':'s'} (too many combinations to pin down exactly)`
+    : `Adding this moves today's score by ${signed(n)}: `+Object.entries(stepChanges(p.steps)).map(([gid,v])=>{
+        const g=S.goals.find(x=>x.id===gid); return g?`${g.name} ${signed(v-stepsOf(g))}`:''; }).filter(Boolean).join(', ');
+}
+function signed(n){ return (n<0?'−':'+')+Math.abs(n); }
+// What differs between a whole step set and the one held now, as
+// {goalId: new total} — goals the new set hands back included, at 0.
+function stepChanges(steps){
+  const cur=S.relaxSteps||{}, ch={};
+  for(const gid of new Set([...Object.keys(cur),...Object.keys(steps)])) if((steps[gid]||0)!==(cur[gid]||0)) ch[gid]=steps[gid]||0;
+  return ch;
+}
+
+// ═══════════════════════════════════════════════
 //  FEASIBILITY
 // ═══════════════════════════════════════════════
 function computeFeasibility(){
@@ -2551,6 +2794,7 @@ function render(){
   renderBanner(st);
   renderStats(st);
   renderWeekStrip(st);
+  ensurePushCosts(feas);
   renderGrids(feas);
   renderEaten();
   renderBodyButtons();
@@ -2887,7 +3131,7 @@ function makeCard(f, feas, ppcRange, relaxCache, repeatTags){
   div.innerHTML=`
     ${cardBarHtml(f)}
     <div class="cbody">
-      <div class="cname">${f.name}${rptHtml}</div>
+      <div class="cname">${canForceAdd?`<span class="push" data-push="${esc(f.id)}"></span>`:''}<span class="nm">${f.name}</span>${rptHtml}</div>
       <div class="cstats">${statsHtml}</div>
     </div>
     <div class="cfoot">
@@ -2900,6 +3144,9 @@ function makeCard(f, feas, ppcRange, relaxCache, repeatTags){
       </div>
     </div>`;
 
+  const pushEl=div.querySelector('.push');
+  if(pushEl) fillPush(pushEl);
+
   if(canInteract){
     div.addEventListener('click',ev=>{
       if(ev.target.closest('[data-edit],[data-rm],[data-excl],.plus-btn')) return;
@@ -2909,7 +3156,8 @@ function makeCard(f, feas, ppcRange, relaxCache, repeatTags){
     // Clicking an infeasible food in plan mode → offer to relax goals (or track freely)
     div.addEventListener('click',ev=>{
       if(ev.target.closest('[data-edit],[data-excl]')) return;
-      openRelaxDialog(f, dof||relaxNeededFor(f));
+      const p=S.push&&S.push.map[f.id]; // exact steps when known, so the dialog agrees with the card
+      openRelaxDialog(f, p&&p.steps ? {changes:stepChanges(p.steps), exact:p} : dof||relaxNeededFor(f));
     });
   }
   div.addEventListener('contextmenu',ev=>{
@@ -3125,7 +3373,7 @@ async function searchJointRelax(f, tok, onTick){
 // it would land, and how many rungs that costs on the day's score.
 function describeRelaxChange(g, n){
   const unit=g.unit?` ${g.unit}`:'', k=n-stepsOf(g);
-  const cost=` <small style="opacity:.7">(+${k} step${k===1?'':'s'})</small>`;
+  const cost=` <small style="opacity:.7">(${signed(k)} step${Math.abs(k)===1?'':'s'})</small>`;
   if(g.type==='range'){
     return `${esc(g.name)}: ${g.goal} ± ${fmtVal(effRange(g),g)} → <b>${g.goal} ± ${fmtVal(applySteps(g,n).range,g)}</b>${unit}${cost}`;
   }
@@ -3157,13 +3405,14 @@ function openRelaxDialog(f, info){
        <p id="relax-joint" style="margin-bottom:14px;font-size:13px;opacity:.75">⏳ Searching for the smallest combination of goals to relax…</p>`;
   openModal(`<h2>🔓 Doesn't fit the plan</h2>${body}
     <div class="mactions" id="relax-actions">
-      ${entries.length?`<button type="button" class="btn pri" id="btn-relax-add">Relax goals & add (+${relaxCost(info.changes)})</button>`:''}
+      ${entries.length?`<button type="button" class="btn pri" id="btn-relax-add">Relax goals & add (${info.exact?signed(info.exact.n):'+'+relaxCost(info.changes)})</button>`:''}
       <button type="button" class="btn" id="btn-track-add">Track freely</button>
       <button type="button" class="btn btn-cancel">Cancel</button>
     </div>`);
   const applyRelax=changes=>{
     closeModal();
-    applyRelaxSteps(changes);
+    if(info.exact) S.relaxSteps={...info.exact.steps}; // a whole set: may hand steps back too
+    else applyRelaxSteps(changes);
     forceAddServing(f.id);
   };
   document.getElementById('btn-relax-add')?.addEventListener('click',()=>applyRelax(info.changes));
