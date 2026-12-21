@@ -381,6 +381,7 @@ let S = {
 
 let _computing    = false;
 let _worker       = null;
+let _precompFailed = null; // hash whose run threw: not started again until something changes
 let _incComputing = false;
 let _incWorker    = null;
 let _restrictWorker = null;
@@ -2184,12 +2185,17 @@ function loadPrecomp(){
   }catch{ S.precomp=null; }
 }
 
+// The worker is stopped as soon as it has answered: Chrome never collects a
+// finished one, and each holds a thread and about 9 MB until it is told to stop.
+// Every run is one message, except push: one per food (they carry an id), then
+// {finished}.
 function spawnWorker(onMessage, onError){
   const blob = new Blob([WORKER_CODE],{type:'application/javascript'});
   const url  = URL.createObjectURL(blob);
   const w    = new Worker(url);
-  w.onmessage = ev  => { URL.revokeObjectURL(url); onMessage(ev); };
-  w.onerror   = err => { URL.revokeObjectURL(url); onError(err); };
+  const stop = () => { URL.revokeObjectURL(url); w.terminate(); };
+  w.onmessage = ev  => { if(ev.data.id === undefined) stop(); onMessage(ev); };
+  w.onerror   = err => { stop(); onError(err); };
   return w;
 }
 
@@ -2204,7 +2210,7 @@ function startPrecompute(){
       if(precompHash() !== hash){ startPrecompute(); return; } // goals or foods changed: restart
       storePrecomp(ev.data, hash);
     },
-    err => { console.error('Worker error:',err); _worker=null; _computing=false; render(); }
+    err => { console.error('Worker error:',err); _worker=null; _computing=false; _precompFailed=hash; render(); }
   );
   const goals=effGoals();
   _worker.postMessage({foods:allFoods().map(f=>({...f,_cat:getFoodCategory(f),_vt:vtagsOf(f)})), goals, exCals:S.exCals, variety:varietyWorkerCtx(goals)});
@@ -2213,6 +2219,7 @@ function startPrecompute(){
 function storePrecomp(data, hash){
   const {feasMap,count,truncated,foodIds,n} = data;
   S.precomp = {feasMap,count,truncated,foodIds,n,hash};
+  _precompFailed = null;
   savePrecomp(); saveState(); render();
 }
 
@@ -2326,7 +2333,7 @@ function ensurePushCosts(feas){
     ev=>{
       if(S.push!==push) return; // the plate moved on
       const m=ev.data;
-      if(m.finished){ w.terminate(); if(_pushWorker===w) _pushWorker=null; return; }
+      if(m.finished){ if(_pushWorker===w) _pushWorker=null; return; }
       push.map[m.id]=m.steps?{n:m.total-held, steps:m.steps}:{n:m.atLeast-held, atLeast:true};
       // Answers trickle in food by food: fill the card in place, no re-render
       for(const el of document.querySelectorAll('.push')) if(el.dataset.push===m.id) fillPush(el);
@@ -2933,7 +2940,7 @@ function renderBanner(st){
     banner.textContent='⏳ Computing meal plans...';
     return;
   }
-  if(!precompIsValid()){
+  if(!precompIsValid() && _precompFailed!==precompHash()){
     startPrecompute();
     return;
   }

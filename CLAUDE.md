@@ -78,7 +78,13 @@ changes feasibility, fold it into those hashes or you'll serve stale plans.
 A worker's answer is filed under the hash taken when it **started**; if the state
 has moved on by the time it finishes, it is dropped and run again. `renderBanner`
 restarts whatever is stale (precompute, exact feasibility, the bars' sweep), so
-code that changes a goal, a food or exercise only has to call `render()`.
+code that changes a goal, a food or exercise only has to call `render()`. A precompute
+that throws is not restarted for the same hash (`_precompFailed`); the estimate stands in.
+
+`spawnWorker` terminates each worker once it has answered, because Chrome never collects
+a finished one (about 9 MB each, two or three per tap). It takes a message without an `id`
+as the last one, so a run that sends several must put an `id` on all but its last, as
+`pushSweep` does.
 
 Note `WORKER_CODE` is a **template literal**: a stray backtick or `${` anywhere
 inside it (a comment is enough) ends the string and the whole app fails to parse.

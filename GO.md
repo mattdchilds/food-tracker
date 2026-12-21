@@ -28,7 +28,7 @@ What waits on your eyes or a decision. Delete an entry once answered.
 
 Candidate free-time work, one line each.
 
-- A precompute worker that throws would restart itself forever: its error handler calls `render()`, and `renderBanner` starts it again. Read from the code, never seen; reproduce with a worker that throws, then stop after one failure per hash.
+- Launch starts the bars' sweep twice: INIT calls `startIncFeasCompute()` directly and again after `initLibFile()`, which cancels the first run. Harmless, a little wasted work; the second is only needed when the file changed something.
 - `node tools/body-sim.js` takes over a minute; its rows are independent runs and could go to worker threads. The rows share nothing but the `hist` totals.
 - The weight chart is only checked by screenshot at 500px; look at it on a real phone-width viewport once there are a few weigh-ins (headless Chrome will not go under 500px wide).
 - A chart or line in ⚖ Weight for calories logged per day against the target, from `body.days`: the data is already kept.
@@ -37,6 +37,20 @@ Candidate free-time work, one line each.
 ## Done and dead ends
 
 Newest first: date, item, what came of it.
+
+- **2026-12-21 — free time, workers that never ended (found beside the Menu's throwing
+  precompute; both fixed).** (1) Only the push worker was ever terminated after answering, and
+  Chrome does not collect a finished worker: on the shipped build, headless Chrome held 62 of
+  63 after 20 add/remove pairs (after 15, a forced GC freed none), the page grew from 67 to 587 MB,
+  about 9 MB a worker and two or three workers a tap; a day that needed relaxing left 92.
+  `spawnWorker` now stops each one when it has answered: 0 left, 127 MB and level after the
+  same 20 pairs. (2) A precompute that throws did restart itself forever: 41 workers and 81
+  full renders in 3 seconds, banner stuck on "Computing". It now stops after one failure per
+  state, and any change tries again. Only an injected throw does this; no real input that
+  throws is known. Proof beyond those counts: 14 states (taps, exercise, goal edit, four taps
+  faster than the workers answer, a day pushed over its window and back) give the same plans,
+  bars, +N badges and relax steps on HEAD and the edit; `node tools/body-sim.js` still OK.
+  Not measured on a phone.
 
 - **2026-12-21 — free time, stale plans (the Menu's `storePrecomp` item, and a wider one beside
   it).** Both reproduced on the shipped build in headless Chrome. (1) A goal changed while the
