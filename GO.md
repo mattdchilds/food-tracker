@@ -28,7 +28,8 @@ What waits on your eyes or a decision. Delete an entry once answered.
 
 Candidate free-time work, one line each.
 
-- `storePrecomp` files a finished precompute under the hash of the state it finishes in, not the one it started from: a goal change mid-run (a library file load at launch is one) could cache plans for the wrong goals. Reproduce, then capture the hash at start as `startIncFeasCompute` does.
+- A precompute worker that throws would restart itself forever: its error handler calls `render()`, and `renderBanner` starts it again. Read from the code, never seen; reproduce with a worker that throws, then stop after one failure per hash.
+- `node tools/body-sim.js` takes over a minute; its rows are independent runs and could go to worker threads. The rows share nothing but the `hist` totals.
 - The weight chart is only checked by screenshot at 500px; look at it on a real phone-width viewport once there are a few weigh-ins (headless Chrome will not go under 500px wide).
 - A chart or line in ⚖ Weight for calories logged per day against the target, from `body.days`: the data is already kept.
 - The estimator ignores today's food until the day finalizes; a weigh-in taken the morning after a big untracked day reads as scale noise. Fine so far, worth a second look once real data exists.
@@ -36,6 +37,20 @@ Candidate free-time work, one line each.
 ## Done and dead ends
 
 Newest first: date, item, what came of it.
+
+- **2026-12-21 — free time, stale plans (the Menu's `storePrecomp` item, and a wider one beside
+  it).** Both reproduced on the shipped build in headless Chrome. (1) A goal changed while the
+  plans were computing got the old goals' plans filed as its own, and saved, so a reload kept
+  them: 36 plans shown where the truth was 9, and 8 foods with the wrong verdict. The hash is
+  now taken at the start and a run that ends on a changed state is run again. (2) With food on
+  the plate, an exercise preset, a goal edit, a food edit or an AI-added food left the exact
+  check and the bars' sweep stale for good (every card striped until the next food tapped), and
+  Reset day left the bars striped; those callers never restarted them. `renderBanner` now does,
+  as it already did for the precompute. Proof: 13 cases on the edit (the race, exercise box and
+  preset, goal toggle and edit, food edit, AI add, reset, a triple toggle, a change made in
+  tracking mode, a library load mid-run, End day, health bars) each settle, start no further
+  workers, and equal a fresh solve; the first eight were also run on HEAD, where six fail.
+  `node tools/body-sim.js` still OK.
 
 - **2026-12-21 — to-do 4d7a, pace is a number you type.** The Pace dropdown in ⚖ Weight is a
   decimal field, 0 (hold) to 2 lb a week; the dropdown stopped at 1.5. A blank or out-of-range

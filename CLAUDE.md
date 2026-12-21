@@ -75,6 +75,10 @@ added given what's eaten), `startRestrictCompute` (`mode:'restrict'`, below),
 and `exactFeasWithGoals` (one-off probes for the relax search). Results are
 cached against `precompHash()` / `incFeasHash()` — if you add anything that
 changes feasibility, fold it into those hashes or you'll serve stale plans.
+A worker's answer is filed under the hash taken when it **started**; if the state
+has moved on by the time it finishes, it is dropped and run again. `renderBanner`
+restarts whatever is stale (precompute, exact feasibility, the bars' sweep), so
+code that changes a goal, a food or exercise only has to call `render()`.
 
 Note `WORKER_CODE` is a **template literal**: a stray backtick or `${` anywhere
 inside it (a comment is enough) ends the string and the whole app fails to parse.
@@ -327,6 +331,13 @@ chrome.exe --headless --disable-gpu --no-sandbox --virtual-time-budget=8000 --du
 Chrome may print its output and then never exit, or stall under virtual time with
 the page's solver worker running: wrap it in `timeout -k 2 15`, give each run its own
 `--user-data-dir`, and for synchronous checks leave `--virtual-time-budget` off.
+
+Playwright for Python is installed on the PC and is the easier route for anything
+with a worker: serve `docs/` from a thread, open it with `service_workers='block'`,
+and wait for `!_computing && !_incComputing && !_restrictWorker` (top-level `let`s
+are visible to `page.evaluate`). Closing Chrome can take 15 s, so print the results
+and `os._exit(0)` instead; run independent cases as separate processes, about five
+at a time.
 
 Synchronous checks work off `file://`. Anything that awaits a **worker** needs a
 real server (`python -m http.server`) *and* real time — virtual time expires

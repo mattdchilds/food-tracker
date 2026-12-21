@@ -1953,7 +1953,7 @@ function applyAutoGoal(recalc){
   }
   if(!b.goal||g.goal===b.goal) return false;
   g.goal=b.goal;
-  cancelPrecomp();   // an in-flight precompute would be stored under the new goal's hash
+  cancelPrecomp();   // an in-flight precompute is for the old goal: don't wait for it
   LS.set(lk('goals'),S.goals); saveLibraryToFile();
   return true;
 }
@@ -2197,17 +2197,22 @@ function startPrecompute(){
   if(_computing) return;
   _computing = true;
   render();
+  const hash = precompHash();
   _worker = spawnWorker(
-    ev  => { _worker=null; _computing=false; storePrecomp(ev.data); },
+    ev  => {
+      _worker=null; _computing=false;
+      if(precompHash() !== hash){ startPrecompute(); return; } // goals or foods changed: restart
+      storePrecomp(ev.data, hash);
+    },
     err => { console.error('Worker error:',err); _worker=null; _computing=false; render(); }
   );
   const goals=effGoals();
   _worker.postMessage({foods:allFoods().map(f=>({...f,_cat:getFoodCategory(f),_vt:vtagsOf(f)})), goals, exCals:S.exCals, variety:varietyWorkerCtx(goals)});
 }
 
-function storePrecomp(data){
+function storePrecomp(data, hash){
   const {feasMap,count,truncated,foodIds,n} = data;
-  S.precomp = {feasMap,count,truncated,foodIds,n,hash:precompHash()};
+  S.precomp = {feasMap,count,truncated,foodIds,n,hash};
   savePrecomp(); saveState(); render();
 }
 
@@ -2932,6 +2937,11 @@ function renderBanner(st){
     startPrecompute();
     return;
   }
+  // Same for the exact results: whatever changed (a goal, a food, exercise, a
+  // reset), answers left over from another state are recomputed here, so no
+  // caller has to remember to.
+  const h=incFeasHash();
+  if((S.incFeas&&S.incFeas.hash!==h)||(S.restrict&&S.restrict.hash!==h)) startIncFeasCompute();
   if(_incComputing){
     banner.className='computing';
     banner.textContent='⏳ Checking plan feasibility...';
