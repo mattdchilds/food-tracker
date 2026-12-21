@@ -37,6 +37,13 @@ Candidate free-time work, one line each.
 
 Newest first: date, item, what came of it.
 
+- **2026-12-21 — to-do 4d7a, pace is a number you type.** The Pace dropdown in ⚖ Weight is a
+  decimal field, 0 (hold) to 2 lb a week; the dropdown stopped at 1.5. A blank or out-of-range
+  value stops the save instead of falling back to 1.25. Proof, headless Chrome on HEAD and the
+  edit: 0, 0.85, 1, 1.1, 1.137 and 2 each save, reopen as typed and move the calorie goal to
+  burn minus pace x 500; blank, 2.5 and -1 are refused with the old pace kept; a saved 1.25
+  reads back as 1.25 with the same 1,600 target as HEAD. `node tools/body-sim.js` still OK.
+
 - **2026-12-19 — the sleep snack is written off (Matthew, in chat).** Asked whether the target
   should still come down after a marked night, he said no: the snack is a loss and nothing
   adjusts. `sleepSnackInfo`, `SNACK_DAYS`, `SNACK_CAP` and the dialog's set-aside line are

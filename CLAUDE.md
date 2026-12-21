@@ -324,6 +324,10 @@ that calls the app's own functions and reports via `document.title`, then
 chrome.exe --headless --disable-gpu --no-sandbox --virtual-time-budget=8000 --dump-dom <url>
 ```
 
+Chrome may print its output and then never exit, or stall under virtual time with
+the page's solver worker running: wrap it in `timeout -k 2 15`, give each run its own
+`--user-data-dir`, and for synchronous checks leave `--virtual-time-budget` off.
+
 Synchronous checks work off `file://`. Anything that awaits a **worker** needs a
 real server (`python -m http.server`) *and* real time — virtual time expires
 while the main thread idles, so run Chrome in the background, have the page
