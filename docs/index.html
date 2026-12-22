@@ -2849,17 +2849,17 @@ function foodStatsHtml(f, {names=false, ppcRange=null}={}){
     if(g.type==='avg_min'||g.type==='avg_max'){
       html+=` &nbsp; <span style="color:${healthColor(Math.max(0,Math.min(1,v)))};font-weight:700">♥${v.toFixed(2)}</span>`;
     } else {
-      const unit=g.unit?` ${g.unit}`:'';
+      const unit=g.unit?` ${esc(g.unit)}`:'';
       if(ppcRange && g.id===proGoalId){
         const col=proCalColor(f,ppcRange);
-        html+=` &nbsp; <span style="color:${col};font-weight:700">${fmtVal(v,g)}${unit}</span>${names?` ${g.name.toLowerCase()}`:''}`;
+        html+=` &nbsp; <span style="color:${col};font-weight:700">${fmtVal(v,g)}${unit}</span>${names?` ${esc(g.name.toLowerCase())}`:''}`;
       } else if(g.type==='max' && !g.weekly){
         // The sugar goal gets an icon instead of its unit, like ♥ for health,
         // so three stats still fit on a phone-width card.
         const txt=g.id==='sugar' ? `🍬${fmtVal(v,g)}` : `${fmtVal(v,g)}${unit}`;
-        html+=` &nbsp; <span style="color:${maxShareColor(f,v,g,ppcRange)};font-weight:700" title="${esc(g.name)}: ${fmtVal(v,g)} of ${fmtVal(g.threshold,g)} a day">${txt}</span>${names?` ${g.name.toLowerCase()}`:''}`;
+        html+=` &nbsp; <span style="color:${maxShareColor(f,v,g,ppcRange)};font-weight:700" title="${esc(g.name)}: ${fmtVal(v,g)} of ${fmtVal(g.threshold,g)} a day">${txt}</span>${names?` ${esc(g.name.toLowerCase())}`:''}`;
       } else {
-        html+=` &nbsp; <b>${fmtVal(v,g)}${unit}</b>${names?` ${g.name.toLowerCase()}`:''}`;
+        html+=` &nbsp; <b>${fmtVal(v,g)}${unit}</b>${names?` ${esc(g.name.toLowerCase())}`:''}`;
       }
     }
   }
@@ -2903,7 +2903,7 @@ function renderWeekStrip(st){
     if(!g.weekly||g.enabled===false) continue;
     const spent=trailingSpend(g)+(st.sums[g.id]||0);
     const over=spent>g.threshold;
-    budgets+=`<span${over?' class="over"':''} title="Spend across the window's tracked days plus today">💰 <b>${fmtVal(spent,g)}</b> / ${fmtVal(g.threshold,g)}${g.unit?' '+g.unit:''} this week</span>`;
+    budgets+=`<span${over?' class="over"':''} title="Spend across the window's tracked days plus today">💰 <b>${fmtVal(spent,g)}</b> / ${fmtVal(g.threshold,g)}${g.unit?' '+esc(g.unit):''} this week</span>`;
   }
   // Variety chips only while the variety goals are on — parked goals stay out
   // of the strip entirely (re-enable them in ⚙ Goals to bring these back).
@@ -3128,7 +3128,7 @@ function totalSteps(steps){ return Object.values(steps||{}).reduce((a,b)=>a+(b||
 
 function goalLabel(g){
   const n=stepsOf(g);
-  return n ? `<span style="color:var(--warn)" title="Relaxed ${n} step${n===1?'':'s'} today">🔓 ${g.name}</span>` : g.name;
+  return n ? `<span style="color:var(--warn)" title="Relaxed ${n} step${n===1?'':'s'} today">🔓 ${esc(g.name)}</span>` : esc(g.name);
 }
 
 function renderStats(st){
@@ -3162,13 +3162,13 @@ function renderStats(st){
       const val=sums[g.id]||0; const ok=val>=thr;
       html+=`<div class="stat" style="justify-content:flex-end">
         <div class="stat-lbl"><span>${goalLabel(g)}${planNote}</span></div>
-        <div class="meals-badge ${ok?'':'unmet'}">${ok?'✓':'✗'} ${val} / ${thr} ${g.name.toLowerCase()}</div>
+        <div class="meals-badge ${ok?'':'unmet'}">${ok?'✓':'✗'} ${val} / ${thr} ${esc(g.name.toLowerCase())}</div>
       </div>`;
     } else {
       const isAvg=(g.type==='avg_min'||g.type==='avg_max');
       const val=isAvg?(avgs[g.id]||0):(sums[g.id]||0);
       const thr=effThr(g);
-      const unit=g.unit?` ${g.unit}`:'';
+      const unit=g.unit?` ${esc(g.unit)}`:'';
       const pctFill=Math.min(100,thr>0?val/thr*100:0).toFixed(1)+'%';
       const color=progressColor(val,thr,g.type==='max'||g.type==='avg_max');
       const dirLabel=(g.type==='max'||g.type==='avg_max')?'≤':'≥';
@@ -3220,7 +3220,7 @@ function makeCard(f, feas, ppcRange, relaxCache, repeatTags){
   div.innerHTML=`
     ${cardBarHtml(f)}
     <div class="cbody">
-      <div class="cname">${canForceAdd?`<span class="push" data-push="${esc(f.id)}"></span>`:''}<span class="nm">${f.name}</span>${rptHtml}</div>
+      <div class="cname">${canForceAdd?`<span class="push" data-push="${esc(f.id)}"></span>`:''}<span class="nm">${esc(f.name)}</span>${rptHtml}</div>
       <div class="cstats">${statsHtml}</div>
     </div>
     <div class="cfoot">
@@ -3332,13 +3332,13 @@ function renderEaten(){
     let extra=`${f.cal*s} cal`;
     for(const g of dispGoals){
       const v=getMetric(f,g)*s;
-      const unit=g.unit?`${g.unit}`:'';
+      const unit=esc(g.unit||'');
       if(g.type==='avg_min'||g.type==='avg_max') extra+=` · ♥${(getMetric(f,g)).toFixed(2)}`;
-      else extra+=` · ${fmtVal(v,g)}${unit} ${g.name.toLowerCase()}`;
+      else extra+=` · ${fmtVal(v,g)}${unit} ${esc(g.name.toLowerCase())}`;
     }
     const chip=document.createElement('div');
     chip.className='eaten-chip';
-    chip.innerHTML=`<strong>${f.name}</strong> <span>×${s} · ${extra}</span>
+    chip.innerHTML=`<strong>${esc(f.name)}</strong> <span>×${s} · ${extra}</span>
       <button class="rm-btn" title="Remove 1 serving">−</button>`;
     chip.querySelector('.rm-btn').addEventListener('click',()=>removeServing(f.id));
     el.appendChild(chip);
@@ -3461,7 +3461,7 @@ async function searchJointRelax(f, tok, onTick){
 // n is a TOTAL step count for g; the row shows where the goal stands now, where
 // it would land, and how many rungs that costs on the day's score.
 function describeRelaxChange(g, n){
-  const unit=g.unit?` ${g.unit}`:'', k=n-stepsOf(g);
+  const unit=g.unit?` ${esc(g.unit)}`:'', k=n-stepsOf(g);
   const cost=` <small style="opacity:.7">(${signed(k)} step${Math.abs(k)===1?'':'s'})</small>`;
   if(g.type==='range'){
     return `${esc(g.name)}: ${g.goal} ± ${fmtVal(effRange(g),g)} → <b>${g.goal} ± ${fmtVal(applySteps(g,n).range,g)}</b>${unit}${cost}`;
@@ -3692,14 +3692,14 @@ const TYPE_LABELS = {range:'Range',min:'Minimum',max:'Maximum',avg_min:'Avg Min'
 function openSettings(){
   const goalRows = S.goals.map((g,idx)=>{
     let params;
-    if(g.type==='range') params=`${g.goal} ± ${g.range}${g.unit?' '+g.unit:''}${g.id==='cal'&&S.body.on?' · target set by ⚖ Weight':''}`;
+    if(g.type==='range') params=`${g.goal} ± ${g.range}${g.unit?' '+esc(g.unit):''}${g.id==='cal'&&S.body.on?' · target set by ⚖ Weight':''}`;
     else if(g.type==='count_min'){
       const catName=g.targetCategory?getCategoryName(g.targetCategory):'Meals (flag)';
-      params=`≥ ${g.threshold} · tab: ${catName}`;
+      params=`≥ ${g.threshold} · tab: ${esc(catName)}`;
     } else if(g.type==='variety_min') params=`≥ ${g.threshold} families/week`;
     else if(g.type==='variety_max') params=`≤ ${g.threshold}% of weekly servings`;
-    else if(g.type==='min'||g.type==='avg_min') params=`≥ ${g.threshold}${g.unit?' '+g.unit:''}`;
-    else params=`≤ ${g.threshold}${g.unit?' '+g.unit:''}${g.weekly?' per week':''}`;
+    else if(g.type==='min'||g.type==='avg_min') params=`≥ ${g.threshold}${g.unit?' '+esc(g.unit):''}`;
+    else params=`≤ ${g.threshold}${g.unit?' '+esc(g.unit):''}${g.weekly?' per week':''}`;
     const off=g.enabled===false;
     // 'cal' has no toggle: the solver can't run without a calorie window
     const toggle=g.id==='cal'
@@ -3854,7 +3854,7 @@ function openGoalEditModal(existing, onSave){
         </div>`;
     } else {
       const lbl=g.weekly
-        ?`Weekly budget${g.unit?' ('+g.unit+')':''} <small style="color:var(--muted)">— spread over the rolling 7-day window</small>`
+        ?`Weekly budget${g.unit?' ('+esc(g.unit)+')':''} <small style="color:var(--muted)">— spread over the rolling 7-day window</small>`
         :({min:'Minimum',max:'Maximum',avg_min:'Minimum average',avg_max:'Maximum average',
            variety_min:'Distinct food families per week (minimum)',
            variety_max:'Max share of one family (% of weekly servings)'}[type]||'Threshold');
@@ -3885,7 +3885,7 @@ function renderExtrasFields(vals){
   let html='<div class="sep"></div><div class="sec-lbl">GOAL METRICS</div>';
   for(const g of goals){
     const v=vals&&vals[g.id]!==undefined?vals[g.id]:(g.default??0);
-    const unit=g.unit?` (${g.unit})`:'';
+    const unit=g.unit?` (${esc(g.unit)})`:'';
     const eid='ev_'+g.id;
     if((g.type==='avg_min'||g.type==='avg_max')&&g.threshold<=1&&g.threshold>=0){
       html+=`<div class="fg"><label>${esc(g.name)}: <span class="rv" id="${eid}">${(+v).toFixed(2)}</span></label>
@@ -4283,7 +4283,7 @@ function renderCompare(){
       if(g.type==='avg_min'||g.type==='avg_max')
         statsLines.push(`♥ ${v.toFixed(2)}`);
       else
-        statsLines.push(`${fmtVal(v,g)}${g.unit?` ${g.unit}`:''} ${g.name.toLowerCase()}`);
+        statsLines.push(`${fmtVal(v,g)}${g.unit?` ${esc(g.unit)}`:''} ${esc(g.name.toLowerCase())}`);
     }
     return `<div class="cmp-card" data-cid="${esc(f.id)}">
       <div class="cmp-hbar" style="background:${healthColor(h)}"></div>

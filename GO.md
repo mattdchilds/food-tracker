@@ -33,7 +33,6 @@ food, the day with one more of it, skip, edit). Its draw functions are meant to 
 
 Candidate free-time work, one line each.
 
-- A food's name is put on its card and eaten chip unescaped (`makeCard`, `renderEaten`; `goalLabel` does the same with goal names): a name holding HTML runs as code, reproduced with `aiExecTool('add_food', …)`. The assistant names foods from web pages and the API key sits in localStorage, so this is worth `esc()` soon.
 - A tap on a food while the exact check runs is dropped without a word (`addServing`, up to about 2 s after each tap): queue it or show it.
 - Neither the export nor the PC copy holds `HIST` (the past days behind the week strip) or today's plate, so a reinstall starts the week empty. `libraryData()` is the one place to add it.
 - Launch starts the bars' sweep twice: INIT calls `startIncFeasCompute()` directly and again after `initLibFile()`, which cancels the first run. Harmless, a little wasted work; the second is only needed when the file changed something.
@@ -45,6 +44,18 @@ Candidate free-time work, one line each.
 ## Done and dead ends
 
 Newest first: date, item, what came of it.
+
+- **2026-12-21 — free time, a name could run code (the Menu's first item; fixed).** Food names on the
+  card and eaten chip, goal names in the stats row, cards and Compare, units everywhere and the tab
+  name in ⚙ Goals were put into the page as HTML. All go through `esc()` now (20 lines). Proof,
+  headless Chrome: names, units, a tab and a preset holding an `<img onerror>` and a quote, then 37
+  screens drawn (every dialog, each goal's form, the loosen dialog, Compare, the assistant's log, a
+  relaxed day, tracking). HEAD: planted elements on all 37, their code ran 101 times; the edit:
+  none, 0 times, and the name reads exactly as typed. With his library, 33 screens are the same HTML
+  on both builds. With the real solver, a food named that way by `aiExecTool` is tapped, eaten,
+  removed and still there after a reload; `design.html` was already safe. Left alone: ids and
+  numbers from an imported library file are still drawn raw, which only a file made for the purpose
+  could use.
 
 - **2026-12-21 — to-do 4f30, step 1 of the design refresh: three try-outs to choose from.** What is wrong today, seen at
   412 px with his library: the top (goals, exercise, week, sort) takes 45% of the screen before the first food, six of the nine

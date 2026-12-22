@@ -30,6 +30,10 @@ the repo's Pages URL; the user installs it on their phone.
 
 There is no build step, no package.json, no test suite. Edit the HTML, reload.
 
+The screens are HTML strings, so every name that lands in one goes through `esc()`: foods,
+goals and their units, tabs, presets, tags. The assistant names foods from web pages, and
+the API key is in localStorage, where a script smuggled in by a name could read it.
+
 ## Core model
 
 **Goals** (`S.goals`, seeded from `DEF_GOALS`) drive everything. Each has a
