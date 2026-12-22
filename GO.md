@@ -45,6 +45,16 @@ Candidate free-time work, one line each.
 
 Newest first: date, item, what came of it.
 
+- **2026-12-21 — to-do 6b89, should goals follow weight or today's calories? Answered; nothing changed in the app.**
+  By nutrient: protein goes by body weight (1.2 to 1.6 g per kg, the 2025-2030 US guidelines); fiber (14 g per 1,000 cal)
+  and saturated fat (under 10%) go by calories; sodium is one number for every adult (2,300 mg, National Academies 2019);
+  health is already an average over calories. Tried with the real solver (the `restrict` sweep on an empty plate, headless
+  Chrome, his library copy of 2026-12-19, every sweep complete), fixed goals against fiber and saturated fat scaled by today's
+  calories: the same 34 of 37 foods fit with 0, 300 and 500 cal of exercise; at 800 it is 32 fixed, 34 scaled. Dead end
+  for that reason: goals that move with the day would buy nearly nothing and shift under food already eaten. His own numbers
+  against the guidelines are in the answer on the to-do, not here (the repo is public); two are a little loose, his to change
+  in ⚙ Goals. Worth another look only if he often burns 800 or more, or his weight moves by 20 lb.
+
 - **2026-12-21 — to-do d3b3, his answer was an error: "Only the meal planner is answered".** Nothing was broken. He
   had run `setup.cmd` (the server is up since 21:11, the Tailscale port and the Startup shortcut are there) and most likely opened
   the link it prints: any address but `/status` refused a plain visit in JSON. The box in the app is not ticked yet, or
