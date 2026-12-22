@@ -10,11 +10,12 @@ on a phone that has no library of its own.
     GET  /copy      {ok, saved, lib}     the newest copy; lib is null when there is none yet
     POST /copy      the library          {ok, saved}
     GET  /status    {ok, app, saved}     no data in it
+    any address opened in a browser      a page that says when it last copied and what to do on the phone, no data in it
 
 data/ (gitignored: this repo is public) holds the newest copy and, under days/, up to KEEP older ones: the last of
 each earlier day, and any that the next save would have replaced with fewer foods and weigh-ins.
 
-Who is answered: only pages from the app's own address, and through `tailscale serve` only Matthew's own login
+Who gets data: only pages from the app's own address, and through `tailscale serve` only Matthew's own login
 (it names the caller in Tailscale-User-Login; the header cannot be sent from outside through it).
 """
 import argparse
@@ -29,6 +30,13 @@ from urllib.parse import urlparse
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ORIGIN = 'https://mattdchilds.github.io'
+APP_ONLY = 'Only the meal planner is answered'
+PAGE = """<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Meal library copy</title>
+<style>:root{color-scheme:light dark}body{font:17px/1.5 system-ui;max-width:32em;margin:2em auto;padding:0 1em}</style>
+<h1>The PC side works</h1><p>%s</p><p>Nothing needs doing on this page.</p></html>"""
+TO_DO = """Nothing has been sent to it yet. Open Meal Planner on your phone and tap 📚 Library (swipe the row of buttons at
+the top to find it), then tick <b>Keep a copy on my PC</b>. If Chrome asks about devices on your local network, allow it."""
 POST_MAX = 4 << 20
 KEEP = 60
 LOCAL = ('localhost', '127.0.0.1')
@@ -114,11 +122,13 @@ class Handler(BaseHTTPRequestHandler):
             if not login or host != name or (self.headers.get('Tailscale-User-Login') or '').strip().lower() != login:
                 return 'Only Matthew’s own devices are answered'
         if self.headers.get('Origin') != self.server.origin and urlparse(self.path).path != '/status':
-            return 'Only the meal planner is answered'
+            return APP_ONLY
         return None
 
-    def send(self, code, obj=None):
+    def send(self, code, obj=None, page=None):
         body = b'' if obj is None else json.dumps(obj).encode('utf-8')
+        if page:
+            body = page.encode('utf-8')
         try:
             self.send_response(code)
             if self.headers.get('Origin') == self.server.origin:
@@ -128,7 +138,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_header('Access-Control-Allow-Private-Network', 'true')
                 self.send_header('Access-Control-Max-Age', '600')
             self.send_header('Vary', 'Origin')
-            self.send_header('Content-Type', 'application/json; charset=utf-8')
+            self.send_header('Content-Type', '%s; charset=utf-8' % ('text/html' if page else 'application/json'))
             self.send_header('Content-Length', str(len(body)))
             self.send_header('Cache-Control', 'no-store')
             self.send_header('X-Content-Type-Options', 'nosniff')
@@ -142,6 +152,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         why, path = self.refuse(), urlparse(self.path).path
+        if why == APP_ONLY and self.headers.get('Sec-Fetch-Mode') == 'navigate':      # the link that setup.cmd prints
+            at = self.server.store.saved()
+            return self.send(200, page=PAGE % ('Your meal library was last copied %s.' % datetime.datetime.fromtimestamp(
+                at / 1000).strftime('%b %d, %Y, %I:%M %p') if at else TO_DO))
         if why:
             return self.send(403, {'ok': False, 'error': why})
         store = self.server.store

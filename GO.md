@@ -45,6 +45,19 @@ Candidate free-time work, one line each.
 
 Newest first: date, item, what came of it.
 
+- **2026-12-21 — to-do d3b3, his answer was an error: "Only the meal planner is answered".** Nothing was broken. He
+  had run `setup.cmd` (the server is up since 21:11, the Tailscale port and the Startup shortcut are there) and most likely opened
+  the link it prints: any address but `/status` refused a plain visit in JSON. The box in the app is not ticked yet, or
+  did not get through: the PC has been sent nothing. Such a visit now gets a page saying the PC side works, when the last
+  copy came, or what to tap on the phone. Second find: Chrome asks before the app may reach a Tailscale address, and a refused
+  prompt read as "The PC did not answer"; the line under the box now says Chrome is blocking it and where to allow it.
+  Proof, headless Chrome 159: the live app on its real address reads the live server once the permission is given
+  (read only, nothing was sent) and is stopped without it; the edited `setPcCopy` there names the block, and says the old line when the PC is
+  away; the edited server on a test port shows the page before and after a copy with none of the library in it, and still
+  refuses a visit that is not a browser's, another host name and another login. **The page is not live yet:** the server on his
+  PC was started by him, so it was left running and has the old code until Windows next restarts. Not seen: the tick on the phone
+  itself, asked again on the to-do.
+
 - **2026-12-21 — free time, a name could run code (the Menu's first item; fixed).** Food names on the
   card and eaten chip, goal names in the stats row, cards and Compare, units everywhere and the tab
   name in ⚙ Goals were put into the page as HTML. All go through `esc()` now (20 lines). Proof,

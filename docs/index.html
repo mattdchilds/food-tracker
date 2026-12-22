@@ -1244,7 +1244,12 @@ async function setPcCopy(on){
   if(!on){ LS.set(lk('pcCopy'),false); return ''; }
   let got;
   try{ got=await pcFetch({}, 60000); }   // long: a permission prompt may be waiting on the user
-  catch(e){ return 'The PC did not answer, so this is still off. Is it on, is Tailscale on here, and has setup been run on the PC?'; }
+  catch(e){
+    let perm; try{ perm=(await navigator.permissions.query({name:'local-network-access'})).state; }catch(_){}   // a browser without it: no such name
+    return perm==='denied'
+      ? `Chrome is blocking this app from devices on your network, so this is still off. In Chrome open Settings, Site settings, All sites, ${location.hostname}, allow local network access, then tick this again.`
+      : 'The PC did not answer, so this is still off. Is it on, is Tailscale on here, and has setup been run on the PC?';
+  }
   LS.set(lk('pcCopy'),true); _pcSent=null;
   const restore=got.lib&&!haveLocalLibrary();
   if(restore){

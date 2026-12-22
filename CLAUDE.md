@@ -326,6 +326,10 @@ edit instead of dropping it.
   back; on any other, that browser's data wins and the server keeps older copies
   under `tools/pc-copy/data/days/` (gitignored). The server answers only the
   Pages origin and, over Tailscale, only the user's own login: keep both checks.
+  An address of it opened in a browser gets a page of words with no data (he opened the
+  link `setup.cmd` prints and took the JSON refusal for a fault). A running server keeps
+  its old code until Windows restarts it. Chrome asks before the app may reach the PC;
+  once refused it fails like a PC that is off, so `setPcCopy()` looks the permission up.
   `tools/pc-copy/setup.cmd` is the one-time switch-on (Startup shortcut plus
   `tailscale serve`), and the user runs it himself.
 - Day state is ephemeral by design: `servings`, `exCals`, `excluded`,
