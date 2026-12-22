@@ -24,10 +24,18 @@ What waits on your eyes or a decision. Delete an entry once answered.
   a service that starts with the PC, so I did not set it up unasked. To judge: do you want
   it? If yes, add a to-do saying so.
 
+- **Does a long press still skip a food on your phone? (10 seconds.)** Hold a food card for a
+  second. It should turn to the skipped look (↺) and stay that way. If it flickers and comes
+  straight back, add a to-do saying so: the app listens for the long press twice (its own
+  timer and the browser's long-press event), and on Android the two could cancel out. A test
+  browser on the PC never sends the second one, so I could not tell.
+
 ## Menu
 
 Candidate free-time work, one line each.
 
+- A food's name is put on its card and eaten chip unescaped (`makeCard`, `renderEaten`; `goalLabel` does the same with goal names): a name holding HTML runs as code, reproduced with `aiExecTool('add_food', …)`. The assistant names foods from web pages and the API key sits in localStorage, so this is worth `esc()` soon.
+- 📚 Import JSON (and opening a library file) with the automatic calorie goal on leaves the file's calorie target in force until the next launch or day; reproduced, 1600 became 1900. `applyAutoGoal()` after `applyLibrary()` would do.
 - Launch starts the bars' sweep twice: INIT calls `startIncFeasCompute()` directly and again after `initLibFile()`, which cancels the first run. Harmless, a little wasted work; the second is only needed when the file changed something.
 - `node tools/body-sim.js` takes over a minute; its rows are independent runs and could go to worker threads. The rows share nothing but the `hist` totals.
 - The weight chart is only checked by screenshot at 500px; look at it on a real phone-width viewport once there are a few weigh-ins (headless Chrome will not go under 500px wide).
@@ -37,6 +45,21 @@ Candidate free-time work, one line each.
 ## Done and dead ends
 
 Newest first: date, item, what came of it.
+
+- **2026-12-21 — free time, the empty plate (two bugs, one cause; both fixed).** With nothing
+  eaten the app answered from the precompute alone, which knows nothing of skipped foods and
+  never gives a step back. (1) Foods skipped before the first bite left cards showing as
+  addable that no finished day could hold; tapping one relaxed a goal without the dialog.
+  (2) A first food added by relaxing and then backed out left its steps on the 🔓 score (8
+  stayed 8) until something else was eaten: the empty-plate half of to-do 5108. The exact
+  check now runs whenever `dayStarted()`: food eaten, a food skipped, or a step held. Proof,
+  headless Chrome, HEAD against the edit: 16 skip sets on an empty plate with his library,
+  10 with wrong cards on HEAD (up to 18 cards), 0 now; the 8 goes back to 0; 176 states over
+  8 random runs (half on his library, half on the built-in foods) of taps, skips, removals, exercise and resets, 3 wrong on HEAD, 0 now, 171
+  identical in plate, score, verdicts, bars and +N. The other two: a bar HEAD ran out of time
+  on, and the plate that followed a tap on a wrong card. The first food after a skip can still
+  be tapped at once, as before; on the PC the new check takes up to about 1.9 s behind it.
+  Not measured on a phone.
 
 - **2026-12-21 — free time, workers that never ended (found beside the Menu's throwing
   precompute; both fixed).** (1) Only the push worker was ever terminated after answering, and

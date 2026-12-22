@@ -70,7 +70,8 @@ parking unused goals (below) matters.
 **The solver** is a branch-and-bound enumerator whose source is the
 `WORKER_CODE` string, spawned via blob URL. Five call sites: `precompute`
 (which foods can start a plan), `startIncFeasCompute` (which foods can still be
-added given what's eaten), `startRestrictCompute` (`mode:'restrict'`, below),
+added; it answers for the day as soon as `dayStarted()`: food eaten, a food
+skipped, or a step held), `startRestrictCompute` (`mode:'restrict'`, below),
 `ensurePushCosts` (`mode:'push'`, the +N on cards, below),
 and `exactFeasWithGoals` (one-off probes for the relax search). Results are
 cached against `precompHash()` / `incFeasHash()` — if you add anything that

@@ -1374,6 +1374,9 @@ function toggleCategory(catId){
 }
 
 function hasEaten(){return Object.values(S.servings).some(s=>s>0);}
+// False while precompute answers for the day. A skipped food is outside it, and
+// autoUnrelax() needs the exact check to give back a step held on an empty plate.
+function dayStarted(){return hasEaten()||Object.keys(S.excluded).length>0||totalSteps(S.relaxSteps)>0;}
 function cancelPrecomp(){if(_worker){_worker.terminate();_worker=null;_computing=false;}}
 function cancelIncFeas(){if(_incWorker){_incWorker.terminate();_incWorker=null;_incComputing=false;}}
 function isExcluded(id){return !!S.excluded[id];}
@@ -2237,7 +2240,7 @@ function startIncFeasCompute(){
   S.incFeas = null;
   startRestrictCompute(); // same triggers, but it runs from an empty day too
 
-  if(!hasEaten()) return; // empty state: precomp (or DP) handles it
+  if(!dayStarted()) return; // precomp (or DP) handles it
 
   _incComputing = true;
   const hash = incFeasHash();
@@ -2379,10 +2382,10 @@ function computeFeasibility(){
   // Pre-mark excluded foods — keeps the exact and DP paths consistent
   for(const f of foods) if(isExcluded(f.id)) feasMap[f.id]=false;
 
-  const anyEaten = hasEaten();
+  const started = dayStarted();
 
-  // Empty state: use precomp exact result when available and complete
-  if(!anyEaten && precompIsValid() && S.precomp.feasMap && !S.precomp.truncated){
+  // Untouched day: use precomp exact result when available and complete
+  if(!started && precompIsValid() && S.precomp.feasMap && !S.precomp.truncated){
     for(const f of foods){
       if(feasMap[f.id]===false) continue;
       if(servingsOf(f.id)>=maxServingsOf(f.id)){ feasMap[f.id]=true; continue; }
@@ -2391,8 +2394,8 @@ function computeFeasibility(){
     return feasMap;
   }
 
-  // Non-empty state: use incremental exact result when it matches current state and is complete
-  if(anyEaten && S.incFeas && S.incFeas.hash === incFeasHash() && !S.incFeas.truncated){
+  // Otherwise: use incremental exact result when it matches current state and is complete
+  if(started && S.incFeas && S.incFeas.hash === incFeasHash() && !S.incFeas.truncated){
     for(const f of foods){
       if(feasMap[f.id]===false) continue;
       if(servingsOf(f.id)>=maxServingsOf(f.id)){ feasMap[f.id]=true; continue; }
@@ -3060,8 +3063,7 @@ function goalLabel(g){
 
 function renderStats(st){
   const {sums, avgs} = st;
-  const anyEaten = hasEaten();
-  const incValid = anyEaten && S.incFeas && S.incFeas.hash===incFeasHash();
+  const incValid = S.incFeas && S.incFeas.hash===incFeasHash();
   const planNote = incValid
     ?` <small style="color:var(--muted);font-weight:400">(${S.incFeas.count.toLocaleString()}${S.incFeas.truncated?'+':''} plans)</small>`
     : precompIsValid()
@@ -3544,7 +3546,7 @@ function forceAddServing(id){
 }
 
 function addServing(id){
-  if(!S.trackingMode&&_incComputing) return; // block until exact feasibility is confirmed (not needed in tracking mode)
+  if(!S.trackingMode&&_incComputing&&hasEaten()) return; // block until exact feasibility is confirmed (not needed in tracking mode, nor for the first food)
   const nc=(servingsOf(id)||0)+1; S.servings[id]=nc;
   startIncFeasCompute();
   saveState(); render();
