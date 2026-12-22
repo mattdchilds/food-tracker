@@ -1,0 +1,199 @@
+"""Keep a copy of the phone's meal library and weigh-ins on this PC (:8781).
+
+    python tools/pc-copy/serve.py                                  127.0.0.1:8781
+    tailscale serve --bg --https=8445 http://127.0.0.1:8781        the phone's way in
+    setup.cmd                                                      both, now and at every start of Windows
+
+The app (docs/index.html, "Copy on the PC") posts what 📚 Library → Export would write, and asks for it back
+on a phone that has no library of its own.
+
+    GET  /copy      {ok, saved, lib}     the newest copy; lib is null when there is none yet
+    POST /copy      the library          {ok, saved}
+    GET  /status    {ok, app, saved}     no data in it
+
+data/ (gitignored: this repo is public) holds the newest copy and, under days/, up to KEEP older ones: the last of
+each earlier day, and any that the next save would have replaced with fewer foods and weigh-ins.
+
+Who is answered: only pages from the app's own address, and through `tailscale serve` only Matthew's own login
+(it names the caller in Tailscale-User-Login; the header cannot be sent from outside through it).
+"""
+import argparse
+import datetime
+import json
+import os
+import subprocess
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import urlparse
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ORIGIN = 'https://mattdchilds.github.io'
+POST_MAX = 4 << 20
+KEEP = 60
+LOCAL = ('localhost', '127.0.0.1')
+PROXIED = ('X-Forwarded-For', 'X-Forwarded-Host', 'X-Forwarded-Proto', 'Tailscale-User-Login', 'Tailscale-User-Name')
+MU = threading.Lock()
+_ts = {'at': 0.0, 'who': (None, None)}
+
+
+def tailnet():
+    """(this PC's Tailscale name, its owner's login); (None, None) while tailscale does not answer, asked again
+    after 30 s."""
+    if not _ts['who'][0] and time.time() - _ts['at'] > 30:
+        _ts['at'] = time.time()
+        try:
+            s = json.loads(subprocess.run(['tailscale', 'status', '--json'], capture_output=True, timeout=8).stdout)
+            _ts['who'] = (s['Self']['DNSName'].rstrip('.').lower(),
+                          s['User'][str(s['Self']['UserID'])]['LoginName'].lower())
+        except Exception:                       # noqa: BLE001 - no tailscale: only this machine is answered
+            pass
+    return _ts['who']
+
+
+def size(lib):
+    """The fewer of these a save holds than the one before, the likelier it came from the wrong browser."""
+    body = (lib or {}).get('body')
+    return len((lib or {}).get('custom') or []) + len((body if isinstance(body, dict) else {}).get('weights') or [])
+
+
+class Store:
+    def __init__(self, folder):
+        self.folder = folder
+        self.path = os.path.join(folder, 'food-library-copy.json')
+
+    def saved(self):
+        try:
+            return int(os.path.getmtime(self.path) * 1000)
+        except OSError:
+            return None
+
+    def read(self):
+        try:
+            with open(self.path, encoding='utf-8') as f:
+                return json.load(f)
+        except FileNotFoundError:
+            return None
+
+    def write(self, lib):
+        text = json.dumps(lib, ensure_ascii=False, indent=1)
+        with MU:
+            days = os.path.join(self.folder, 'days')
+            os.makedirs(days, exist_ok=True)
+            if self.saved():
+                at = datetime.datetime.fromtimestamp(self.saved() / 1000)
+                name = None
+                if at.date() != datetime.date.today():
+                    name = 'food-library-%s.json' % at.date()
+                elif size(lib) < size(self.read()):
+                    name = 'food-library-%s.json' % at.strftime('%Y-%m-%d-%H%M%S')
+                if name:
+                    os.replace(self.path, os.path.join(days, name))
+                    for old in sorted(os.listdir(days))[:-KEEP]:
+                        os.remove(os.path.join(days, old))
+            tmp = self.path + '.tmp'
+            with open(tmp, 'w', encoding='utf-8') as f:
+                f.write(text)
+                f.flush()
+                os.fsync(f.fileno())
+            os.replace(tmp, self.path)
+        return self.saved()
+
+
+class Handler(BaseHTTPRequestHandler):
+    timeout = 30
+
+    def log_message(self, *a):
+        pass
+
+    def refuse(self):
+        """Why this request is not answered, or None."""
+        host = (self.headers.get('Host') or '').rsplit(':', 1)[0].lower()
+        if host not in LOCAL or any(self.headers.get(h) for h in PROXIED):
+            name, login = tailnet()
+            if not login or host != name or (self.headers.get('Tailscale-User-Login') or '').strip().lower() != login:
+                return 'Only Matthew’s own devices are answered'
+        if self.headers.get('Origin') != self.server.origin and urlparse(self.path).path != '/status':
+            return 'Only the meal planner is answered'
+        return None
+
+    def send(self, code, obj=None):
+        body = b'' if obj is None else json.dumps(obj).encode('utf-8')
+        try:
+            self.send_response(code)
+            if self.headers.get('Origin') == self.server.origin:
+                self.send_header('Access-Control-Allow-Origin', self.server.origin)
+                self.send_header('Access-Control-Allow-Methods', 'GET, POST')
+                self.send_header('Access-Control-Allow-Headers', 'Content-Type')
+                self.send_header('Access-Control-Allow-Private-Network', 'true')
+                self.send_header('Access-Control-Max-Age', '600')
+            self.send_header('Vary', 'Origin')
+            self.send_header('Content-Type', 'application/json; charset=utf-8')
+            self.send_header('Content-Length', str(len(body)))
+            self.send_header('Cache-Control', 'no-store')
+            self.send_header('X-Content-Type-Options', 'nosniff')
+            self.end_headers()
+            self.wfile.write(body)
+        except (ConnectionAbortedError, ConnectionResetError, BrokenPipeError):
+            pass
+
+    def do_OPTIONS(self):
+        self.send(403 if self.refuse() else 204)
+
+    def do_GET(self):
+        why, path = self.refuse(), urlparse(self.path).path
+        if why:
+            return self.send(403, {'ok': False, 'error': why})
+        store = self.server.store
+        if path == '/status':
+            return self.send(200, {'ok': True, 'app': 'meals-pc-copy', 'saved': store.saved()})
+        if path == '/copy':
+            try:
+                return self.send(200, {'ok': True, 'saved': store.saved(), 'lib': store.read()})
+            except (OSError, ValueError):
+                return self.send(500, {'ok': False, 'error': 'The copy on the PC could not be read'})
+        return self.send(404, {'ok': False, 'error': 'not found'})
+
+    def do_POST(self):
+        try:
+            n = int(self.headers.get('Content-Length') or 0)
+        except ValueError:
+            n = -1
+        raw = self.rfile.read(n) if 0 < n <= POST_MAX else b''
+        why = self.refuse()
+        if why:
+            return self.send(403, {'ok': False, 'error': why})
+        if urlparse(self.path).path != '/copy':
+            return self.send(404, {'ok': False, 'error': 'not found'})
+        try:
+            lib = json.loads(raw.decode('utf-8'))
+        except (ValueError, RecursionError):
+            lib = None
+        if not isinstance(lib, dict) or not isinstance(lib.get('goals'), list) or not isinstance(lib.get('custom'), list):
+            return self.send(400, {'ok': False, 'error': 'That is not a meal library'})
+        try:
+            return self.send(200, {'ok': True, 'saved': self.server.store.write(lib)})
+        except OSError as e:
+            return self.send(500, {'ok': False, 'error': 'Not saved on the PC (%s)' % type(e).__name__})
+
+
+class Server(ThreadingHTTPServer):
+    allow_reuse_address = False                 # on Windows, reuse would let a second launch share the port
+    daemon_threads = True
+
+
+def make(port, folder, origin=ORIGIN):
+    srv = Server(('127.0.0.1', port), Handler)
+    srv.store, srv.origin = Store(folder), origin
+    return srv
+
+
+if __name__ == '__main__':
+    ap = argparse.ArgumentParser(description='Keep a copy of the meal library on this PC.')
+    ap.add_argument('--port', type=int, default=8781)
+    ap.add_argument('--data', default=os.path.join(HERE, 'data'))
+    ap.add_argument('--origin', default=ORIGIN, help='the page that is answered (for a test)')
+    a = ap.parse_args()
+    s = make(a.port, a.data, a.origin)
+    print('meal library copy -> http://localhost:%d/status   data in %s' % (a.port, a.data), flush=True)
+    s.serve_forever()

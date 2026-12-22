@@ -4,3 +4,6 @@ Blank Sheet - Sheet2.csv
 
 # Local tool config
 .claude/
+
+# The library copy the phone keeps on this PC
+tools/pc-copy/data/

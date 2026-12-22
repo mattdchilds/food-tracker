@@ -312,6 +312,18 @@ edit instead of dropping it.
   when `writeLibraryFile()` has an actual change to push out, carries a "Not now"
   (`_reauthMuted`, session-scoped), and the status plus a Re-authorize button
   live in 📚 Library. `reauthLibFile(handle, action)` is the one re-grant path.
+- **Copy on the PC** (📚 Library → "Keep a copy on my PC", off until ticked;
+  asked for by the user, to-do d3b3). `sendPcCopy()` posts `libraryData()`, the
+  same object as a library file or an export, to `tools/pc-copy/serve.py` on the
+  PC through `tailscale serve` on https port 8445: 3 s after a change, on leaving
+  or returning to the app, and at launch, and only when it differs from what the
+  PC is known to hold. It is silent when the PC is away. Ticking the box on a
+  browser with no library of its own (`haveLocalLibrary()`) brings the PC's copy
+  back; on any other, that browser's data wins and the server keeps older copies
+  under `tools/pc-copy/data/days/` (gitignored). The server answers only the
+  Pages origin and, over Tailscale, only the user's own login: keep both checks.
+  `tools/pc-copy/setup.cmd` is the one-time switch-on (Startup shortcut plus
+  `tailscale serve`), and the user runs it himself.
 - Day state is ephemeral by design: `servings`, `exCals`, `excluded`,
   `trackingMode`, `relaxSteps`, `relaxScore`, `temp` foods.
 

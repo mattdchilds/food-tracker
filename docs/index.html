@@ -1155,10 +1155,17 @@ function applyLibrary(data){
   // this browser's copy is the live one. A file only supplies them when there
   // are none here (a fresh install or cleared storage), never over the top.
   if(data.body&&typeof data.body==='object'&&!S.body.weights.length){ S.body=normBody(data.body); _bodyEst=null; }
+  applyAutoGoal();   // the calorie target that came with the goals may be another day's
+}
+
+// What a library file, an export and the copy on the PC hold.
+function libraryData(){
+  return {version:1,goals:S.goals,overrides:S.overrides,custom:S.custom,exercisePresets:S.exercisePresets,categories:S.categories,body:S.body};
 }
 
 let _libSaveTimer=null;
 function saveLibraryToFile(){
+  schedulePcCopy();
   if(!_libFileHandle) return;
   clearTimeout(_libSaveTimer);
   _libSaveTimer=setTimeout(()=>{_libSaveTimer=null;writeLibraryFile();},1000);
@@ -1170,6 +1177,7 @@ document.addEventListener('visibilitychange',()=>{
     clearTimeout(_libSaveTimer);_libSaveTimer=null;writeLibraryFile();
   }
   if(document.visibilityState==='visible' && rolloverIfNeeded()) render();
+  sendPcCopy();   // leaving: a save still waiting goes now; coming back: one the PC missed goes again
 });
 // A PWA parked in the background for days resumes with stale in-memory state;
 // check the calendar on every path back to the foreground, plus once a minute.
@@ -1192,16 +1200,71 @@ async function writeLibraryFile(){
       _lapsedHandle=_libFileHandle; _libFileHandle=null;
       showLibBanner('reauth',_lapsedHandle,'save');return;
     }
-    const lib={version:1,goals:S.goals,overrides:S.overrides,custom:S.custom,exercisePresets:S.exercisePresets,categories:S.categories,body:S.body};
     const w=await _libFileHandle.createWritable();
-    await w.write(JSON.stringify(lib,null,2));
+    await w.write(JSON.stringify(libraryData(),null,2));
     await w.close();
   }catch(e){console.error('Library save failed:',e);}
 }
 
+// ── Copy on the PC ───────────────────────────
+// A phone can't link a library file, so its weigh-ins would live in this
+// browser's storage alone. Switched on in 📚 Library (off until then), every
+// change also goes to tools/pc-copy/serve.py on the user's PC over Tailscale,
+// and a phone with no library of its own gets it back from there. Best effort
+// and silent: a save the PC missed is sent again at the next change, the next
+// return to the app or the next launch. The first request must come from the
+// switch, because Chrome may ask to allow local network access.
+const PC_COPY_URL='https://desktop.tail595cdb.ts.net:8445/copy';
+let _pcTimer=null, _pcSent=null;   // _pcSent: the JSON the PC is known to hold
+function pcCopyOn(){ return LS.get(lk('pcCopy'),false)===true; }
+async function pcFetch(opts, ms){
+  const r=await fetch(PC_COPY_URL,{...opts, signal:AbortSignal.timeout(ms)}), j=await r.json();
+  if(!j.ok) throw new Error(j.error||'refused');
+  return j;
+}
+function schedulePcCopy(){
+  if(!pcCopyOn()) return;
+  clearTimeout(_pcTimer);
+  _pcTimer=setTimeout(sendPcCopy,3000);
+}
+async function sendPcCopy(){
+  clearTimeout(_pcTimer);
+  if(!pcCopyOn()) return;
+  const json=JSON.stringify(libraryData());
+  if(json===_pcSent) return;
+  // keepalive lets it finish after the app is closed; browsers cap that at 64 KB
+  try{
+    const j=await pcFetch({method:'POST', headers:{'Content-Type':'application/json'}, body:json, keepalive:new Blob([json]).size<60000}, 15000);
+    _pcSent=json; LS.set(lk('pcCopyAt'), j.saved);
+  }catch(e){}
+}
+// The switch. Returns the line to show under it.
+async function setPcCopy(on){
+  if(!on){ LS.set(lk('pcCopy'),false); return ''; }
+  let got;
+  try{ got=await pcFetch({}, 60000); }   // long: a permission prompt may be waiting on the user
+  catch(e){ return 'The PC did not answer, so this is still off. Is it on, is Tailscale on here, and has setup been run on the PC?'; }
+  LS.set(lk('pcCopy'),true); _pcSent=null;
+  const restore=got.lib&&!haveLocalLibrary();
+  if(restore){
+    const mine=S.body.weights; S.body.weights=[];   // the PC's weigh-ins, plus any logged here since
+    applyLibrary(got.lib);
+    for(const m of mine) logWeight(m.d,m.lb);
+    saveState(); render();
+    startIncFeasCompute();
+  }
+  await sendPcCopy();
+  return restore ? `Brought back the copy from ${new Date(got.saved).toLocaleString([],{dateStyle:'medium',timeStyle:'short'})}.` : '';
+}
+function pcCopyLine(){
+  const at=LS.get(lk('pcCopyAt'),0);
+  if(!pcCopyOn()) return 'Foods, goals and weigh-ins, sent over Tailscale each time they change.';
+  return (at ? `Last copied ${new Date(at).toLocaleString([],{dateStyle:'medium',timeStyle:'short'})}.` : 'Nothing copied yet.')
+    + (_pcSent===JSON.stringify(libraryData()) ? '' : ' Newer changes go as soon as the PC answers.');
+}
+
 function exportLibraryJSON(){
-  const lib={version:1,goals:S.goals,overrides:S.overrides,custom:S.custom,exercisePresets:S.exercisePresets,categories:S.categories,body:S.body};
-  const blob=new Blob([JSON.stringify(lib,null,2)],{type:'application/json'});
+  const blob=new Blob([JSON.stringify(libraryData(),null,2)],{type:'application/json'});
   const a=document.createElement('a');
   a.href=URL.createObjectURL(blob);
   a.download='food-library.json';
@@ -1246,6 +1309,12 @@ function loadState(){
   S.categories       = Array.isArray(savedCats) ? savedCats : DEF_CATEGORIES.map(c=>({...c}));
   S.sort             = LS.get(lk('sort'), 'name');
   S.body             = normBody(LS.get(lk('body'), null));
+  // One-time: the sleep snack shipped as 300 and was saved with the profile; the
+  // user's answer was 200 (to-do 779e). A size typed since is left alone.
+  if(!LS.get(lk('snack_200'), false)){
+    if(S.body.snack===300) S.body.snack=200;
+    LS.set(lk('snack_200'), true); LS.set(lk('body'), S.body);
+  }
   // Daily state stays in localStorage (ephemeral)
   loadDayState();
   HIST = LS.get(lk('hist'), {}) || {};
@@ -1814,7 +1883,7 @@ function varietyWorkerCtx(goals){
 //   SD_DRIFT  cal  how far the real burn may wander per day
 const BODY = {LB_CAL:3500, SD_SCALE:2, SD_LOG:200, SD_NOLOG:500, SD_PRIOR:250, SD_DRIFT:8,
               HABIT:0.15, HABIT_DAYS:14, LOGGED:0.45, SLEW:20, KEEP:365, CHART_DAYS:120};
-const BODY_DEF = {on:false, heightIn:0, age:0, sex:'m', activity:1.25, rate:1.25, floor:1500, snack:300,
+const BODY_DEF = {on:false, heightIn:0, age:0, sex:'m', activity:1.25, rate:1.25, floor:1500, snack:200,
                   weights:[], days:{}, goal:0, goalDate:'', band:null};
 function normBody(b){
   const o={...BODY_DEF, ...(b&&typeof b==='object'?b:{})};
@@ -3984,6 +4053,7 @@ function openLibraryModal(){
     ? `<div style="color:var(--ok);font-size:11px;margin-bottom:10px">✓ Linked to library file — changes save automatically</div>`
     : _lapsedHandle
       ? `<div style="color:var(--warn);font-size:11px;margin-bottom:10px">🔒 Library file linked but not authorized this session — your foods are safe here; the file backup is just paused</div>`
+      : pcCopyOn() ? ''
       : HAS_FSA
         ? `<div style="color:var(--warn);font-size:11px;margin-bottom:10px">⚠ No library file linked — data is browser-only</div>`
         : `<div style="color:var(--muted);font-size:11px;margin-bottom:10px">ℹ Auto file-sync isn't supported on this browser — use Export/Import JSON to back up or transfer</div>`;
@@ -4001,7 +4071,9 @@ function openLibraryModal(){
     ${fsaBtns}
     <button class="btn btn-sm" id="lbtn-export">⬇ Export JSON</button>
     <button class="btn btn-sm" id="lbtn-import">⬆ Import JSON</button>
-  </div>`;
+  </div>
+  <label style="display:flex;align-items:center;gap:8px;font-size:13px"><input type="checkbox" id="pc-copy"${pcCopyOn()?' checked':''} style="width:auto"> Keep a copy on my PC</label>
+  <div class="note" id="pc-copy-note" style="margin-bottom:14px">${esc(pcCopyLine())}</div>`;
 
   openModal(`<h2>📚 Food Library</h2>
     ${storeLine}${fileLine}${fileBtns}
@@ -4021,6 +4093,14 @@ function openLibraryModal(){
   });
   document.getElementById('lbtn-export')?.addEventListener('click',exportLibraryJSON);
   document.getElementById('lbtn-import')?.addEventListener('click',importLibraryJSON);
+  document.getElementById('pc-copy').addEventListener('change',async ev=>{
+    const box=ev.target, note=document.getElementById('pc-copy-note');
+    box.disabled=true; note.textContent='Asking the PC…';
+    const said=await setPcCopy(box.checked);
+    if(!box.isConnected) return;
+    box.disabled=false; box.checked=pcCopyOn();
+    note.textContent=[said, said&&!pcCopyOn()?'':pcCopyLine()].filter(Boolean).join(' ');
+  });
 
   document.querySelectorAll('[data-edit-f]').forEach(btn=>{
     btn.addEventListener('click',()=>{const id=btn.dataset.editF;closeModal();openEditModal(id);});
@@ -4791,8 +4871,8 @@ startIncFeasCompute();
 initPersistentStorage();
 // Async: attempt to link library file (may reload library data from file)
 initLibFile().then(()=>{
-  applyAutoGoal(); // the file's copy of the calorie target may be a day behind
   render();
+  sendPcCopy();
   if(!precompIsValid()&&!_computing) startPrecompute();
   startIncFeasCompute();
 });

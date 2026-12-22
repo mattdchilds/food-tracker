@@ -6,36 +6,14 @@ Written by `/go` sessions (`.claude/skills/go/SKILL.md`). Matthew's own queue is
 
 What waits on your eyes or a decision. Delete an entry once answered.
 
-- **Start the automatic calorie goal (1 minute, on the phone).** Open the app, scroll the top
-  button row to **⚖ Weight**, enter height, age, sex and today's weigh-in, press Save. The
-  target appears at once and the Calories bar gets a small "auto" tag. To judge: is the first
-  target one you can live on? It starts from "mostly sitting" and 1.25 lb a week, and will not
-  go below the "Lowest target allowed" field (1500 as shipped), so the opening number may well
-  be that floor. The pace and the floor are both in the same dialog. Age and sex are asked
-  because the formula needs them and I did not have them.
-- **🌙 Ate extra to sleep: is 300 the right size?** The button (next to exercise Presets)
-  counts 300 cal on yesterday for the weight estimate and changes nothing else; you do not log
-  the snack as food. Change the number in ⚖ Weight ("Sleep-snack size") if your usual snack
-  is bigger or smaller. Ten seconds.
-- **Proposal: keep the weigh-ins on the PC over Tailscale.** Today they live in the phone's
-  browser storage and nowhere else (phones cannot link the library file; the only copy out is
-  📚 Library → Export). A small endpoint beside the to-do inbox could take a copy every time
-  the app saves and hand it back after a reinstall. It needs a new `tailscale serve` port and
-  a service that starts with the PC, so I did not set it up unasked. To judge: do you want
-  it? If yes, add a to-do saying so.
-
-- **Does a long press still skip a food on your phone? (10 seconds.)** Hold a food card for a
-  second. It should turn to the skipped look (↺) and stay that way. If it flickers and comes
-  straight back, add a to-do saying so: the app listens for the long press twice (its own
-  timer and the browser's long-press event), and on Android the two could cancel out. A test
-  browser on the PC never sends the second one, so I could not tell.
+Nothing here. (Two of his to-dos wait on him, asked on his phone: d3b3, b5f6.)
 
 ## Menu
 
 Candidate free-time work, one line each.
 
 - A food's name is put on its card and eaten chip unescaped (`makeCard`, `renderEaten`; `goalLabel` does the same with goal names): a name holding HTML runs as code, reproduced with `aiExecTool('add_food', …)`. The assistant names foods from web pages and the API key sits in localStorage, so this is worth `esc()` soon.
-- 📚 Import JSON (and opening a library file) with the automatic calorie goal on leaves the file's calorie target in force until the next launch or day; reproduced, 1600 became 1900. `applyAutoGoal()` after `applyLibrary()` would do.
+- Neither the export nor the PC copy holds `HIST` (the past days behind the week strip) or today's plate, so a reinstall starts the week empty. `libraryData()` is the one place to add it.
 - Launch starts the bars' sweep twice: INIT calls `startIncFeasCompute()` directly and again after `initLibFile()`, which cancels the first run. Harmless, a little wasted work; the second is only needed when the file changed something.
 - `node tools/body-sim.js` takes over a minute; its rows are independent runs and could go to worker threads. The rows share nothing but the `hist` totals.
 - The weight chart is only checked by screenshot at 500px; look at it on a real phone-width viewport once there are a few weigh-ins (headless Chrome will not go under 500px wide).
@@ -45,6 +23,25 @@ Candidate free-time work, one line each.
 ## Done and dead ends
 
 Newest first: date, item, what came of it.
+
+- **2026-12-21 — to-dos d3b3, 779e and ad09: the copy on the PC, and his other answers.**
+  d3b3 (he approved the proposal): 📚 Library has "Keep a copy on my PC", off until ticked,
+  and `tools/pc-copy/serve.py` receives it; how it behaves is in `CLAUDE.md`, Persistence.
+  **Not switched on:** adding a program to Windows' startup and opening the Tailscale port are
+  lasting changes to his PC, so `setup.cmd` does both and he runs it; the to-do is asked, not
+  done. Proof: 22 checks in headless Chrome, the built page against the real server on test
+  ports with a copy of his library (no request while off; PC away, back, next launch, page left at
+  once; the copy equals the export; a blank phone gets foods, goals and weigh-ins back plus
+  one typed before; a phone with foods is never overwritten), 21 on the server (other
+  origins, logins and host names refused, bad bodies refused, older copies kept), and
+  `setup.cmd` run in a scratch folder with the Tailscale line and the Startup folder swapped
+  out. Not proven: the real path from the phone, where Chrome may ask to allow local network
+  access. 779e: the sleep snack is 200; a saved 300 becomes 200 once. ad09: the first
+  automatic target looks good to him, nothing to do. Also the Menu's import bug: a library
+  loaded with the automatic goal on no longer brings its old calorie target
+  (`applyLibrary` ends with `applyAutoGoal()`). b5f6: he did not know what a skip is, so the
+  long-press question is asked again on the to-do in plain words.
+  `node tools/body-sim.js` still OK.
 
 - **2026-12-21 — free time, the empty plate (two bugs, one cause; both fixed).** With nothing
   eaten the app answered from the precompute alone, which knows nothing of skipped foods and
