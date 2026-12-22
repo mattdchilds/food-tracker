@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0b1220">
+<title>Meal Planner: try-outs</title>
+<!--
+  TEMPORARY (to-do 4f30, GO.md → Projects): three layouts to choose from. Goes away once one is built.
+
+  This page loads the real app (index.html) into itself and draws it another way, so it shows this
+  browser's own foods, goals and day, with the real solver behind it. Nothing is written: storage is
+  read-only here (the guard below keeps writes in memory), no library file, no copy to the PC.
+-->
+<style id="look">
+:root{--bg:#0b1220;--surface:#162033;--raise:#1f2c44;--border:#2a3850;--text:#eef3fa;--muted:#93a3ba;--primary:#4f8ff7;--primary-lt:#17305a;--r:14px;--tb:40px;--nav:0px}
+body{font-variant-numeric:tabular-nums;-webkit-text-size-adjust:100%}
+#hdr,#lib-banner,#tracking-banner,#relax-banner,#week-strip,#sort-row,#main,#eaten-sec{display:none!important}
+#root button,#mbox .chip{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-action:manipulation;text-align:inherit}
+#root{padding-top:calc(var(--tb) + env(safe-area-inset-top));padding-bottom:calc(var(--nav) + 40px);max-width:760px;margin:0 auto}
+.mut{color:var(--muted)}
+.c-ok{color:#4ade80}.c-go{color:#8ab8ff}.c-warn,.a-g .c-warn,.c-h .c-warn{color:#fbbf24}.c-bad{color:#f87171}
+.f-ok{background:#34c56a}.f-go{background:var(--primary)}.f-warn{background:#f5a524}.f-bad{background:#ef4444}
+
+/* the switch between the try-outs: not part of any design */
+#tb{position:fixed;top:0;left:0;right:0;z-index:400;height:calc(var(--tb) + env(safe-area-inset-top));padding:env(safe-area-inset-top) 8px 0;background:#f5d565;color:#231a00;display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700}
+#tb a{color:inherit;text-decoration:none;padding:8px 6px;white-space:nowrap}
+#tb button{flex:1;font:inherit;border:0;border-radius:8px;height:30px;background:rgba(0,0,0,.09);color:inherit;cursor:pointer;white-space:nowrap}
+#tb button.on{background:#231a00;color:#f5d565}
+#toast{position:fixed;left:12px;right:12px;bottom:calc(var(--nav) + 16px + env(safe-area-inset-bottom));z-index:390;margin:0 auto;max-width:460px;background:#f5d565;color:#231a00;border-radius:12px;padding:11px 14px;font-size:13px;line-height:1.45;font-weight:600}
+
+/* solver at work: a small pill instead of a band across the screen */
+#recompute-banner{left:50%;right:auto;transform:translateX(-50%);bottom:calc(var(--nav) + 14px + env(safe-area-inset-bottom));border:0;border-radius:18px;padding:8px 14px;width:max-content;max-width:calc(100vw - 24px);box-shadow:var(--sh2)}
+
+/* dialogs come up from the bottom, near the thumb */
+@media(max-width:700px){
+  #overlay{align-items:flex-end;padding:0}
+  .mbox{border-radius:20px 20px 0 0;max-width:none!important;max-height:88dvh;padding:20px 18px calc(20px + env(safe-area-inset-bottom))}
+}
+
+.bar{height:6px;border-radius:3px;background:var(--border);position:relative;overflow:hidden}
+.bar i{position:absolute;left:0;top:0;bottom:0;border-radius:3px}
+.bar u{position:absolute;top:0;bottom:0;background:rgba(255,255,255,.28)}
+.ico{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;display:block}
+.chip{display:inline-flex;align-items:center;gap:6px;background:var(--surface)!important;border-radius:11px;padding:0 13px;height:40px;font-size:13px!important;font-weight:650!important;white-space:nowrap}
+#mbox .chip,#mbox .exrow label{background:var(--raise)!important}#mbox .exrow input{background:var(--surface)}
+.chip.on{background:var(--primary-lt)!important;color:#cfe1ff!important}
+.pill{border-radius:16px;height:32px}
+.sec{display:flex;align-items:baseline;justify-content:space-between;font-size:15px;font-weight:750;margin:18px 14px 8px}
+.sec small{font-size:12px;font-weight:600;color:var(--muted)}
+.scroll{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:0 12px}
+.scroll::-webkit-scrollbar{display:none}
+.step{display:inline-flex;align-items:center;background:var(--raise);border-radius:10px;flex-shrink:0}
+.step button{width:36px;height:34px;text-align:center!important;font-size:18px!important;font-weight:700!important}
+.step b{min-width:16px;text-align:center;font-size:14px}
+.note2{margin:10px 12px 0;padding:10px 13px;border-radius:12px;background:#3a2806;color:#fbd38a;font-size:13px;line-height:1.45;display:flex;gap:10px;align-items:center;justify-content:space-between}
+.note2 button{background:rgba(255,255,255,.12)!important;border-radius:9px;padding:7px 11px!important;font-size:12px!important;font-weight:700!important;flex-shrink:0}
+.note2.info{background:var(--primary-lt);color:#cfe1ff}
+.days{display:flex;gap:6px}
+.days span{flex:1;text-align:center;font-size:11px;color:var(--muted);line-height:1.2}
+.days b{display:grid;place-items:center;height:32px;border-radius:10px;font-size:14px;margin-bottom:4px;background:var(--border);color:var(--muted)}
+.days .rx0{background:#1d5a35;color:#b9f5cd}.days .rx1{background:#6a4a0c;color:#ffe0a3}.days .rx2{background:#7f2323;color:#ffd0d0}
+.days .t b{box-shadow:0 0 0 2px var(--primary)}
+.exrow{display:flex;gap:8px;flex-wrap:wrap}
+.exrow label{display:flex;align-items:center;gap:8px;flex:1;background:var(--surface);border-radius:11px;padding:0 6px 0 13px;height:44px;font-size:13px;font-weight:650;white-space:nowrap}
+.exrow input{width:62px!important;margin-left:auto;background:var(--raise);border:0;text-align:right;height:34px}
+.exrow .chip{height:44px}
+
+/* food cards (A and B) */
+.cards{display:grid;gap:8px;padding:0 12px}
+.fc{position:relative;background:var(--surface);border-radius:var(--r);overflow:hidden;cursor:pointer;user-select:none;-webkit-user-select:none;display:flex;flex-direction:column}
+.fc .edge{height:4px}
+.edge.none{background:repeating-linear-gradient(90deg,var(--border) 0 5px,transparent 5px 10px)}
+.fc.in{background:var(--primary-lt)}
+/* dim the parts, not the card, so the steps it would cost stay readable; a food already eaten is never dimmed */
+.fc.no:not(.in) :is(.edge,.nm,.a-c,.a-vals,.v){opacity:.48}
+.fc.skip :is(.edge,.nm,.a-c,.a-vals,.v){opacity:.3}.fc.skip .nm{text-decoration:line-through}
+.fn{font-weight:680;font-size:14px;line-height:1.25;overflow-wrap:anywhere}
+.dots{position:absolute;right:0;bottom:0;width:44px;height:38px;text-align:center!important;color:var(--muted)!important;font-size:18px!important;line-height:30px}
+.push{float:none;margin:0;flex-shrink:0;border-radius:9px;padding:2px 7px;font-size:12px}
+.push.rx2{background:#c93636}
+
+/* the sheet behind ⋯ */
+.sh-row{display:grid;grid-template-columns:1fr auto 118px;gap:12px;padding:8px 0;border-bottom:1px solid var(--border);font-size:14px;align-items:baseline}
+.sh-row span:last-child{text-align:right;font-size:13px}
+.sh-row.h{font-size:11px;color:var(--muted);font-weight:700}
+.sh-act{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:16px}
+.sh-act .btn,.menu .btn{height:44px;font-size:14px;border-radius:12px;background:var(--raise);border:0}
+.sh-act .btn.pri{background:var(--primary)}
+.menu-i{display:flex;width:100%;align-items:center;gap:14px;padding:12px 4px!important;border-bottom:1px solid var(--border)!important;font-size:15px!important;font-weight:650!important;background:none;border:0;color:var(--text);text-align:left;cursor:pointer}
+.menu-i small{display:block;font-size:12px;font-weight:500;color:var(--muted);margin-top:2px;line-height:1.35}
+.menu-i .ico{flex-shrink:0;color:var(--muted)}
+
+/* ── A: one page ── */
+.a-top{position:sticky;top:calc(var(--tb) + env(safe-area-inset-top));z-index:50;background:var(--bg);padding:10px 12px 0;border-bottom:1px solid var(--border)}
+.a-cal{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.a-cal .big{font-size:27px;font-weight:800;letter-spacing:-.02em;line-height:1}
+.a-cal .of{font-size:12.5px;line-height:1.3;flex:1}
+.a-cal .ib{width:40px;height:40px;display:grid;place-items:center;border-radius:11px;background:var(--surface)}
+.a-g{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:9px;margin-top:11px}
+.a-g div{min-width:0}
+.a-g span{display:block;font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.a-g b{font-size:15px;font-weight:750}
+.a-g .bar{height:4px;margin-top:4px}
+.a-more{display:block;width:100%;text-align:center!important;font-size:12px!important;font-weight:650!important;color:var(--muted)!important;height:32px}
+.a-day{padding:4px 12px 14px;border-bottom:1px solid var(--border);display:grid;gap:12px}
+.a-line{display:flex;justify-content:space-between;gap:10px;font-size:13.5px;padding:3px 0}
+.a-cards{grid-template-columns:repeat(auto-fill,minmax(168px,1fr))}
+.a-cards .fc{min-height:104px}
+.a-in{padding:9px 11px 10px;display:flex;flex-direction:column;gap:5px;flex:1}
+.a-in .t{display:flex;gap:6px;justify-content:space-between;align-items:flex-start}
+.a-c{font-size:13px;margin-top:auto}.a-c small{color:var(--muted);font-size:12px}
+.a-vals{display:grid;grid-template-columns:1fr 1fr;gap:2px 14px;font-size:12.5px}
+.a-vals span{display:flex;justify-content:space-between;gap:6px;white-space:nowrap}
+.a-vals small{color:var(--muted);font-size:11.5px;overflow:hidden;text-overflow:ellipsis}
+.a-cards .dots{top:auto;bottom:auto;position:static;height:26px;width:40px;margin:-6px -8px -6px 0;line-height:18px}
+.a-cl{display:flex;justify-content:space-between;align-items:center;margin-top:auto}
+.plate{display:flex;align-items:center;gap:9px;background:var(--surface);border-radius:12px;padding:5px 5px 5px 12px;flex-shrink:0;font-size:13px;font-weight:650}
+.plate span{max-width:130px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* ── B: a page for each thing ── */
+.b-ring{display:flex;align-items:center;gap:18px;padding:18px 16px 8px}
+.b-ring svg{width:132px;height:132px;flex-shrink:0}
+.b-ring h1{font-size:23px;font-weight:800;line-height:1.15;letter-spacing:-.01em}
+.b-ring p{font-size:13.5px;color:var(--muted);line-height:1.5;margin-top:5px}
+.panel{margin:10px 12px;background:var(--surface);border-radius:16px;padding:4px 14px}
+.b-g{padding:10px 0;border-bottom:1px solid var(--border)}
+.panel>:last-child{border-bottom:0!important}
+.b-g div:first-child{display:flex;justify-content:space-between;align-items:baseline;font-size:14px;font-weight:680;margin-bottom:7px}
+.b-g small{font-size:12.5px;font-weight:600}
+.b-f{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);font-size:14px;font-weight:650}
+.b-f>span:not(.step){flex:1;min-width:0}.b-f small{display:block;font-size:12px;font-weight:500;color:var(--muted);margin-top:2px}
+.b-nav{position:fixed;left:0;right:0;bottom:0;z-index:150;background:var(--surface);border-top:1px solid var(--border);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom)}
+.b-nav button{flex:1;max-width:150px;height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11.5px!important;font-weight:650!important;color:var(--muted)!important}
+.b-nav .on{color:#8ab8ff!important}
+.b-left{position:sticky;top:calc(var(--tb) + env(safe-area-inset-top));z-index:50;background:var(--bg);border-bottom:1px solid var(--border);padding:10px 0}
+.b-left p{font-size:13px;line-height:1.5;padding:0 14px 9px}
+.b-left p b{font-size:14px}
+.b-cards{grid-template-columns:repeat(auto-fill,minmax(112px,1fr))}
+.b-cards .fc{min-height:96px}
+.b-in{padding:9px 10px 8px;display:flex;flex-direction:column;gap:3px;flex:1}
+.b-in .fn{font-size:13px}
+.b-in .v{margin-top:auto;font-size:12px;color:var(--muted)}
+.b-in .v b{color:var(--text);font-size:13px}
+.b-in .push{float:right;margin:0 -3px 1px 4px}
+.qty{background:var(--primary);color:#fff;border-radius:8px;font-size:12px;font-weight:800;padding:1px 7px}
+
+/* ── C: the table ── */
+.c-top{position:sticky;top:calc(var(--tb) + env(safe-area-inset-top));z-index:50;background:var(--bg);border-bottom:1px solid var(--border)}
+.c-cols{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;padding:0 10px}
+.c-h{padding:8px 0 7px!important;min-width:0;text-align:right!important}
+.c-h span{display:block;font-size:11px;font-weight:650;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c-h.on span{color:var(--text);text-decoration:underline;text-underline-offset:3px}
+.c-h b{display:block;font-size:15.5px;font-weight:780;line-height:1.3}
+.c-h small{display:block;font-size:10.5px;color:var(--muted);white-space:nowrap}
+.c-h .bar{height:4px;margin-top:4px}
+.c-pills{padding:2px 10px 9px;gap:6px}
+.c-row{position:relative;padding:7px 10px 7px 13px;border-bottom:1px solid #1a263b;cursor:pointer;user-select:none;-webkit-user-select:none}
+.c-row .edge{position:absolute;left:0;top:5px;bottom:5px;width:4px;border-radius:0 3px 3px 0}
+.c-row .edge.none{background:var(--border)}
+.c-row .l1{display:flex;align-items:center;gap:8px;min-height:24px}
+.c-row .l1 .fn{flex:1;min-width:0;font-size:14px}
+.c-row .c-cols{padding:0;margin-left:-3px}
+.c-row .c-cols span{text-align:right;font-size:13px}
+.c-row.no:not(.in) :is(.fn,.c-cols){opacity:.48}
+.c-row.skip .fn,.c-row.skip .c-cols{opacity:.3}.c-row.skip .fn{text-decoration:line-through}
+.c-row.in{background:#12264a}
+.c-row .dots{position:static;width:34px;height:26px;line-height:20px;margin-right:-6px}
+.c-row .step button{height:28px}
+.c-sec{font-size:12px;font-weight:750;color:var(--muted);padding:14px 13px 5px}
+.c-nav{position:fixed;left:0;right:0;bottom:0;z-index:150;background:var(--surface);border-top:1px solid var(--border);display:flex;gap:6px;justify-content:center;padding:7px 10px calc(7px + env(safe-area-inset-bottom))}
+.c-nav button{height:42px;border-radius:11px;background:var(--raise)!important;font-size:13px!important;font-weight:680!important;padding:0 12px!important;white-space:nowrap}
+.c-nav button:first-child{flex:1;max-width:420px}
+</style>
+</head>
+<body style="background:#0b1220;color:#93a3ba;font:15px system-ui,sans-serif">
+<p id="wait" style="padding:24px">Loading your foods…</p>
+
+<script type="text/plain" id="over">
+'use strict';
+// Runs after the app's own script, so S, render(), the solver and the dialogs are all the app's.
+const T={v:'a', tab:'today', open:false, cat:'all', fits:false, more:false, sort:null, y:{}};
+{ const h=location.hash.slice(1); if('abc'.includes(h)&&h) T.v=h; }
+const ORIG_SORT=S.sort;
+const IC={
+  today:'<path d="M12 3a9 9 0 1 0 9 9"/><path d="M12 7v5l3 2"/>',
+  foods:'<path d="M7 3v7a2.5 2.5 0 0 1-5 0V3M4.500 3v18M20 21V3c-3 1-4.500 4-4.500 8H20"/>',
+  week:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  more:'<path d="M4 7h16M4 12h16M4 17h16"/>',
+  add:'<path d="M12 5v14M5 12h14"/>',
+  ai:'<path d="M12 3l1.800 5.200L19 10l-5.200 1.800L12 17l-1.800-5.200L5 10l5.200-1.800z"/>',
+  cmp:'<path d="M8 4v16M16 4v16M3 9l5-5 5 5M11 15l5 5 5-5"/>',
+  goals:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/>',
+  weight:'<rect x="3" y="4" width="18" height="17" rx="4"/><path d="M8 9a5.500 5.500 0 0 1 8 0l-2.500 2.500h-3z"/>',
+  tabs:'<rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/>',
+  lib:'<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/>',
+  todo:'<path d="M4 12l5 5L20 6"/>',
+  end:'<path d="M20 14A8 8 0 1 1 10 4a6.500 6.500 0 0 0 10 10z"/>',
+  reset:'<path d="M4 12a8 8 0 1 0 3-6.200M4 4v5h5"/>',
+  sleep:'<path d="M20 14A8 8 0 1 1 10 4a6.500 6.500 0 0 0 10 10z"/>',
+};
+const ico=n=>`<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${IC[n]}</svg>`;
+const num=n=>Number(n).toLocaleString();
+
+// ── Goals, in words ──
+const SHORT={cal:'Calories',pro:'Protein',health:'Health',sugar:'Sugar',fiber:'Fiber',satfat:'Sat fat',sodium:'Sodium'};
+const short=g=>SHORT[g.id]||g.name;
+const fv=(v,g)=>Math.abs(v)>=1000?num(Math.round(v)):fmtVal(v,g);
+const isAvg=g=>g.type==='avg_min'||g.type==='avg_max';
+const isCap=g=>g.type==='max'||g.type==='avg_max';
+const goalsOn=()=>S.goals.filter(g=>g.enabled!==false&&!isVarietyGoal(g));
+// tone: go = on the way, ok = met, warn = close to a limit or an average that has to move, bad = over
+function info(g,st){
+  const steps=stepsOf(g);
+  if(g.type==='range'){
+    const t=effGoalCal(g)+S.exCals, r=effRange(g), v=st.rawCal, lo=t-r, hi=t+r;
+    return {g,steps,v,t,lo,hi,pct:v/hi*100,now:num(v),aim:num(t),tone:v>hi?'bad':v>=lo?'ok':'go',
+      say:v>hi?`${num(v-hi)} over the window`:v>=lo?'in the window':`${num(t-v)} to go`};
+  }
+  const v=(isAvg(g)?st.avgs[g.id]:st.sums[g.id])||0, t=effThr(g), u=g.unit?' '+esc(g.unit):'', cap=isCap(g);
+  const none=isAvg(g)&&!st.rawCal;
+  const tone=none?'go':cap?(v>t+1e-9?'bad':v>=t*.8?'warn':'go'):v>=t-1e-9?'ok':isAvg(g)?'warn':'go';
+  const d=fv(Math.abs(t-v),g)+u;
+  return {g,steps,v,t,pct:t>0?v/t*100:0,now:none?'–':fv(v,g),aim:fv(t,g),tone,cap,
+    say:none?`average of ${fmtVal(t,g)} or more`:isAvg(g)?(tone==='ok'?`average is fine, needs ${fmtVal(t,g)}`:`average needs to reach ${fmtVal(t,g)}`)
+      :cap?(v>t?`${d} over the limit`:`room for ${d}`):v>=t?'done':`${d} to go`};
+}
+const bar=(i,mark)=>`<div class="bar">${mark&&i.lo?`<u style="left:${i.lo/i.hi*100}%;right:0"></u>`:''}<i class="f-${i.tone}" style="width:${Math.max(0,Math.min(100,i.pct)).toFixed(1)}%"></i></div>`;
+const held=i=>i.steps?' 🔓':'';
+function relaxedText(){
+  return S.goals.filter(g=>stepsOf(g)>0).map(g=>{ const n=stepsOf(g), f=applySteps(g,n);
+    return g.type==='range'?`${esc(short(g))} within ${f.range} (was ${g.range})`:`${esc(short(g))} ${fmtVal(f.threshold,g)} (was ${fmtVal(baseThr(g),g)})`; }).join(', ');
+}
+function notices(){
+  const n=totalSteps(S.relaxSteps);
+  return (S.trackingMode?`<div class="note2 info"><span>Only tracking: planning is paused, any food can be added.</span><button data-act="plan">Plan again</button></div>`:'')
+    +(n?`<div class="note2"><span><b>${n} step${n===1?'':'s'} loosened today.</b> ${relaxedText()}</span><button data-act="restore">Undo</button></div>`:'');
+}
+
+// ── Foods ──
+let CTX=null;   // the 10th to 90th percentile per calorie of every goal, for colouring
+function buildCtx(){
+  const fs=allFoods().filter(f=>f.cal>0); CTX={};
+  for(const g of goalsOn()){ if(g.type==='range'||isAvg(g)||g.type==='count_min') continue;
+    const v=fs.map(f=>getMetric(f,g)/f.cal).sort((a,b)=>a-b); CTX[g.id]=[v[Math.floor((v.length-1)*.1)]||0, v[Math.floor((v.length-1)*.9)]||0]; }
+}
+// Only what stands out is coloured: a food that is good or bad at something for its calories.
+function cls(f,g){
+  let s=.5;
+  if(isAvg(g)) s=getMetric(f,g);
+  else if(CTX[g.id]&&f.cal>0){ const [lo,hi]=CTX[g.id], x=getMetric(f,g)/f.cal; if(hi>lo){ s=(x-lo)/(hi-lo); if(isCap(g)) s=1-x/hi; } }
+  return s>=.8?'c-ok':s<=.08?'c-bad':s<=(isAvg(g)?.45:.22)?'c-warn':'';
+}
+const val=(f,g)=>g.type==='count_min'?String(foodCountsForGoal(f,g)):fv(getMetric(f,g),g);
+function edge(f){
+  if(barMode()!=='restrict') return `<div class="edge" style="background:${healthColor(getHealthMetric(f))}"></div>`;
+  const r=restrictInfo(f);
+  return r?`<div class="edge" style="background:${healthColor(1-r.frac)}"></div>`:'<div class="edge none"></div>';
+}
+function foodState(f,feas){
+  const s=servingsOf(f.id), skip=isExcluded(f.id), no=!S.trackingMode&&!skip&&feas[f.id]===false;
+  return {s,skip,no,cls:`${s?' in':''}${no?' no':''}${skip?' skip':''}`,
+    badge:no?`<span class="push" data-push="${esc(f.id)}"></span>`:''};
+}
+const stepper=(f,s)=>`<span class="step"><button data-act="less" data-id="${esc(f.id)}" aria-label="One less">−</button><b>${s}</b><button data-act="more1" data-id="${esc(f.id)}" aria-label="One more">+</button></span>`;
+const dots=f=>`<button class="dots" data-act="sheet" data-id="${esc(f.id)}" aria-label="All about ${esc(f.name)}">⋯</button>`;
+const sorted=()=>sortFoods(allFoods());
+const catsOf=foods=>S.categories.map(c=>[c,foods.filter(f=>getFoodCategory(f)===c.id)]).filter(([,l])=>l.length);
+const eatenFoods=()=>allFoods().filter(f=>servingsOf(f.id)>0);
+function sortSel(){
+  const o=[...document.querySelectorAll('#sort-sel option')].map(x=>`<option value="${x.value}"${x.value===S.sort?' selected':''}>${esc(x.textContent)}</option>`).join('');
+  return `<select data-ch="sort" style="width:auto;height:32px;font-size:13px;background:var(--surface);border:0;padding:0 8px" aria-label="Sort foods">${o}</select>`;
+}
+
+// ── The day: exercise, sleep, week ──
+function exerciseRow(){
+  const d=addDays(todayStr(),-1), x=S.body.days[d]?.x||0;
+  return `<div class="exrow"><label>Exercise, cal<input type="number" min="0" max="5000" step="10" inputmode="numeric" value="${S.exCals||''}" placeholder="0" data-ch="ex"></label>
+    <button class="chip" data-act="presets">Pick activity</button>
+    <button class="chip${x?' on':''}" data-act="sleep">${x?`Ate late, +${x} on ${fmtDay(d)} ✓`:'Ate extra to sleep'}</button></div>`;
+}
+function weekDays(){
+  const days=weekRelaxDays(); let h='';
+  for(let i=days.length;i<7;i++) h+='<span><b></b>&nbsp;</span>';
+  for(const d of days) h+=`<span class="${d.today?'t':''}"><b class="rx${relaxTone(d.score)}">${d.score}</b>${d.today?'Today':new Date(d.date+'T12:00:00').toLocaleDateString(undefined,{weekday:'short'})}</span>`;
+  return `<div class="days">${h}</div>`;
+}
+const weekSay=()=>{ const n=Math.round(weekRelaxAvg()*10)/10; return `Each number is how many steps you loosened your goals that day: 0 is a perfect day. Average ${n}.`; };
+
+// ── Every action in one list ──
+const est=()=>bodyEstimate();
+const MENU=[
+  ['add','Add a food','Type its numbers yourself','btn-add'],
+  ['ai','Ask the assistant','Look up or change foods by asking','btn-ai'],
+  ['cmp','Compare foods','Pick between two at a time','btn-compare'],
+  ['goals','Goals','Targets, limits, and what the coloured edge means','btn-settings'],
+  ['weight','Weight',()=>est()?`About ${est().w.toFixed(1)} lb now. Weigh-ins and the automatic calorie goal`:'Weigh-ins and the automatic calorie goal','btn-body'],
+  ['tabs','Food groups','Meals, snacks and your own','btn-tabs'],
+  ['lib','Library and backup','Archived foods, export, copy on the PC','btn-library'],
+  ['todo','To-dos','Report something to fix or change','btn-todos'],
+  ['end','End the day','Score today now; what you eat next counts for tomorrow','end'],
+  ['reset','Reset the day','Clear everything eaten today','btn-reset'],
+];
+const menuHtml=(skip=[])=>MENU.filter(m=>!skip.includes(m[0])).map(([i,t,s,b])=>`<button class="menu-i" data-act="menu" data-id="${b}">${ico(i)}<span>${t}<small>${typeof s==='function'?s():s}</small></span></button>`).join('');
+
+function sheet(id){
+  const f=getFoodById(id); if(!f) return;
+  const st=computeStats(), feas=computeFeasibility(), fs=foodState(f,feas), r=restrictInfo(f);
+  const after={...S.servings,[id]:fs.s+1}, keep=S.servings; S.servings=after; const st2=computeStats(); S.servings=keep;
+  const rows=goalsOn().map(g=>{ const i=info(g,st2);
+    return `<div class="sh-row"><span>${esc(g.name)}</span><b class="${g.type==='range'?'':cls(f,g)}">${g.type==='range'?f.cal:val(f,g)}${g.unit&&g.type!=='range'?' '+esc(g.unit):''}</b><span class="c-${i.tone}">${i.now} / ${i.aim}</span></div>`; }).join('');
+  const p=S.push&&S.push.map[id];
+  const say=fs.skip?'Skipped: left out of today’s plans.'
+    :fs.no?(p&&p.steps?`Does not fit today. Adding it loosens your goals by ${p.n} step${p.n===1?'':'s'}: ${Object.entries(stepChanges(p.steps)).map(([k,n])=>{const g=S.goals.find(x=>x.id===k);return g?esc(short(g)):'';}).filter(Boolean).join(', ')}.`:'Does not fit today without loosening a goal.')
+    :r?(r.lost?`Fits. Adding it rules out ${r.lost} of the ${r.denom} other foods you could still eat today.`:'Fits, and rules out nothing else.'):'';
+  openModal(`<h2 style="font-size:19px;margin-bottom:6px">${esc(f.name)}</h2>
+    <p class="mut" style="font-size:13.5px;line-height:1.5;margin-bottom:10px">${say}</p>
+    <div class="sh-row h"><span></span><span>One serving</span><span>Day with one more</span></div>${rows}
+    <div class="sh-act">
+      ${fs.skip?'':`<button type="button" class="btn pri" data-s="add">${fs.s?'Add one more':'Add to today'}</button>`}
+      ${fs.s?'<button type="button" class="btn" data-s="less">Take one off</button>':''}
+      <button type="button" class="btn" data-s="skip">${fs.skip?'Stop skipping':'Skip today'}</button>
+      <button type="button" class="btn" data-s="edit">Edit food</button>
+      <button type="button" class="btn btn-cancel">Close</button>
+    </div>`);
+  for(const b of document.querySelectorAll('[data-s]')) b.addEventListener('click',()=>{
+    closeModal();
+    ({add:()=>tapFood(id),less:()=>removeServing(id),skip:()=>toggleExclude(id),edit:()=>openEditModal(id)})[b.dataset.s]();
+  });
+}
+// Same as a tap on the app's card
+function tapFood(id){
+  const f=getFoodById(id); if(!f||isExcluded(id)) return;
+  if(S.trackingMode||computeFeasibility()[id]!==false){ addServing(id); return; }
+  const p=S.push&&S.push.map[id];
+  openRelaxDialog(f, p&&p.steps?{changes:stepChanges(p.steps),exact:p}:relaxNeededFor(f));
+}
+
+// ═════════ A: one page ═════════
+function drawA(st,feas){
+  const gs=goalsOn(), cal=info(gs.find(g=>g.type==='range')||gs[0],st), rest=gs.filter(g=>g!==cal.g).map(g=>info(g,st)), n=totalSteps(S.relaxSteps);
+  const show=rest.slice(0,7), foods=sorted(), ate=eatenFoods();
+  const card=f=>{ const x=foodState(f,feas);
+    return `<div class="fc${x.cls}" data-food="${esc(f.id)}">${edge(f)}<div class="a-in">
+      <div class="t"><span class="fn nm">${esc(f.name)}</span>${x.badge}${x.s?`<span class="qty">${x.s}</span>`:''}</div>
+      <div class="a-cl"><span class="a-c"><b>${num(f.cal)}</b> <small>cal</small></span>${dots(f)}</div>
+      <div class="a-vals">${gs.filter(g=>g!==cal.g).map(g=>`<span><small>${esc(short(g))}</small><b class="${cls(f,g)}">${val(f,g)}</b></span>`).join('')}</div>
+    </div></div>`; };
+  return `<div class="a-top">
+      <div class="a-cal"><span class="big">${cal.now}</span><span class="of"><b>of ${cal.aim} cal</b><br><span class="c-${cal.tone}">${cal.say}</span>${n?` <span class="c-warn">· 🔓 ${n}</span>`:''}</span>
+        <button class="ib" data-act="menu" data-id="btn-ai" aria-label="Ask the assistant">${ico('ai')}</button>
+        <button class="ib" data-act="menu" data-id="btn-add" aria-label="Add a food">${ico('add')}</button>
+        <button class="ib" data-act="sheetmenu" aria-label="Menu">${ico('more')}</button></div>
+      ${bar(cal,true)}
+      <div class="a-g">${show.map(i=>`<div><span${i.steps?' class="c-warn"':''}>${esc(short(i.g))}</span><b class="${i.tone==='go'?'':'c-'+i.tone}">${i.now}</b>${bar(i)}</div>`).join('')}</div>
+      <button class="a-more" data-act="day">${T.open?'Less ▴':'Goals in words, exercise, week ▾'}</button>
+    </div>
+    ${T.open?`<div class="a-day"><div>${[cal,...rest].map(i=>`<div class="a-line"><span>${esc(i.g.name)}${held(i)} <span class="mut">${i.now}${isAvg(i.g)?'':` of ${i.aim}`}${i.g.unit?' '+esc(i.g.unit):''}</span></span><b class="c-${i.tone}">${i.say}</b></div>`).join('')}</div>
+      ${exerciseRow()}<div>${weekDays()}<p class="mut" style="font-size:12.5px;margin-top:8px">${weekSay()}</p></div></div>`:''}
+    ${notices()}
+    <div class="sec"><span>Eaten today</span></div>
+    ${ate.length?`<div class="scroll" id="k-plate">${ate.map(f=>`<div class="plate"><span>${esc(f.name)}</span>${stepper(f,servingsOf(f.id))}</div>`).join('')}</div>`:'<p class="mut" style="padding:0 14px;font-size:13.5px">Nothing yet. Tap a food to add it.</p>'}
+    ${catsOf(foods).map(([c,l],i)=>`<div class="sec"><span>${esc(c.name)}</span>${i?'':sortSel()}</div><div class="cards a-cards">${l.map(card).join('')}</div>`).join('')}`;
+}
+
+// ═════════ B: a page for each thing ═════════
+function drawB(st,feas){
+  const gs=goalsOn(), cal=info(gs.find(g=>g.type==='range')||gs[0],st), rest=gs.filter(g=>g!==cal.g).map(g=>info(g,st));
+  let h='';
+  if(T.tab==='today'){
+    const C=2*Math.PI*56, p=Math.max(0,Math.min(1,cal.v/cal.hi)), ate=eatenFoods(), col={ok:'#34c56a',go:'#4f8ff7',warn:'#f5a524',bad:'#ef4444'}[cal.tone];
+    h=`<div class="b-ring"><svg viewBox="0 0 132 132" role="img" aria-label="${cal.now} of ${cal.aim} calories"><circle cx="66" cy="66" r="56" fill="none" stroke="var(--border)" stroke-width="12"/><circle cx="66" cy="66" r="56" fill="none" stroke="${p?col:'none'}" stroke-width="12" stroke-linecap="round" stroke-dasharray="${(C*p).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 66 66)"/><text x="66" y="65" text-anchor="middle" font-size="27" font-weight="800" fill="var(--text)">${cal.now}</text><text x="66" y="84" text-anchor="middle" font-size="12" fill="var(--muted)">of ${cal.aim} cal</text></svg>
+        <div><h1>${cal.tone==='go'?`${num(cal.t-cal.v)} calories to go`:cal.tone==='ok'?'Calories are done':`${num(cal.v-cal.hi)} calories over`}</h1><p>Finish between ${num(cal.lo)} and ${num(cal.hi)}.${S.exCals?` That includes ${num(S.exCals)} for exercise.`:''}</p></div></div>
+      ${notices()}
+      <div class="panel">${rest.map(i=>`<div class="b-g"><div><span>${esc(i.g.name)}${held(i)}</span><small class="c-${i.tone}">${i.say}</small></div>${bar(i)}<div style="display:flex;justify-content:space-between;font-size:12px;margin-top:5px" class="mut"><span>${i.now}${i.g.unit?' '+esc(i.g.unit):''}</span><span>${i.cap?'limit':'goal'} ${i.aim}</span></div></div>`).join('')}</div>
+      <div class="sec"><span>Eaten today</span></div>
+      <div class="panel">${ate.map(f=>`<div class="b-f"><span data-act="sheet" data-id="${esc(f.id)}">${esc(f.name)}<small>${num(f.cal*servingsOf(f.id))} cal</small></span>${stepper(f,servingsOf(f.id))}</div>`).join('')}
+        <button class="b-f" data-act="tab" data-id="foods" style="width:100%;color:#8ab8ff">${ico('add')} Add from your foods</button></div>
+      <div style="padding:6px 12px">${exerciseRow()}</div>`;
+  } else if(T.tab==='foods'){
+    const foods=sorted().filter(f=>T.cat==='all'||getFoodCategory(f)===T.cat);
+    const out=f=>isExcluded(f.id)||(!S.trackingMode&&feas[f.id]===false&&!servingsOf(f.id));
+    const yes=foods.filter(f=>!out(f)), no=foods.filter(out), pro=getProGoal();
+    const card=f=>{ const x=foodState(f,feas);
+      return `<div class="fc${x.cls}" data-food="${esc(f.id)}">${edge(f)}<div class="b-in"><span class="fn">${x.badge}<span class="nm">${esc(f.name)}</span></span><span class="v"><b>${f.cal}</b> cal${pro?`<br>${val(f,pro)} ${esc(pro.unit)} ${esc(short(pro).toLowerCase())}`:''}</span>
+        ${x.s?`<span class="qty" style="align-self:flex-start">${x.s} eaten</span>`:''}</div>${dots(f)}</div>`; };
+    const left=[cal,...rest].filter(i=>!i.cap&&i.tone!=='ok'&&!isAvg(i.g)).map(i=>`<b>${fv(i.t-i.v,i.g)}</b> ${i.g.type==='range'?'cal':esc((i.g.unit?i.g.unit+' ':'')+short(i.g).toLowerCase())}`).join(' · ');
+    h=`<div class="b-left"><p><span class="mut">Still to eat:</span> ${left||'nothing, every target is met'}</p>
+        <div class="scroll" id="k-cats">${[{id:'all',name:'All'},...S.categories].map(c=>`<button class="chip pill${T.cat===c.id?' on':''}" data-act="cat" data-id="${esc(c.id)}">${esc(c.name)}</button>`).join('')}</div></div>
+      ${S.trackingMode?notices():''}
+      <div class="sec"><span>Fits today <small>${yes.length}</small></span>${sortSel()}</div>
+      <div class="cards b-cards">${yes.map(card).join('')}</div>${yes.length?'':'<p class="mut" style="padding:0 14px">Nothing here fits what is left of the day.</p>'}
+      ${no.length?`<div class="sec"><button data-act="more" style="font-weight:750">${T.more?'▾':'▸'} Does not fit today <small>${no.length}</small></button></div>${T.more?`<div class="cards b-cards">${no.map(card).join('')}</div>`:''}`:''}`;
+  } else if(T.tab==='week'){
+    const e=est(), ch=S.body.on&&e?bodyChart(e):null;
+    h=`<div class="sec" style="font-size:20px">Your week</div><div style="padding:4px 12px">${weekDays()}<p class="mut" style="font-size:13.5px;margin:12px 2px 0;line-height:1.5">${weekSay()}</p></div>
+      ${notices()}
+      <div class="sec"><span>Weight</span>${e?`<small>about ${e.w.toFixed(1)} lb</small>`:''}</div>
+      <div class="panel" style="padding:12px 14px">${ch?ch.html:'<p class="mut" style="font-size:13.5px;margin-bottom:10px">No weigh-ins yet.</p>'}<button class="chip" style="background:var(--raise)!important" data-act="menu" data-id="btn-body">Log a weigh-in</button></div>
+      <div class="scroll" style="padding-top:10px"><button class="chip" data-act="menu" data-id="end">End the day now</button><button class="chip" data-act="resetweek">Start the week over</button></div>`;
+    if(ch) setTimeout(ch.wire);
+  } else h=`<div class="sec" style="font-size:20px">More</div><div class="panel">${menuHtml(['end'])}</div>`;
+  return h+`<nav class="b-nav">${[['today','Today'],['foods','Foods'],['week','Week'],['more','More']].map(([k,t])=>`<button class="${T.tab===k?'on':''}" data-act="tab" data-id="${k}">${ico(k)}${t}</button>`).join('')}</nav>`;
+}
+
+// ═════════ C: the table ═════════
+function drawC(st,feas){
+  const gs=goalsOn(), cols=gs.map(g=>info(g,st)), n=totalSteps(S.relaxSteps);
+  let foods=allFoods();
+  const sg=T.sort&&gs.find(g=>g.id===T.sort);
+  foods=sg?foods.sort((a,b)=>sg.type==='range'?a.cal-b.cal:(isCap(sg)?1:-1)*(getMetric(a,sg)-getMetric(b,sg))||a.name.localeCompare(b.name)):foods.sort((a,b)=>a.name.localeCompare(b.name));
+  const row=f=>{ const x=foodState(f,feas);
+    return `<div class="c-row${x.cls}" data-food="${esc(f.id)}">${edge(f)}<div class="l1"><span class="fn">${esc(f.name)}</span>${x.badge}${x.s?stepper(f,x.s):''}${dots(f)}</div>
+      <div class="c-cols">${gs.map(g=>g.type==='range'?`<span><b>${f.cal}</b></span>`:`<span class="${cls(f,g)}">${val(f,g)}</span>`).join('')}</div></div>`; };
+  const ate=foods.filter(f=>servingsOf(f.id)), rest=foods.filter(f=>!servingsOf(f.id)&&(T.cat==='all'||getFoodCategory(f)===T.cat)&&!(T.fits&&!S.trackingMode&&feas[f.id]===false));
+  return `<div class="c-top"><div class="c-cols">${cols.map(i=>`<button class="c-h${T.sort===i.g.id?' on':''}" data-act="col" data-id="${esc(i.g.id)}"><span${i.steps?' class="c-warn"':''}>${esc(short(i.g))}</span><b class="${i.tone==='go'?'':'c-'+i.tone}">${i.now}</b><small>${i.g.type==='range'?'of ':i.cap?'max ':'min '}${i.aim}</small>${bar(i)}</button>`).join('')}</div>
+      <div class="scroll c-pills" id="k-cats"><button class="chip pill${T.fits?' on':''}" data-act="fits">Only what fits</button>${[{id:'all',name:'All'},...S.categories].map(c=>`<button class="chip pill${T.cat===c.id?' on':''}" data-act="cat" data-id="${esc(c.id)}">${esc(c.name)}</button>`).join('')}</div></div>
+    ${notices()}
+    <div class="c-sec">Eaten today</div>${ate.map(row).join('')||'<p class="mut" style="padding:4px 13px 8px;font-size:13.5px">Nothing yet. Tap a food to add it; tap a heading above to sort by it.</p>'}
+    ${catsOf(rest).map(([c,l])=>`<div class="c-sec">${esc(c.name)}</div>${l.map(row).join('')}`).join('')}
+    <nav class="c-nav"><button data-act="daysheet">Exercise and week${n?` · 🔓 ${n}`:''}</button><button data-act="menu" data-id="btn-ai">Ask</button><button data-act="menu" data-id="btn-add">Add food</button><button data-act="sheetmenu" aria-label="Menu">${ico('more')}</button></nav>`;
+}
+function daySheet(){
+  openModal(`<h2 style="font-size:19px">Your day and week</h2>${exerciseRow()}<div style="margin:18px 0 10px">${weekDays()}</div><p class="mut" style="font-size:13px">${weekSay()}</p>
+    <div class="sh-act"><button type="button" class="btn" data-act="menu" data-id="btn-body">Weight</button><button type="button" class="btn" data-act="menu" data-id="end">End the day</button><button type="button" class="btn" data-act="resetweek">Start the week over</button><button type="button" class="btn btn-cancel">Close</button></div>`);
+}
+
+// ═════════ Drawing and taps ═════════
+document.getElementById('main').innerHTML='';   // drawn once by the app before this script ran
+const root=document.createElement('div'); root.id='root'; document.body.insertBefore(root,document.body.firstChild);
+const tb=document.createElement('div'); tb.id='tb'; document.body.appendChild(tb);
+render=function(){
+  rolloverIfNeeded(); ensureHistory();
+  const st=computeStats(), feas=computeFeasibility();
+  renderBanner(st); ensurePushCosts(feas); buildCtx();
+  const x={}; for(const el of root.querySelectorAll('[id^="k-"]')) x[el.id]=el.scrollLeft;
+  document.documentElement.style.setProperty('--nav',T.v==='a'?'0px':'58px');
+  root.innerHTML={a:drawA,b:drawB,c:drawC}[T.v](st,feas);
+  for(const id in x){ const el=document.getElementById(id); if(el) el.scrollLeft=x[id]; }
+  for(const el of root.querySelectorAll('.push')) fillPush(el);
+  tb.innerHTML='<a href="./">‹ App</a>'+[['a','A One page'],['b','B Pages'],['c','C Table']].map(([k,t])=>`<button data-v="${k}" class="${T.v===k?'on':''}">${t}</button>`).join('');
+};
+tb.addEventListener('click',ev=>{
+  const b=ev.target.closest('[data-v]'); if(!b) return;
+  T.v=b.dataset.v; T.cat='all'; if(T.v!=='c') S.sort=ORIG_SORT;
+  history.replaceState(null,'','#'+T.v); render(); scrollTo(0,0);
+});
+const press=id=>document.getElementById(id).click();
+const ACT={
+  less:removeServing, more1:tapFood, sheet, tab:id=>{ T.y[T.tab]=scrollY; T.tab=id; render(); scrollTo(0,T.y[id]||0); },
+  cat:id=>{ T.cat=id; render(); }, fits:()=>{ T.fits=!T.fits; render(); }, more:()=>{ T.more=!T.more; render(); },
+  col:id=>{ T.sort=T.sort===id?null:id; render(); }, day:()=>{ T.open=!T.open; render(); if(T.open) scrollTo(0,0); },
+  menu:id=>{ closeModal(); if(id==='end') endDayNow(); else press(id); },
+  sheetmenu:()=>openModal(`<h2 style="font-size:19px;margin-bottom:6px">Menu</h2>${menuHtml()}<div class="mactions"><button type="button" class="btn btn-cancel">Close</button></div>`),
+  daysheet:daySheet, presets:()=>showPresetPicker(), sleep:()=>{ const open=!document.getElementById('overlay').classList.contains('h'); toggleSleepSnack(); if(open) daySheet(); },
+  resetweek:()=>{ closeModal(); resetWeek(); }, plan:()=>{ S.trackingMode=false; saveState(); render(); },
+  restore:()=>{ S.relaxSteps={}; startIncFeasCompute(); saveState(); render(); },
+};
+document.addEventListener('click',ev=>{
+  const a=ev.target.closest('[data-act]'); if(a){ ACT[a.dataset.act](a.dataset.id); return; }
+  const f=ev.target.closest('[data-food]'); if(f) tapFood(f.dataset.food);
+});
+document.addEventListener('contextmenu',ev=>{ const f=ev.target.closest('[data-food]'); if(f){ ev.preventDefault(); sheet(f.dataset.food); } });
+document.addEventListener('change',ev=>{
+  const k=ev.target.dataset&&ev.target.dataset.ch;
+  if(k==='sort'){ S.sort=ev.target.value; render(); }
+  if(k==='ex'){ const x=document.getElementById('ex-input'); x.value=ev.target.value; x.dispatchEvent(new Event('input')); }
+});
+addEventListener('hashchange',()=>{ const h=location.hash.slice(1); if(h&&'abc'.includes(h)){ T.v=h; render(); } });
+document.title='Meal Planner: try-outs';
+render();
+{ const t=document.createElement('div'); t.id='toast'; t.textContent='Three ways the planner could look, with your own foods. Switch at the top and tap around: nothing you do here is saved.';
+  document.body.appendChild(t); t.addEventListener('click',()=>t.remove()); setTimeout(()=>t.remove(),9000); }
+</script>
+
+<script>
+(async()=>{
+  // Read-only: what the app would store stays in this map, on top of what the browser already holds.
+  const mem=new Map(), P=Storage.prototype, get=P.getItem;
+  P.getItem=function(k){ k=String(k); return mem.has(k)?mem.get(k):get.call(this,k); };
+  P.setItem=function(k,v){ mem.set(String(k),String(v)); };
+  P.removeItem=function(k){ mem.set(String(k),null); };
+  P.clear=function(){};
+  window.showOpenFilePicker=undefined;                      // no library file: neither read nor written
+  const net=window.fetch.bind(window);
+  window.fetch=(u,o)=>String(u&&u.url||u).includes(':8445')?Promise.reject(new Error('not in a try-out')):net(u,o);
+
+  try{
+    const html=await (await net('./?app')).text();          // its own address, so no cached copy of this page can answer
+    const end=html.lastIndexOf('</body>');
+    if(!html.includes('WORKER_CODE')||end<0) throw new Error('that is not the app');
+    const css=document.getElementById('look').textContent, js=document.getElementById('over').textContent;
+    const page=html.slice(0,end).replace('</head>',()=>`<style>${css}</style></head>`)+`<script>${js}<\/script>`+html.slice(end);
+    document.open(); document.write(page); document.close();
+  }catch(e){
+    document.getElementById('wait').innerHTML='The try-outs could not load. Is the phone online? <a href="./" style="color:#8ab8ff">Back to the app</a>';
+  }
+})();
+</script>
+</body>
+</html>

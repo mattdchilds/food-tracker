@@ -6,13 +6,35 @@ Written by `/go` sessions (`.claude/skills/go/SKILL.md`). Matthew's own queue is
 
 What waits on your eyes or a decision. Delete an entry once answered.
 
-Nothing here. (Two of his to-dos wait on him, asked on his phone: d3b3, b5f6.)
+Nothing here. (Three of his to-dos wait on him, asked on his phone: d3b3, b5f6, 4f30.)
+
+## Projects
+
+### Design refresh (to-do 4f30)
+"The UI is getting cluttered, and hides some info. Time for a high level design refresh" (2026-12-21)
+**Fixed:** what a tap does (add, or the loosen-goals dialog with the same +N as the card), the score with 0 as a
+perfect day, the coloured edge and what it means, every button that exists today still reachable, phone width first.
+**The try-outs:** `docs/design.html`, opened by the toolbar's 🎨 New looks. It loads the real `index.html` into itself and
+replaces only `render()`, so it shows his own library and day with the real solver; storage is read-only there. A One page
+(today's screen with a short top and all numbers on each card), B Pages (Today, Foods, Week, More at the bottom), C Table
+(a row per food, a column per goal, the header is the day's total). All three share the sheet behind ⋯ (every number of a
+food, the day with one more of it, skip, edit). Its draw functions are meant to move into the app nearly as they are.
+**Steps** (each waits: which layout, asked on the to-do 2026-12-21)
+- The app opens in the layout he chose: goals, plate and foods, with the old header, strips and cards deleted, and
+  `design.html` and its button gone. Proof: the same foods, +N and verdicts as the old build on several days; every old button reachable.
+- The sheet behind ⋯ replaces the ✎ and ✕ on the cards and says what only a hover showed (what a food rules out, why it does
+  not fit). Proof: skip, edit and add from it; nothing on the page is left in a tooltip alone.
+- Exercise, sleep, week and weight in their new places. Proof: each one used, saved and read back.
+- The dialogs (Goals, Library, food forms, Compare, AI) in the same look. Proof: each opened at 360 and 412 px, nothing cut off.
+**Done**
+- 2026-12-21: the three try-outs, and the question to him.
 
 ## Menu
 
 Candidate free-time work, one line each.
 
 - A food's name is put on its card and eaten chip unescaped (`makeCard`, `renderEaten`; `goalLabel` does the same with goal names): a name holding HTML runs as code, reproduced with `aiExecTool('add_food', …)`. The assistant names foods from web pages and the API key sits in localStorage, so this is worth `esc()` soon.
+- A tap on a food while the exact check runs is dropped without a word (`addServing`, up to about 2 s after each tap): queue it or show it.
 - Neither the export nor the PC copy holds `HIST` (the past days behind the week strip) or today's plate, so a reinstall starts the week empty. `libraryData()` is the one place to add it.
 - Launch starts the bars' sweep twice: INIT calls `startIncFeasCompute()` directly and again after `initLibFile()`, which cancels the first run. Harmless, a little wasted work; the second is only needed when the file changed something.
 - `node tools/body-sim.js` takes over a minute; its rows are independent runs and could go to worker threads. The rows share nothing but the `hist` totals.
@@ -23,6 +45,17 @@ Candidate free-time work, one line each.
 ## Done and dead ends
 
 Newest first: date, item, what came of it.
+
+- **2026-12-21 — to-do 4f30, step 1 of the design refresh: three try-outs to choose from.** What is wrong today, seen at
+  412 px with his library: the top (goals, exercise, week, sort) takes 45% of the screen before the first food, six of the nine
+  buttons are off its right edge, an eaten card cuts off its own skip button, and fiber, saturated fat and sodium are on no
+  card. `docs/design.html` is described under **Projects**; the app itself gained only the 🎨 New looks button. Proof,
+  headless Chrome with his library: 32 checks (the foods that do not fit and their +N equal the app's on three plates; tap,
+  loosen, undo, exercise, sleep, skip, edit, sort, filters, every menu dialog, End day; after all of it localStorage is byte for
+  byte what it was, no request to the PC copy even with it switched on, no errors), looked at in 360, 412 and 1280 px and
+  with no library. Found on the way: `sw.js` kept any page of the site as the offline copy of the app, so opening the
+  try-outs would have replaced it; it now keeps only the app (offline after a visit: the old worker shows the try-out page, the new one the app,
+  also when it arrives by update). Not seen on a real phone. Leads to: his choice.
 
 - **2026-12-21 — to-dos d3b3, 779e and ad09: the copy on the PC, and his other answers.**
   d3b3 (he approved the proposal): 📚 Library has "Keep a copy on my PC", off until ticked,
