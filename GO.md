@@ -31,6 +31,9 @@ Candidate free-time work, one line each.
 
 Newest first: date, item, what came of it.
 
+- **2026-12-23, by a go of the Go page (its to-do 3d67): To-dos is out of the menu.** His ask: one list for all apps, on the Go page (PC and phone), and the old to-do page with its server is gone.
+  The menu's rows are all buttons now. Proof: headless Chrome, the menu opens with its other ten rows and no error.
+
 - **2026-12-23: to-do 4f30, the dialogs in the look of the page. The design refresh is finished.** All dialogs drawn anew with one set of parts
   (`CLAUDE.md`, The screen): fields and buttons 40 px or more where most were 20 to 30, Save and Close always in view (the library is 33 foods
   long and Close was under the last), the menu's names, no icons, no hover texts. Edit food is 2 fields wide, 697 px high against 789 with bigger fields.

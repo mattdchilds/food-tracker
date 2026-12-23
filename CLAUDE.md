@@ -2,10 +2,10 @@
 
 ## Working agreements
 
-**Todos live in the phone inbox** (`I:/todo-inbox` on the PC, not in this repo).
+**Todos live in `I:/todo-inbox`** on the PC, not in this repo.
 `python I:/todo-inbox/todo.py` prints this project's queue, top first; when a todo is
 done, `python I:/todo-inbox/todo.py done ID "what came of it"` takes it off. The user
-adds to it from the app's ✅ To-dos button (a link to the inbox's page over Tailscale).
+adds to it on the Go page (PC and phone); this app has no button for it.
 It is a queue, not a log. (Git history is the log.)
 
 **Always push when you're finished.** The app is served to the user's phone from
