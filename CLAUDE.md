@@ -68,7 +68,7 @@ target **plus logged exercise** (fiber 14, saturated fat 11, a tenth of the calo
 number (sodium, 2,300 for everybody). `baseThr(g)` works out today's number; `g.threshold` is only the
 stand-in until the weight is known, so never read it for a goal that may follow. Never what was eaten,
 nor a widened window, moves these goals. `restThr(g)`, the number before exercise, sizes the steps and
-is what ⚙ Goals shows. The weight is `S.body.wt`, settled when the day starts, like the calorie target.
+is what Goals shows. The weight is `S.body.wt`, settled when the day starts, like the calorie target.
 `guideGoal()` in `mergeGoals` hands the guideline to a saved goal that has no `per` yet; every save from the
 goal dialog writes one, so his own choice stays.
 
@@ -121,10 +121,16 @@ action in `data-act` and one listener looks it up in `ACT`; a card is `data-food
 a phone has none. `autoRelax()`/`autoUnrelax()` wait while a dialog is open, so `closeModal()` ends with a `render()`.
 A tap made while the exact check runs is kept in `_waiting`, named in the banner, and taken as a fresh tap when the check is done (`nextTap`).
 
+**Dialogs** all go through `openModal`, which keeps the scroll place when the same title is drawn again: so a list redraws itself by
+opening itself, without `closeModal()` first. The parts: `fg()` for a field (the label holds its control), `.row` for a line of a list,
+`.picks` for a grid of choices, a checkbox is a switch, `.mactions` last, with what saves or closes (it stays in view while the rest scrolls).
+Delete sits in the Edit of a food, goal or group, not in the list, and asks first (a weigh-in's ✕ asks too); only a temporary food goes unasked, with Undo. A dialog is called what the
+menu calls it, without an icon. `foodFields()` is the one form for Add and Edit; Compare draws the card's numbers through `valsHtml()`.
+
 ## The card colour bar
 
 The strip across the top of each food card answers one of two questions, chosen
-in ⚙ Goals and stored in `LS lk('barMode')` (default `'restrict'`):
+in Goals and stored in `LS lk('barMode')` (default `'restrict'`):
 
 - `'health'` — the food's health metric, the original behaviour.
 - `'restrict'` — **how much of the rest of the day picking it closes off**:
@@ -222,7 +228,7 @@ Only a genuinely unfixable state (even full relaxation can't finish the day)
 shows a message. `_autoRelaxHash` keys the attempt to `incFeasHash()` so it runs
 once per state; `cancelRelaxSearch()` resets it so a cancelled search retries.
 
-## Automatic calorie goal  (⚖ Weight)
+## Automatic calorie goal  (Weight)
 
 `S.body` holds a profile, the weigh-ins, and its own per-day calorie log; when
 `body.on`, the calorie goal's **target** (`g.goal`) is written by the app instead
@@ -265,7 +271,7 @@ the solver just sees a different number.
   of `finalizeHistory()`, whether or not the feature is on. It exists because
   `HIST` prunes at 60 days and re-prices from the current library; the weight
   model needs a year of calories frozen as eaten.
-- **🌙 Ate extra to sleep** (`toggleSleepSnack`) writes `body.snack` cal as `x`
+- **Ate extra to sleep** (`toggleSleepSnack`) writes `body.snack` cal as `x`
   on **yesterday's** `body.days` record, and that is all it does: the snack was
   eaten after its day was over, so it is not logged as food and today's window,
   plan and settled target never see it (the user's ask, to-do ba96; until
@@ -316,7 +322,7 @@ servings so weekly budgets re-price against the current library, plus a frozen
 The weekly **cost** budget and both **variety** goals ship disabled — they made
 every food entry a chore (a price and family tags per food) for tracking the
 user didn't use. A one-time migration in `loadState` (`parked_weekly` flag) turns
-them off. Nothing is deleted: flipping them back on in ⚙ Goals restores the
+them off. Nothing is deleted: flipping them back on in Goals restores the
 lines under the week, planner enforcement, the food-form fields, and the AI's `cost` /
 `vtags` parameters, all of which key off `enabled`.
 
@@ -352,8 +358,8 @@ edit instead of dropping it.
   one copy of the data and worth interrupting for. The banner otherwise appears
   when `writeLibraryFile()` has an actual change to push out, carries a "Not now"
   (`_reauthMuted`, session-scoped), and the status plus a Re-authorize button
-  live in 📚 Library. `reauthLibFile(handle, action)` is the one re-grant path.
-- **Copy on the PC** (📚 Library → "Keep a copy on my PC", off until ticked;
+  live in Library. `reauthLibFile(handle, action)` is the one re-grant path.
+- **Copy on the PC** (Library → "Keep a copy on my PC", off until ticked;
   asked for by the user, to-do d3b3). `sendPcCopy()` posts `libraryData()`, the
   same object as a library file or an export, to `tools/pc-copy/serve.py` on the
   PC through `tailscale serve` on https port 8445: 3 s after a change, on leaving

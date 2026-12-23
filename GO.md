@@ -8,45 +8,39 @@ What waits on your eyes or a decision. Delete an entry once answered.
 
 Nothing here.
 
-## Projects
-
-### Design refresh (to-do 4f30)
-"The UI is getting cluttered, and hides some info. Time for a high level design refresh" (2026-12-21)
-**His choice (2026-12-23):** "A: one page". How that screen is built is in `CLAUDE.md`, The screen.
-**Fixed:** what a tap does (add, or the loosen-goals dialog with the same +N as the card), the score, where up to 3
-steps is a normal day and not a warning (to-do e0eb), the coloured edge and what it means, every button that exists today still reachable,
-the TEMP mark and one-tap delete of a temporary food (to-do 5ca8), phone width first.
-**Steps**
-- The dialogs (Goals, Library, food forms, Compare, assistant, activities, groups, the loosen-goals one) in the look of the screen: the sheet's
-  big buttons and type, one name per thing (the menu says Food groups, the dialog Tabs; the menu has no icons in its names, the dialogs do),
-  no text that only a hover shows, Compare with the card's numbers instead of the first three goals. Proof: each opened and used at 360 and
-  412 px, nothing cut off.
-**Done**
-- 2026-12-21: the three try-outs, and the question to him.
-- 2026-12-23: the app is layout A: screen, food sheet, menu, exercise, sleep and week. Old header, strips, cards and `design.html` are gone.
-
 ## Menu
 
 Candidate free-time work, one line each.
 
+- Proposal: the phone's Back button closes an open dialog. Today it leaves the app, whatever is open (`openModal` pushing a history entry, `popstate` closing).
+- Proposal: Edit opened from Library and backup goes back to that list on Save, not to the food page, for going through many foods.
 - Proposal: a Keep button in ✎ Edit of a temporary food, to make it permanent. Today it has to be typed in again.
 - Seen in the bug check of 2026-12-23, reproduced, not mended: a linked library file (PC) loses an edit when the page closes within a second of it, because
   the older file is loaded over localStorage at the next launch (a "newer than the file" flag would do).
 - Same check: 📚 Open Library File on a JSON that is no library overwrites that file (`pickLibFile` lacks the test `importLibraryJSON` has). After a lapsed permission
   `saveLibraryToFile` returns before the banner that `CLAUDE.md`, Persistence, promises.
 - Same check: `sw.js` shows and keeps a 503 page of GitHub's as the app, also offline afterwards; take only an ok answer, else the cached app.
-- Same check: archiving a food eaten today takes it off today's plate, calories and all, without a word; so does Delete, which has no undo either. He would notice a change: a proposal.
-- Same check: a goal of his own of type Range is judged by calories, whatever it is named (every `range` in the code means calories). Take the type off the list for new goals.
+- Same check: archiving a food eaten today takes it off today's plate, calories and all, without a word (Delete does too, but asks first). He would notice a change: a proposal.
 - Neither the export nor the PC copy holds `HIST` (the past days behind the week strip) or today's plate, so a reinstall starts the week empty. `libraryData()` is the one place to add it.
 - Launch starts the bars' sweep twice: INIT calls `startIncFeasCompute()` directly and again after `initLibFile()`, which cancels the first run. Harmless, a little wasted work; the second is only needed when the file changed something.
 - `node tools/body-sim.js` takes over a minute; its rows are independent runs and could go to worker threads. The rows share nothing but the `hist` totals.
-- The weight chart is only checked by screenshot at 500px; look at it on a real phone-width viewport once there are a few weigh-ins (headless Chrome will not go under 500px wide).
 - A chart or line in ⚖ Weight for calories logged per day against the target, from `body.days`: the data is already kept.
 - The estimator ignores today's food until the day finalizes; a weigh-in taken the morning after a big untracked day reads as scale noise. Fine so far, worth a second look once real data exists.
 
 ## Done and dead ends
 
 Newest first: date, item, what came of it.
+
+- **2026-12-23: to-do 4f30, the dialogs in the look of the page. The design refresh is finished.** All dialogs drawn anew with one set of parts
+  (`CLAUDE.md`, The screen): fields and buttons 40 px or more where most were 20 to 30, Save and Close always in view (the library is 33 foods
+  long and Close was under the last), the menu's names, no icons, no hover texts. Edit food is 2 fields wide, 697 px high against 789 with bigger fields.
+  Compare shows every number of the card, side by side. Delete moved into Edit for goals and groups; deleting a kept food, a weigh-in or the edits of
+  a built-in food now asks first. The weight chart is drawn at the dialog's width, so its type is readable at 360 px (it shrank to 7 px).
+  Also: a new goal can no longer be a Range (always judged by calories), and the page shrinks when the phone's keyboard opens, so Save stays above it.
+  Proof, headless Chrome with his library of today and the real solver: 24 dialogs at 360 and 412 px, nothing cut off, nothing to tap under 40 px; 127 checks that
+  use every button and field and read back what was saved, the +N on card, button and score included; names with HTML in them, 31 screens, none ran;
+  `node tools/body-sim.js` OK. Two more checks expected a fiber and fat goal's unused stand-in number to stay as it was; saving refreshes it, as before.
+  The keyboard was only imitated by a low window (460 px); not seen on his phone.
 
 - **2026-12-23: Check, bugs: the one page screen and everything that saves.** Five mended, each made to happen on the old build first:
   (1) the app open twice (installed and in a tab): a save in one put its old copy over the other's, so a new food and a weigh-in were gone, and at midnight

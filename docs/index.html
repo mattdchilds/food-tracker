@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#0b1220">
 <title>Meal Planner</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -17,92 +17,83 @@
 :root{
   --primary:#4f8ff7;--primary-lt:#17305a;
   --ok:#22c55e;--ok-lt:#14532d;
-  --warn:#f59e0b;--warn-lt:#451a03;
-  --bad:#ef4444;--bad-lt:#450a0a;
+  --warn:#f59e0b;
+  --bad:#ef4444;
   --bg:#0b1220;--surface:#162033;--raise:#1f2c44;--border:#2a3850;
   --text:#eef3fa;--muted:#93a3ba;
-  --r:14px;--sh:0 1px 3px rgba(0,0,0,.4);--sh2:0 4px 12px rgba(0,0,0,.5)
+  --r:14px;--sh2:0 4px 12px rgba(0,0,0,.5)
 }
 body{font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);font-size:14px;min-height:100dvh;font-variant-numeric:tabular-nums;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
-button,.fc,.preset-chip,.cmp-card{touch-action:manipulation}
+button,.fc,label{touch-action:manipulation}
 a.btn{text-decoration:none}
-.btn{padding:5px 12px;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:12px;font-weight:700;cursor:pointer;transition:background .15s,border-color .15s;white-space:nowrap}
-.btn:hover{background:var(--bg)}
-.btn.pri{background:var(--primary);color:#fff;border-color:var(--primary)}.btn.pri:hover{background:#1d4ed8}
-.btn.ok{background:var(--ok);color:#fff;border-color:var(--ok)}.btn.ok:hover{background:#15803d}
-.btn.dng{background:var(--bad);color:#fff;border-color:var(--bad)}.btn.dng:hover{background:#b91c1c}
-.btn-sm{padding:3px 8px;font-size:11px}
-input[type=number],input[type=text],input[type=date]{border:1px solid var(--border);border-radius:8px;padding:5px 9px;font-size:13px;color:var(--text);background:var(--surface);width:80px}
-input:focus{outline:2px solid var(--primary);outline-offset:-1px}
-.rm-btn{background:none;border:none;color:var(--bad);cursor:pointer;font-size:14px;padding:0 2px;border-radius:4px;line-height:1}
-.rm-btn:hover{background:var(--bad-lt)}
-select{border:1px solid var(--border);border-radius:8px;padding:5px 9px;font-size:13px;color:var(--text);background:var(--surface);width:100%;cursor:pointer}
-select:focus{outline:2px solid var(--primary);outline-offset:-1px}
-select:disabled{opacity:.6;cursor:not-allowed}
-.preset-chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;min-height:32px}
-.preset-chip{display:inline-flex;align-items:center;gap:6px;background:var(--bg);border:1.5px solid var(--primary);border-radius:20px;padding:7px 14px;font-size:13px;cursor:pointer;transition:background .15s,color .15s;color:var(--text)}
-.preset-chip:hover{background:var(--primary);color:#fff}
-.preset-chip .pc-cal{font-size:11px;color:var(--primary)}
-.preset-chip:hover .pc-cal{color:rgba(255,255,255,.8)}
-.preset-edit-row{display:grid;grid-template-columns:1fr 80px 30px;gap:6px;align-items:center;margin-bottom:6px}
-.body-sum{background:var(--bg);border-radius:8px;padding:10px 12px;margin-bottom:12px;font-size:12px;line-height:1.7;color:var(--muted)}
-.body-sum b{color:var(--text)}
-.body-sum .big{font-size:15px}
-.body-chart{position:relative;margin-bottom:4px}
+.btn{display:inline-flex;align-items:center;justify-content:center;height:44px;padding:0 14px;border:0;border-radius:12px;background:var(--raise);color:var(--text);font:inherit;font-size:14px;font-weight:700;cursor:pointer;white-space:nowrap}
+.btn:disabled{opacity:.5}
+.btn.pri{background:var(--primary);color:#fff}
+.btn.dng{background:#4d1d25;color:#ffb9b9}
+.btn-sm{height:40px;padding:0 12px;font-size:13px}
+.btn.sq{width:40px;padding:0}
+@media(hover:hover){.btn:hover{filter:brightness(1.15)}}
+input[type=number],input[type=text],input[type=password],input[type=date],select{width:100%;height:44px;border:0;border-radius:11px;padding:0 12px;font:inherit;font-size:16px;font-weight:500;color:var(--text);background:var(--raise)}
+input[type=date]{color-scheme:dark}
+select{cursor:pointer}
+input:focus,select:focus{outline:2px solid var(--primary);outline-offset:-1px}
+input[type=range]{width:100%;height:32px;accent-color:var(--primary);cursor:pointer}
+/* every on/off is this switch */
+input[type=checkbox]{appearance:none;-webkit-appearance:none;width:46px;height:28px;border-radius:14px;background:#43546f;position:relative;flex-shrink:0;cursor:pointer;transition:background .2s}
+input[type=checkbox]::after{content:'';position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:left .2s}
+input[type=checkbox]:checked{background:var(--primary)}
+input[type=checkbox]:checked::after{left:21px}
+.body-chart{position:relative;margin:12px 0 4px}
 .body-chart svg{display:block;width:100%;height:auto;touch-action:pan-y}
-.body-tip{position:absolute;top:0;pointer-events:none;background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:3px 7px;font-size:11px;white-space:nowrap;display:none}
-.body-key{display:flex;gap:14px;font-size:11px;color:var(--muted);margin-bottom:12px;align-items:center}
+.body-tip{position:absolute;top:0;pointer-events:none;background:var(--bg);border-radius:8px;padding:4px 8px;font-size:12px;white-space:nowrap;display:none}
+.body-key{display:flex;gap:14px;font-size:12px;color:var(--muted);margin-bottom:14px;align-items:center}
 .body-key i{display:inline-block;vertical-align:middle;margin-right:5px}
-.wt-row{display:flex;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid var(--border);font-size:12px}
-.wt-row:last-child{border-bottom:none}
-.wt-row span:first-child{color:var(--muted);flex:0 0 96px}
-.wt-row small{color:var(--muted);margin-left:auto}
-.body-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
-.wt-add{display:flex;gap:6px;align-items:flex-end;margin-bottom:12px}
-.wt-add .fg{margin-bottom:0;flex:1;min-width:0}
-.empty{color:var(--muted);font-style:italic;font-size:13px}
 #overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:1000;display:flex;align-items:center;justify-content:center;padding:16px}
 #overlay.h{display:none}
-.mbox{background:var(--surface);border-radius:var(--r);padding:22px;max-width:480px;width:100%;max-height:90vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.3)}
-.mbox h2{font-size:1rem;font-weight:800;margin-bottom:18px}
-.fg{margin-bottom:14px}
-.fg label{display:block;font-weight:700;font-size:12px;margin-bottom:5px}
-.fg input[type=number],.fg input[type=text],.fg input[type=date],.fg select{width:100%}
-input[type=date]{color-scheme:dark}
-.fg input[type=range]{width:100%;cursor:pointer}
-.rv{font-weight:800;color:var(--primary)}
-.tog-row{display:flex;align-items:center;gap:10px;cursor:pointer;font-size:13px;font-weight:600}
-.tog{width:34px;height:18px;background:var(--border);border-radius:9px;position:relative;transition:background .2s;flex-shrink:0}
-.tog.on{background:var(--primary)}
-.tog::after{content:'';position:absolute;width:14px;height:14px;background:#fff;border-radius:50%;top:2px;left:2px;transition:left .2s}
-.tog.on::after{left:18px}
-.mactions{display:flex;gap:8px;justify-content:flex-end;margin-top:20px;flex-wrap:wrap}
-.sep{height:1px;background:var(--border);margin:14px 0}
-.note{font-size:11px;color:var(--muted);margin-top:4px}
-.sec-lbl{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-bottom:8px}
-.goal-row{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);gap:8px}
-.goal-row:last-child{border-bottom:none}
-.goal-info{display:flex;align-items:center;gap:7px;flex:1;min-width:0;flex-wrap:wrap}
-.goal-name{font-weight:700;font-size:13px}
-.goal-badge{font-size:10px;color:var(--muted);background:var(--bg);border-radius:4px;padding:1px 5px;white-space:nowrap}
-.goal-params{font-size:11px;color:var(--muted)}
-.goal-actions{display:flex;gap:4px;flex-shrink:0}
-.cmp-card{flex:1;background:var(--bg);border:2px solid var(--border);border-radius:var(--r);cursor:pointer;transition:border-color .15s,transform .12s;overflow:hidden;min-width:0}
-.cmp-card:hover{border-color:var(--primary);transform:scale(1.03)}
-.cmp-hbar{height:4px;width:100%}
-.cmp-body{padding:14px}
-.cmp-name{font-weight:800;font-size:13px;margin-bottom:6px;line-height:1.35}
-.cmp-stats{font-size:11px;color:var(--muted);line-height:1.5}
-.cmp-winner{text-align:center;padding:20px 0 8px}
+.mbox{background:var(--surface);border-radius:var(--r);padding:20px 22px 0;max-width:480px;width:100%;max-height:90vh;overflow-y:auto;scroll-padding-bottom:90px;box-shadow:0 20px 60px rgba(0,0,0,.3);line-height:1.35}
+.mbox h2{font-size:19px;font-weight:800;margin-bottom:8px;overflow-wrap:anywhere}
+.mbox h3{font-size:15px;font-weight:750;margin:20px 0 6px}
+.mbox form:not(.chat-input-row)>:first-child{margin-top:12px}
+.fg{display:block;margin-bottom:12px;font-size:13px;font-weight:650}
+.fg>span{display:block;margin-bottom:6px}
+.fg small{font-size:12px;font-weight:500;color:var(--muted)}
+.fg output{color:#8ab8ff}
+.fg .say{font-weight:400}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 10px;align-items:end}
+/* a line of a list: a name with what there is to say under it, then its buttons */
+.row{display:flex;align-items:center;gap:8px;min-height:56px;padding:7px 0;border-bottom:1px solid var(--border)}
+.row>span:first-child{flex:1;min-width:0;font-size:15px;font-weight:650;line-height:1.3;overflow-wrap:anywhere}
+.row small{display:block;font-size:12.5px;font-weight:500;color:var(--muted);margin-top:2px;line-height:1.35}
+.row.off>span:first-child{opacity:.55}
+.row>label{display:grid;place-items:center;min-height:44px;padding:0 4px;cursor:pointer}
+label.row{cursor:pointer}
+.picks{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin:12px 0}
+.picks .btn{padding:0 8px}
+.picks .btn:has(small){height:auto;min-height:56px;padding:8px;flex-direction:column;white-space:normal;line-height:1.25}
+.picks small{font-size:12.5px;font-weight:500;color:var(--muted);margin-top:2px}
+/* what closes a dialog, always in reach: the list or form scrolls under it */
+.mactions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;position:sticky;bottom:0;z-index:1;background:var(--surface);margin-top:16px;padding-bottom:calc(20px + env(safe-area-inset-bottom))}
+.mactions::before{content:'';position:absolute;left:0;right:0;bottom:100%;height:14px;background:linear-gradient(transparent,var(--surface));pointer-events:none}
+.mactions .btn{padding:0 8px}
+.mactions .wide,.mactions:not(:has(.wide)) .btn:last-child:nth-child(odd){grid-column:1/-1}
+@media(max-height:420px){.mactions{position:static}}
+.cmp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:4px auto auto auto;gap:0 8px;margin-top:12px}
+.cmp.one{grid-template-columns:1fr;cursor:default}
+.cmp .fc{background:var(--raise);display:grid;grid-row:span 4;grid-template-rows:subgrid}
+.cmp .fc>:not(.edge){padding:0 11px}
+.cmp .fn{margin:9px 0 4px;font-size:15px}
+.cmp .a-c{margin:0 0 8px;font-size:14px}
+.cmp .a-vals{grid-template-columns:1fr;gap:6px;font-size:14px;padding-bottom:12px!important;align-content:start}
+.cmp .a-vals small{font-size:12.5px}
 .hidden{display:none}
-.chat-log{display:flex;flex-direction:column;gap:8px;max-height:55vh;overflow-y:auto;margin-bottom:12px;padding-right:2px}
-.chat-msg{border-radius:10px;padding:8px 11px;font-size:13px;line-height:1.45;max-width:88%;white-space:pre-wrap;overflow-wrap:break-word}
+.chat-log{display:flex;flex-direction:column;gap:8px;max-height:55dvh;overflow-y:auto;margin-bottom:12px;padding-right:2px}
+.chat-msg{border-radius:12px;padding:9px 12px;font-size:14px;line-height:1.45;max-width:88%;white-space:pre-wrap;overflow-wrap:break-word}
 .chat-msg.user{align-self:flex-end;background:var(--primary);color:#fff}
-.chat-msg.ai{align-self:flex-start;background:var(--bg);border:1px solid var(--border)}
-.chat-msg.sys{align-self:center;background:none;color:var(--muted);font-size:11px;font-style:italic;padding:0;max-width:100%}
-.chat-msg.tool{align-self:flex-start;background:var(--ok-lt);color:var(--ok);font-size:12px;font-weight:600;padding:5px 10px}
-.chat-input-row{display:flex;gap:6px}
-.chat-input-row input{flex:1;width:auto}
+.chat-msg.ai{align-self:flex-start;background:var(--raise)}
+.chat-msg.sys{align-self:center;background:none;color:var(--muted);font-size:13px;padding:0;max-width:100%}
+.chat-msg.tool{align-self:flex-start;background:var(--ok-lt);color:#86efac;font-size:13px;font-weight:600}
+.chat-input-row{display:flex;gap:8px}
+.chat-input-row input{flex:1;min-width:0}
 #app{max-width:760px;margin:0 auto;padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 #app button,.chip{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-align:inherit}
 .mut{color:var(--muted)}
@@ -153,7 +144,7 @@ input[type=date]{color-scheme:dark}
 #app .note2 button{background:rgba(255,255,255,.12);border-radius:9px;padding:7px 11px;font-size:12px;font-weight:700;flex-shrink:0}
 .lib-banner{flex-wrap:wrap;justify-content:flex-start}
 .lib-banner.warn{background:#3a2806;color:#fbd38a}
-#app .lib-banner .btn{background:rgba(255,255,255,.12);padding:7px 11px;font-size:12px;font-weight:700}
+#app .lib-banner .btn{background:rgba(255,255,255,.12);height:auto;padding:7px 11px;font-size:12px;font-weight:700}
 #app .lib-banner .btn.pri{background:var(--primary);color:#fff}
 /* solver at work: a small pill, not a band across the screen */
 #recompute-banner{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));z-index:200;width:max-content;max-width:calc(100vw - 24px);border-radius:18px;padding:8px 14px;font-size:12px;font-weight:600;line-height:1.45;background:#3a2806;color:#fbd38a;box-shadow:var(--sh2)}
@@ -205,10 +196,7 @@ body:has(#undo) #recompute-banner{bottom:calc(74px + env(safe-area-inset-bottom)
 .sh-row span:last-child{text-align:right;font-size:13px}
 .sh-row.h{font-size:11px;color:var(--muted);font-weight:700}
 .sh-row.h span:last-child{font-size:11px}
-.sh-act{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:16px}
-.sh-act .btn{height:44px;font-size:14px;border-radius:12px;background:var(--raise);border:0}
-.sh-act .btn.pri{background:var(--primary)}
-.sh-act .btn.dng{background:var(--bad)}
+.sh-row.lo{grid-template-columns:1fr auto 44px}
 .menu-i{display:flex;width:100%;align-items:center;gap:14px;padding:12px 4px;border:0;border-bottom:1px solid var(--border);font:inherit;font-size:15px;font-weight:650;background:none;color:var(--text);text-align:left;text-decoration:none;cursor:pointer}
 .menu-i small{display:block;font-size:12px;font-weight:500;color:var(--muted);margin-top:2px;line-height:1.35}
 .menu-i .ico{flex-shrink:0;color:var(--muted)}
@@ -220,11 +208,10 @@ body:has(#undo) #recompute-banner{bottom:calc(74px + env(safe-area-inset-bottom)
   .a-vals{gap:2px 8px;font-size:12px}.a-vals small{font-size:11px}
 }
 @media(max-width:700px){
-  input[type=number],input[type=text],input[type=date],select{font-size:16px}
   #sort-sel{font-size:14px}
   /* dialogs come up from the bottom, near the thumb */
   #overlay{align-items:flex-end;padding:0}
-  .mbox{border-radius:20px 20px 0 0;max-width:none!important;max-height:88dvh;padding:20px 18px calc(20px + env(safe-area-inset-bottom))}
+  .mbox{border-radius:20px 20px 0 0;max-width:none!important;max-height:88dvh;padding:20px 18px 0}
 }
 </style>
 </head>
@@ -360,7 +347,7 @@ const DEF_CATEGORIES = [
 let S = {
   goals:            [],  // [{id,name,unit,type,goal?,range?,threshold?,per?,rate?,default,builtin,enabled?}] — enabled===false means off; undefined = on
   exercisePresets:  [],  // [{id,name,cal}] — editable activity presets
-  categories:       [],  // [{id,name,collapsed}] — display tabs
+  categories:       [],  // [{id,name,collapsed}] — food groups, in order
   sort:             'name', // active sort key
   servings: {},          // id→count (fractional allowed)
   exCals:   0,
@@ -1089,7 +1076,7 @@ async function initLibFile(){
       // surprise browser dialog every session) — and don't nag on launch either.
       // localStorage is the source of truth; if it already holds the library the
       // file is only a backup, so remember the lapse quietly and let the user
-      // deal with it in 📚 Library, or when a save actually needs to go out.
+      // deal with it in Library, or when a save actually needs to go out.
       // Only when this browser has no library of its own is the file the one
       // copy of the data, and worth interrupting the launch for.
       _lapsedHandle=handle;
@@ -1147,7 +1134,7 @@ async function loadLibraryFromFile(){
 // What the guidelines hang each of the user's added goals on (his ask, to-do
 // e0eb): fiber 14 g and saturated fat 11 g (a tenth of the calories) per 1,000
 // cal, sodium one limit for every adult. Handed once to a goal saved before
-// `per` existed; from then on ⚙ Goals decides (per:'' = one number).
+// `per` existed; from then on Goals decides (per:'' = one number).
 function guideGoal(g){
   if(g.per!==undefined) return g;
   if(g.id==='fiber'&&g.type==='min')  return {...g, per:'cal', rate:14};
@@ -1244,7 +1231,7 @@ async function writeLibraryFile(){
 
 // ── Copy on the PC ───────────────────────────
 // A phone can't link a library file, so its weigh-ins would live in this
-// browser's storage alone. Switched on in 📚 Library (off until then), every
+// browser's storage alone. Switched on in Library (off until then), every
 // change also goes to tools/pc-copy/serve.py on the user's PC over Tailscale,
 // and a phone with no library of its own gets it back from there. Best effort
 // and silent: a save the PC missed is sent again at the next change, the next
@@ -1337,7 +1324,7 @@ function loadState(){
   S.goals = Array.isArray(saved) ? mergeGoals(saved) : DEF_GOALS.map(g=>({...g}));
   // One-time park of the weekly cost + variety trackers: they made every food
   // entry a chore (a price and family tags per food) for tracking that went
-  // unused. Nothing is deleted — flip them back on in ⚙ Goals and the week
+  // unused. Nothing is deleted — flip them back on in Goals and the week
   // lines, planner enforcement, and AI fields all come back.
   if(!LS.get(lk('parked_weekly'), false)){
     for(const g of S.goals) if(g.id==='cost' || isVarietyGoal(g)) g.enabled = false;
@@ -1445,7 +1432,7 @@ function allFoods({includeArchived=false}={}){
 
 // A temporary food is in S.temp: there for this day only
 function isTemp(f){ return !f.isBase&&!f.isPerm; }
-function tempTag(f){ return isTemp(f)?' <span class="tmp" title="Temporary: gone tomorrow">temp</span>':''; }
+function tempTag(f){ return isTemp(f)?' <span class="tmp">temp</span>':''; }
 
 function getMetric(f, g){
   if(g.id === 'cal') return f.cal;
@@ -2056,7 +2043,7 @@ function applyAutoGoal(recalc){
   return true;
 }
 
-// 🌙 Ate extra to sleep: the snack was eaten after the day it belongs to was
+// Ate extra to sleep: the snack was eaten after the day it belongs to was
 // over, so it goes on YESTERDAY's line of the weight model's calorie log and
 // nowhere else. Today's window, plan and already-settled target are untouched.
 // A second tap takes it back.
@@ -2084,7 +2071,7 @@ function logWeight(d, lb){
 function bodyChart(est){
   const tr=est.trace.slice(-BODY.CHART_DAYS);
   if(tr.length<2) return {html:'', wire(){}};
-  const W=440,H=150,L=36,Rt=44,Tp=10,Bt=20, n=tr.length;
+  const W=Math.min(436,innerWidth-36),H=150,L=34,Rt=44,Tp=10,Bt=20, n=tr.length; // as wide as the dialog, so the type keeps its size
   let lo=Infinity, hi=-Infinity;
   for(const p of tr){ lo=Math.min(lo,p.w,p.lb??Infinity); hi=Math.max(hi,p.w,p.lb??-Infinity); }
   const step=niceStep(Math.max(.6,hi-lo)/3);
@@ -2094,7 +2081,7 @@ function bodyChart(est){
   let grid='';
   for(let i=0;lo+i*step<=hi+1e-9;i++){
     const v=lo+i*step, yy=y(v).toFixed(1);
-    grid+=`<line x1="${L}" x2="${W-Rt}" y1="${yy}" y2="${yy}" stroke="var(--border)" stroke-width="1"/><text x="${L-6}" y="${+yy+3.5}" text-anchor="end" font-size="10" fill="var(--muted)">${lbl(v)}</text>`;
+    grid+=`<line x1="${L}" x2="${W-Rt}" y1="${yy}" y2="${yy}" stroke="var(--border)" stroke-width="1"/><text x="${L-6}" y="${+yy+3.5}" text-anchor="end" font-size="11.5" fill="var(--muted)">${lbl(v)}</text>`;
   }
   const path=tr.map((p,i)=>`${i?'L':'M'}${x(i).toFixed(1)},${y(p.w).toFixed(1)}`).join('');
   const dots=tr.map((p,i)=>p.lb===undefined?'':`<circle cx="${x(i).toFixed(1)}" cy="${y(p.lb).toFixed(1)}" r="4" fill="var(--text)" stroke="var(--surface)" stroke-width="2"/>`).join('');
@@ -2106,9 +2093,9 @@ function bodyChart(est){
       <path d="${path}" fill="none" stroke="var(--primary)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
       ${dots}
       <circle id="bc-dot" r="4" fill="var(--primary)" stroke="var(--surface)" stroke-width="2" visibility="hidden"/>
-      <text x="${W-Rt+7}" y="${(y(last.w)+4).toFixed(1)}" font-size="11" font-weight="700" fill="var(--text)">${last.w.toFixed(1)}</text>
-      <text x="${L}" y="${H-5}" font-size="10" fill="var(--muted)">${fmtDay(tr[0].d)}</text>
-      <text x="${W-Rt}" y="${H-5}" text-anchor="end" font-size="10" fill="var(--muted)">${fmtDay(last.d)}</text>
+      <text x="${W-Rt+7}" y="${(y(last.w)+4).toFixed(1)}" font-size="12.5" font-weight="700" fill="var(--text)">${last.w.toFixed(1)}</text>
+      <text x="${L}" y="${H-4}" font-size="11.5" fill="var(--muted)">${fmtDay(tr[0].d)}</text>
+      <text x="${W-Rt}" y="${H-4}" text-anchor="end" font-size="11.5" fill="var(--muted)">${fmtDay(last.d)}</text>
     </svg>
     <div class="body-tip"></div>
   </div>
@@ -2137,64 +2124,55 @@ function bodyChart(est){
 
 function openBodyModal(){
   const b=S.body, est=bodyEstimate(), g=S.goals.find(x=>x.id==='cal');
-  const num=v=>Math.round(v).toLocaleString();
+  const cal=v=>num(Math.round(v)), few=(n,what)=>`${n} ${what}${n===1?'':'s'}`;
+  const line=(what,val,more='')=>`<div class="a-line"><span>${what}</span><b>${val}${more?` <span class="mut">${more}</span>`:''}</b></div>`;
   let sum;
   if(!est){
-    sum=`<div class="body-sum">Give your height and age and a first weigh-in, and the app works out your calorie target for you. After that, log a weigh-in whenever you happen to step on a scale; between them your weight is estimated from what you logged eating.</div>`;
+    sum=`<p class="say">Give your height and age and a first weigh-in, and the app works out your calorie target for you. After that, log a weigh-in whenever you happen to step on a scale; between them your weight is estimated from what you logged eating.</p>`;
   } else {
     const lastW=b.weights[b.weights.length-1];
-    const pace=b.rate>0 ? `− ${num(est.deficit)} to lose ${b.rate} lb a week` : 'no deficit: holding weight';
     const todayLine=!b.on
-      ? `Automatic goal is off: your target stays where you set it (${g.goal}).`
-      : b.goal===est.target
-        ? `Today's target is <b>${num(b.goal)}</b>.`
-        : `Today's target is <b>${num(b.goal)}</b>. It moves toward ${num(est.target)} at up to ${BODY.SLEW} a day, starting tomorrow.`;
-    sum=`<div class="body-sum">
-      Estimated weight now <b class="big">${est.w.toFixed(1)} lb</b> ±${est.sdW.toFixed(1)}
-      <small>· last weigh-in ${lastW.lb} on ${fmtDay(lastW.d)}</small><br>
-      You burn about <b>${num(est.T)} cal</b> a day before exercise <small>±${num(est.sdT)}, learned from ${est.logged} logged day${est.logged===1?'':'s'} and ${b.weights.length} weigh-in${b.weights.length===1?'':'s'}</small><br>
-      ${pace}<br>
-      = <b>${num(est.target)} cal</b>${est.floored?' <small>(held at your lowest allowed target)</small>':''}<br>
-      ${todayLine}
-    </div>`;
+      ? `The automatic target is off: yours stays where you set it (${num(g.goal)}).`
+      : b.goal===est.target ? ''
+      : `Today’s target is ${cal(b.goal)}: it moves toward ${cal(est.target)} by up to ${BODY.SLEW} a day.`;
+    sum=line('Weight now, estimated',`${est.w.toFixed(1)} lb`,`±${est.sdW.toFixed(1)}`)
+      +line('You burn a day, before exercise',`${cal(est.T)} cal`,`±${cal(est.sdT)}`)
+      +line(b.rate>0?`To lose ${b.rate} lb a week`:'Holding your weight',b.rate>0?`−${cal(est.deficit)}`:'0')
+      +line(`Calorie target${est.floored?' <span class="mut">(your lowest allowed)</span>':''}`,`${cal(est.target)} cal`)
+      +`<p class="say">${todayLine} Learned from ${few(est.logged,'logged day')} and ${few(b.weights.length,'weigh-in')}, the last ${lastW.lb} lb on ${fmtDay(lastW.d)}.</p>`;
   }
   const chart=est ? bodyChart(est) : {html:'', wire(){}};
   const estBy={}; if(est) for(const p of est.trace) estBy[p.d]=p.w;
   const rows=b.weights.slice(-8).reverse().map(m=>
-    `<div class="wt-row"><span>${fmtDay(m.d)}</span><b>${m.lb} lb</b>${estBy[m.d]!==undefined?`<small>est ${estBy[m.d].toFixed(1)}</small>`:'<small></small>'}<button type="button" class="rm-btn" data-del-w="${m.d}" title="Delete this weigh-in">✕</button></div>`).join('');
+    `<div class="row"><span>${m.lb} lb<small>${fmtDay(m.d)}${estBy[m.d]!==undefined?`, estimated ${estBy[m.d].toFixed(1)}`:''}</small></span><button type="button" class="btn btn-sm sq" data-del-w="${m.d}" aria-label="Delete the weigh-in of ${fmtDay(m.d)}">✕</button></div>`).join('');
   const ft=b.heightIn?Math.floor(b.heightIn/12):'', inch=b.heightIn?Math.round((b.heightIn-ft*12)*10)/10:'';
-  const opt=(list,cur)=>list.map(([v,t])=>`<option value="${v}"${Math.abs(v-cur)<1e-9?' selected':''}>${t}</option>`).join('');
-  openModal(`<h2>⚖ Weight &amp; calorie goal</h2>
+  const opt=(list,cur)=>list.map(([v,t])=>`<option value="${v}"${v===cur?' selected':''}>${t}</option>`).join('');
+  openModal(`<h2>Weight</h2>
     <form>
       ${sum}
       ${chart.html}
-      <div class="wt-add">
-        <div class="fg"><label>Weigh-in date</label><input type="date" id="wt-date" value="${localDateStr(new Date())}" max="${todayStr()}"></div>
-        <div class="fg"><label>Weight (lb)</label><input type="number" id="wt-lb" inputmode="decimal" min="50" max="700" step="0.1" placeholder="lb"></div>
-        <button type="button" class="btn pri" id="wt-log">Log</button>
+      <div class="two" style="grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) auto;gap:0 8px;margin-top:12px">
+        ${fg('Weigh-in on',`<input type="date" id="wt-date" value="${localDateStr(new Date())}" max="${todayStr()}">`)}
+        ${fg('Weight, lb','<input type="number" id="wt-lb" inputmode="decimal" min="50" max="700" step="0.1">')}
+        <button type="button" class="btn pri" id="wt-log" style="margin-bottom:12px">Log</button>
       </div>
-      ${rows?`<div style="margin-bottom:12px">${rows}</div>`:''}
-      <div class="sep"></div>
-      <div class="fg"><label style="display:flex;align-items:center;gap:8px"><input type="checkbox" name="on"${b.on||!b.heightIn?' checked':''} style="width:auto"> Set my calorie target automatically</label></div>
-      <div class="body-grid">
-        <div class="fg"><label>Height (ft)</label><input type="number" name="ft" value="${ft}" min="3" max="8" step="1" inputmode="numeric"></div>
-        <div class="fg"><label>and inches</label><input type="number" name="inch" value="${inch}" min="0" max="11.9" step="0.5" inputmode="decimal"></div>
-        <div class="fg"><label>Age</label><input type="number" name="age" value="${b.age||''}" min="14" max="100" step="1" inputmode="numeric"></div>
-        <div class="fg"><label>Sex <small style="color:var(--muted);font-weight:400">(for the formula)</small></label><select name="sex"><option value="m"${b.sex!=='f'?' selected':''}>Male</option><option value="f"${b.sex==='f'?' selected':''}>Female</option></select></div>
+      ${rows}
+      <h3>Calorie target</h3>
+      <label class="row"><span>Set it automatically<small>From your weigh-ins and what you log eating</small></span><input type="checkbox" name="on"${b.on||!b.heightIn?' checked':''}></label>
+      <div class="two" style="margin-top:12px">
+        ${fg('Height, feet',`<input type="number" name="ft" value="${ft}" min="3" max="8" step="1" inputmode="numeric">`)}
+        ${fg('and inches',`<input type="number" name="inch" value="${inch}" min="0" max="11.9" step="0.5" inputmode="decimal">`)}
+        ${fg('Age',`<input type="number" name="age" value="${b.age||''}" min="14" max="100" step="1" inputmode="numeric">`)}
+        ${fg('Sex <small>for the formula</small>',`<select name="sex">${opt([['m','Male'],['f','Female']],b.sex==='f'?'f':'m')}</select>`)}
       </div>
-      <div class="fg"><label>Everyday activity <small style="color:var(--muted);font-weight:400">(not counting exercise you log)</small></label>
-        <select name="activity">${opt([[1.2,'Mostly sitting'],[1.25,'Mostly sitting, some walks and chores'],[1.3,'Sitting, with regular walks and chores'],[1.45,'On my feet much of the day'],[1.6,'Physical work most of the day']],b.activity)}</select></div>
-      <div class="fg"><label>Pace: lb to lose a week <small style="color:var(--muted);font-weight:400">(0 holds my weight, 0.5 gentle, 1 moderate, 1.5 aggressive)</small></label>
-        <input type="number" name="rate" value="${b.rate}" min="0" max="2" step="any" inputmode="decimal" required></div>
-      <div class="body-grid">
-        <div class="fg"><label>Lowest target allowed</label><input type="number" name="floor" value="${b.floor}" min="0" max="5000" step="10" inputmode="numeric"></div>
-        <div class="fg"><label>🌙 Sleep-snack size (cal)</label><input type="number" name="snack" value="${b.snack}" min="50" max="1000" step="10" inputmode="numeric"></div>
+      ${fg('Everyday activity <small>without the exercise you log</small>',`<select name="activity">${opt([[1.2,'Mostly sitting'],[1.25,'Mostly sitting, some walks and chores'],[1.3,'Sitting, with regular walks and chores'],[1.45,'On my feet much of the day'],[1.6,'Physical work most of the day']],b.activity)}</select>`)}
+      ${fg('Pounds to lose a week <small>0 holds, 0.5 gentle, 1 moderate, 1.5 fast</small>',`<input type="number" name="rate" value="${b.rate}" min="0" max="2" step="any" inputmode="decimal" required>`)}
+      <div class="two">
+        ${fg('Lowest target allowed',`<input type="number" name="floor" value="${b.floor}" min="0" max="5000" step="10" inputmode="numeric">`)}
+        ${fg('Ate extra to sleep, cal',`<input type="number" name="snack" value="${b.snack}" min="50" max="1000" step="10" inputmode="numeric">`)}
       </div>
-      <div class="note">Height, age, sex and activity only give the estimate somewhere to start. From then on your weigh-ins and logged calories correct it, so the target follows what your body actually does and comes down gradually as you get lighter.</div>
-      <div class="mactions">
-        <button type="button" class="btn btn-cancel">Close</button>
-        <button type="submit" class="btn pri">Save</button>
-      </div>
+      <p class="say">Height, age, sex and activity only give the estimate somewhere to start. From then on your weigh-ins and logged calories correct it, so the target follows what your body actually does and comes down gradually as you get lighter.</p>
+      <div class="mactions"><button type="submit" class="btn pri">Save</button><button type="button" class="btn btn-cancel">Close</button></div>
     </form>`,
     form=>{
       const d=new FormData(form), n=k=>parseFloat(d.get(k))||0;
@@ -2218,6 +2196,7 @@ function openBodyModal(){
     saveState(); render(); openBodyModal();
   });
   document.querySelectorAll('[data-del-w]').forEach(btn=>btn.addEventListener('click',()=>{
+    if(!confirm(`Delete the weigh-in of ${fmtDay(btn.dataset.delW)}?`)) return;
     b.weights=b.weights.filter(m=>m.d!==btn.dataset.delW);
     saveBody();
     if(applyAutoGoal(!hasEaten())) startIncFeasCompute();
@@ -2442,10 +2421,6 @@ function fillPush(el){
   const n=p.n;
   el.textContent=p.atLeast?'≥'+n:signed(n);
   el.className='push rx'+(n<1?0:relaxTone(totalSteps(S.relaxSteps)+n)); // the day it would make
-  el.title=p.atLeast
-    ? `Adding this costs at least ${n} relaxation step${n===1?'':'s'} (too many combinations to pin down exactly)`
-    : `Adding this moves today's score by ${signed(n)}: `+Object.entries(stepChanges(p.steps)).map(([gid,v])=>{
-        const g=S.goals.find(x=>x.id===gid); return g?`${g.name} ${signed(v-stepsOf(g))}`:''; }).filter(Boolean).join(', ');
 }
 function signed(n){ return (n<0?'−':'+')+Math.abs(n); }
 // What differs between a whole step set and the one held now, as
@@ -2825,29 +2800,9 @@ function relaxNeededFor(f){
   return {changes};
 }
 
-function getDispGoals(){
-  return S.goals.filter(g=>g.enabled!==false&&g.id!=='cal'&&g.type!=='count_min'&&!isVarietyGoal(g)).slice(0,3);
-}
-// The inline stats of a food in Compare. A daily ceiling (sugar) is coloured by
-// one serving's share of the day's budget.
-function maxShareColor(v, g){
-  const thr=baseThr(g);
-  return healthColor(thr>0 ? Math.max(0, 1 - v/(thr*.75)) : 0.5);
-}
 function getCategoryName(catId){
   return S.categories.find(c=>c.id===catId)?.name || catId;
 }
-function foodStatsHtml(f){
-  let html=`<b>${f.cal}</b> cal`;
-  for(const g of getDispGoals()){
-    const v=getMetric(f,g), name=` ${esc(g.name.toLowerCase())}`, unit=g.unit?` ${esc(g.unit)}`:'';
-    if(isAvg(g)) html+=` &nbsp; <span style="color:${healthColor(Math.max(0,Math.min(1,v)))};font-weight:700">♥${v.toFixed(2)}</span>`;
-    else if(g.type==='max'&&!g.weekly) html+=` &nbsp; <span style="color:${maxShareColor(v,g)};font-weight:700">${g.id==='sugar'?`🍬${fmtVal(v,g)}`:fmtVal(v,g)+unit}</span>${name}`;
-    else html+=` &nbsp; <b>${fmtVal(v,g)}${unit}</b>${name}`;
-  }
-  return html;
-}
-
 // ═══════════════════════════════════════════════
 //  RENDER
 // ═══════════════════════════════════════════════
@@ -2974,19 +2929,15 @@ function renderNotices(){
 function openVarietyModal(){
   const vd=S.goals.find(g=>g.type==='variety_min'), vr=S.goals.find(g=>g.type==='variety_max');
   if(!vd||!vr) return;
-  openModal(`<h2>🎨 Variety Goals</h2>
+  const sw=(name,g,say)=>`<label class="row" style="margin-bottom:14px"><span>Plan for it<small>${say}</small></span><input type="checkbox" name="${name}"${g.enabled!==false?' checked':''}></label>`;
+  openModal(`<h2>Variety</h2>
     <form>
-      <div class="fg"><label>Distinct food families per week <small style="color:var(--muted)">(at least)</small></label>
-        <input type="number" name="minTags" value="${vd.threshold}" min="1" max="50" step="1"></div>
-      <div class="fg"><label style="display:flex;align-items:center;gap:8px"><input type="checkbox" name="divOn"${vd.enabled!==false?' checked':''} style="width:auto"> Enforce in planner <small style="color:var(--muted)">— required pace ramps up over the week (${effThr(vd)} by today)</small></label></div>
-      <div class="fg"><label>Max share of one family <small style="color:var(--muted)">(% of the week's servings)</small></label>
-        <input type="number" name="topPct" value="${vr.threshold}" min="5" max="100" step="1"></div>
-      <div class="fg"><label style="display:flex;align-items:center;gap:8px"><input type="checkbox" name="repOn"${vr.enabled!==false?' checked':''} style="width:auto"> Enforce in planner <small style="color:var(--muted)">— binds once a family reaches ${REPEAT_FLOOR} servings this week</small></label></div>
-      <div class="note">When enforced, foods that would break variety are dimmed like for any other goal — you can still add them by relaxing for the day. Untagged foods count as their own family; set tags in Edit food, Variety tags, or ask the AI to "tag my library".</div>
-      <div class="mactions">
-        <button type="button" class="btn btn-cancel">Cancel</button>
-        <button type="submit" class="btn pri">Save</button>
-      </div>
+      ${fg('Different food families a week, at least',`<input type="number" name="minTags" value="${vd.threshold}" min="1" max="50" step="1">`)}
+      ${sw('divOn',vd,`What is needed grows over the week: ${effThr(vd)} by today`)}
+      ${fg('One family, at most <small>% of the week’s servings</small>',`<input type="number" name="topPct" value="${vr.threshold}" min="5" max="100" step="1">`)}
+      ${sw('repOn',vr,`Counts once a family has ${REPEAT_FLOOR} servings this week`)}
+      <p class="say">Planned for, a food that would break it is dimmed like for any other goal, and can still be added by loosening. A food without tags is a family of its own: set them in Edit food, or ask the assistant to “tag my library”.</p>
+      <div class="mactions"><button type="submit" class="btn pri">Save</button><button type="button" class="btn btn-cancel">Cancel</button></div>
     </form>`,
     form=>{
       const d=new FormData(form);
@@ -3078,10 +3029,10 @@ function followThr(g, cal){
   const v=g.rate*(g.per==='weight' ? (S.body?.wt||0)*0.45359237 : cal/1000);
   return v>0 ? (v>=10?Math.round(v):Math.round(v*10)/10) : g.threshold;
 }
-// The number before exercise: what ⚙ Goals shows, and what step sizes come from,
+// The number before exercise: what Goals shows, and what step sizes come from,
 // so a workout logged mid-day can't resize the steps already held.
 function restThr(g){ return g.per ? followThr(g, dayCal(0)) : g.threshold; }
-function perText(g){ return `${g.rate}${g.unit?' '+esc(g.unit):''} per `+(g.per==='weight' ? `kg of body weight${S.body?.wt?'':' once ⚖ Weight knows yours'}` : '1,000 cal'); }
+function perText(g){ return `${g.rate}${g.unit?' '+esc(g.unit):''} per `+(g.per==='weight' ? `kg of body weight${S.body?.wt?'':' once Weight knows yours'}` : '1,000 cal'); }
 
 // ── Fixed relaxation steps ────────────────────
 // Relaxations are never bespoke numbers. Every goal loosens in predetermined
@@ -3183,20 +3134,23 @@ function foodTone(f, g, ranges){
 }
 function foodVal(f, g){ return fmtBig(getMetric(f,g),g); }
 
+function valsHtml(f, goals, ranges){
+  return `<div class="a-vals">${goals.map(g=>`<span><small>${esc(shortName(g))}</small><b class="${foodTone(f,g,ranges)}">${foodVal(f,g)}</b></span>`).join('')}</div>`;
+}
 function cardHtml(f, feas, goals, ranges){
   const s=servingsOf(f.id), skip=isExcluded(f.id), no=!S.trackingMode&&!skip&&feas[f.id]===false, id=esc(f.id);
   return `<div class="fc${s?' in':''}${no?' no':''}${skip?' skip':''}" data-food="${id}">${edgeHtml(f)}<div class="a-in">
     <div class="t"><span class="fn"><span class="nm">${esc(f.name)}</span>${tempTag(f)}</span>${no?`<span class="push" data-push="${id}"></span>`:''}${s?`<span class="qty">${s}</span>`:''}</div>
     <div class="a-cl"><span class="a-c"><b>${num(f.cal)}</b> <small>cal</small></span>${
       isTemp(f)?`<button class="dots del" data-act="del" data-id="${id}" aria-label="Delete ${esc(f.name)}">🗑</button>`:''}<button class="dots" data-act="sheet" data-id="${id}" aria-label="All about ${esc(f.name)}">⋯</button></div>
-    <div class="a-vals">${goals.map(g=>`<span><small>${esc(shortName(g))}</small><b class="${foodTone(f,g,ranges)}">${foodVal(f,g)}</b></span>`).join('')}</div>
+    ${valsHtml(f,goals,ranges)}
   </div></div>`;
 }
 
 function renderFoods(feas){
   const foods=sortFoods(allFoods()), goals=goalsOn().filter(g=>g.type!=='range'), ranges=perCalRanges(foods,goals);
   const known=new Set(S.categories.map(c=>c.id));
-  // Foods left behind by a deleted tab have a place of their own
+  // Foods left behind by a deleted group have a place of their own
   const groups=[...S.categories.map(c=>[c,foods.filter(f=>getFoodCategory(f)===c.id)]),[{id:'',name:'Other'},foods.filter(f=>!known.has(getFoodCategory(f)))]];
   const el=document.getElementById('foods');
   el.innerHTML=groups.filter(([,l])=>l.length).map(([c,l])=>`<div class="sec">${c.id?`<button data-act="fold" data-id="${esc(c.id)}" aria-expanded="${!c.collapsed}">${esc(c.name)}<i>${c.collapsed?`▸ ${l.length}`:'▾'}</i></button>`:esc(c.name)}</div>${
@@ -3223,11 +3177,12 @@ function openFoodSheet(id){
     return `<div class="sh-row"><span>${esc(g.name)}</span><b class="${cal?'':foodTone(f,g,ranges)}">${foodVal(f,g)}${g.unit&&!cal?' '+esc(g.unit):''}</b><span class="c-${i.tone}">${i.now} / ${i.aim}</span></div>`; }).join('');
   const often=vtagsOf(f).find(t=>repeatTagSet(varietyStats(),varietyCfg()).has(t));
   const btn=(act,text,cls='')=>`<button type="button" class="btn ${cls}" data-act="${act}" data-id="${esc(id)}">${text}</button>`;
-  openModal(`<h2 style="font-size:19px;margin-bottom:6px">${esc(f.name)}${tempTag(f)}</h2>
+  openModal(`<h2>${esc(f.name)}${tempTag(f)}</h2>
     <p class="mut" style="font-size:13.5px;line-height:1.5;margin-bottom:10px"><span id="sheet-say" data-id="${esc(id)}"></span>${
+      isTemp(f)?' Temporary: gone tomorrow.':''}${
       often?` You eat this often: ${esc(often)} is ${varietyCfg().topPct}% or more of this week’s servings.`:''}</p>
     <div class="sh-row h"><span></span><span>One serving</span><span>Day with one more</span></div>${rows}
-    <div class="sh-act">${skip?'':btn('add',s?'Add one more':'Add to today','pri')}${s?btn('less','Take one off'):''}${
+    <div class="mactions">${skip?'':btn('add',s?'Add one more':'Add to today','pri')}${s?btn('less','Take one off'):''}${
       btn('skip',skip?'Stop skipping':'Skip today')}${btn('edit','Edit food')}${isTemp(f)?btn('del','Delete','dng'):''}
       <button type="button" class="btn btn-cancel">Close</button></div>`);
   fillSheetSay();
@@ -3267,7 +3222,7 @@ function openMenu(){
     const [tag,attr]=act?['button',`type="button" data-act="${act}"`]:['a',`href="${TODO_URL}" target="_blank" rel="noopener"`];
     return `<${tag} class="menu-i" ${attr}><svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${MENU_ICON[icon]}</svg><span>${name}<small>${say}</small></span></${tag}>`;
   };
-  openModal(`<h2 style="font-size:19px;margin-bottom:6px">Menu</h2>
+  openModal(`<h2>Menu</h2>
     ${row('add','newfood','Add a food','Type its numbers yourself')}
     ${row('ai','ai','Ask the assistant','Look up or change foods by asking')}
     ${row('cmp','compare','Compare foods','Pick between two at a time')}
@@ -3395,13 +3350,8 @@ async function searchJointRelax(f, tok, onTick){
 // n is a TOTAL step count for g; the row shows where the goal stands now, where
 // it would land, and how many rungs that costs on the day's score.
 function describeRelaxChange(g, n){
-  const unit=g.unit?` ${esc(g.unit)}`:'', k=n-stepsOf(g);
-  const cost=` <small style="opacity:.7">(${signed(k)} step${Math.abs(k)===1?'':'s'})</small>`;
-  if(g.type==='range'){
-    return `${esc(g.name)}: ${g.goal} ± ${fmtVal(effRange(g),g)} → <b>${g.goal} ± ${fmtVal(applySteps(g,n).range,g)}</b>${unit}${cost}`;
-  }
-  const dir=(g.type==='max'||g.type==='avg_max'||g.type==='variety_max')?'≤':'≥';
-  return `${esc(g.name)}: ${dir}${fmtVal(effThr(g),g)} → <b>${dir}${fmtVal(applySteps(g,n).threshold,g)}</b>${unit}${cost}`;
+  const range=g.type==='range', now=range?effRange(g):effThr(g), then=range?applySteps(g,n).range:applySteps(g,n).threshold, pm=range?'± ':'';
+  return `<div class="sh-row lo"><span>${esc(g.name)}</span><span>${pm}${fmtBig(now,g)} → <b>${pm}${fmtBig(then,g)}${g.unit?' '+esc(g.unit):''}</b></span><span class="mut">${signed(n-stepsOf(g))}</span></div>`;
 }
 // Total added rungs a change set would cost — the number the score goes up by.
 function relaxCost(changes){
@@ -3414,22 +3364,17 @@ function relaxCost(changes){
 }
 
 function openRelaxDialog(f, info){
-  const entries=Object.entries(info.changes)
-    .map(([gid,nv])=>[S.goals.find(g=>g.id===gid),nv])
-    .filter(([g])=>g);
-  const rowsFor=ch=>Object.entries(ch)
-    .map(([gid,nv])=>[S.goals.find(g=>g.id===gid),nv])
-    .filter(([g])=>g)
-    .map(([g,nv])=>`<li>${describeRelaxChange(g,nv)}</li>`).join('');
-  const body=entries.length
-    ? `<p style="margin-bottom:8px"><b>${esc(f.name)}</b> doesn't fit today's plan. Relax these goals for today only?</p>
-       <ul style="margin:0 0 14px 18px;font-size:13px;line-height:1.8">${rowsFor(info.changes)}</ul>`
-    : `<p style="margin-bottom:8px"><b>${esc(f.name)}</b> doesn't fit today's plan — the goals conflict in combination rather than one number being off.</p>
-       <p id="relax-joint" style="margin-bottom:14px;font-size:13px;opacity:.75">⏳ Searching for the smallest combination of goals to relax…</p>`;
-  openModal(`<h2>🔓 Doesn't fit the plan</h2>${body}
+  const rowsFor=ch=>{
+    const rows=Object.entries(ch).map(([gid,n])=>{ const g=S.goals.find(x=>x.id===gid); return g?describeRelaxChange(g,n):''; }).join('');
+    return rows&&`<div class="sh-row lo h"><span></span><span>Limit, today only</span><span>Steps</span></div>${rows}`;
+  };
+  const rows=rowsFor(info.changes);
+  openModal(`<h2>${esc(f.name)}${tempTag(f)}</h2>
+    <p class="mut" style="font-size:13.5px;line-height:1.5;margin-bottom:10px">Does not fit today. ${rows?'It does with these goals loosened:':'No one goal is in the way: together they leave no room for it.'}</p>
+    ${rows||'<p id="relax-joint" class="say">Looking for the fewest goals to loosen…</p>'}
     <div class="mactions" id="relax-actions">
-      ${entries.length?`<button type="button" class="btn pri" id="btn-relax-add">Relax goals & add (${info.exact?signed(info.exact.n):'+'+relaxCost(info.changes)})</button>`:''}
-      <button type="button" class="btn" id="btn-track-add">Track freely</button>
+      ${rows?`<button type="button" class="btn pri wide" id="btn-relax-add">Loosen and add (${info.exact?signed(info.exact.n):'+'+relaxCost(info.changes)})</button>`:''}
+      <button type="button" class="btn" id="btn-track-add">Only track today</button>
       <button type="button" class="btn btn-cancel">Cancel</button>
     </div>`);
   const applyRelax=changes=>{
@@ -3444,27 +3389,25 @@ function openRelaxDialog(f, info){
     enterTrackingMode();
     forceAddServing(f.id);
   });
-  if(!entries.length){
+  if(!rows){
     cancelRelaxSearch();
     const tok={}; _relaxSearchTok=tok;
     searchJointRelax(f, tok, n=>{
       const p=document.getElementById('relax-joint');
-      if(p&&_relaxSearchTok===tok) p.textContent=`⏳ Searching for the smallest combination of goals to relax… (${n} checked)`;
+      if(p&&_relaxSearchTok===tok) p.textContent=`Looking for the fewest goals to loosen… ${n} tried`;
     }).then(res=>{
       if(_relaxSearchTok!==tok) return;
       _relaxSearchTok=null;
       const p=document.getElementById('relax-joint');
       if(!p) return; // dialog replaced/closed meanwhile
       if(!res||!Object.keys(res.changes).length){
-        p.textContent='Even relaxing every goal doesn\'t make it fit. You can still add it with free tracking.';
+        p.textContent='It does not fit even with every goal loosened. “Only track today” adds it and stops planning for today.';
         return;
       }
-      const many=Object.keys(res.changes).length>1;
-      p.outerHTML=`<p style="margin-bottom:8px">${many?'Relaxing these goals together':'Relaxing this goal'} for today only would make it fit:</p>
-        <ul style="margin:0 0 14px 18px;font-size:13px;line-height:1.8">${rowsFor(res.changes)}</ul>`;
+      p.outerHTML=rowsFor(res.changes);
       const btn=document.createElement('button');
-      btn.type='button'; btn.className='btn pri'; btn.id='btn-relax-add';
-      btn.textContent=`${many?'Relax goals & add':'Relax goal & add'} (+${relaxCost(res.changes)})`;
+      btn.type='button'; btn.className='btn pri wide'; btn.id='btn-relax-add';
+      btn.textContent=`Loosen and add (+${relaxCost(res.changes)})`;
       btn.addEventListener('click',()=>applyRelax(res.changes));
       const acts=document.getElementById('relax-actions');
       acts.insertBefore(btn,acts.firstChild);
@@ -3496,7 +3439,7 @@ function autoRelax(banner){
   }
   if(_autoRelaxFailed && _autoRelaxHash===h){
     banner.className=''; // warning style (yellow)
-    banner.innerHTML='⚠️ Even relaxing every goal can\'t finish today from here — remove a food, reset the day, or <button type="button" class="btn btn-sm" id="btn-state-free">track freely</button>.';
+    banner.innerHTML='⚠️ Today cannot finish from here, even with every goal loosened. Take a food off, reset the day, or <button type="button" class="btn btn-sm" id="btn-state-free">Only track today</button>';
     document.getElementById('btn-state-free').addEventListener('click',()=>{enterTrackingMode();render();});
   } else {
     banner.className='computing';
@@ -3604,7 +3547,7 @@ function showUndo(text, undo){
   clearTimeout(_undoTimer);
   const bar=document.createElement('div');
   bar.id='undo'; bar.setAttribute('role','status');
-  bar.innerHTML=`<span>${esc(text)}</span><button class="btn">Undo</button>`;
+  bar.innerHTML=`<span>${esc(text)}</span><button class="btn btn-sm">Undo</button>`;
   bar.querySelector('button').addEventListener('click',()=>{ bar.remove(); undo(); });
   document.body.appendChild(bar);
   _undoTimer=setTimeout(()=>bar.remove(),8000);
@@ -3637,10 +3580,12 @@ function restoreFood(id){
 //  MODAL SYSTEM
 // ═══════════════════════════════════════════════
 function openModal(html, onSubmit){
-  const box=document.getElementById('mbox');
-  box.style.maxWidth='';
+  const box=document.getElementById('mbox'), over=document.getElementById('overlay');
+  // The same dialog drawn again (a row archived, moved, deleted) stays where it was scrolled
+  const title=()=>box.querySelector('h2')?.textContent, was=over.classList.contains('h')?null:title(), at=box.scrollTop;
   box.innerHTML=html;
-  document.getElementById('overlay').classList.remove('h');
+  over.classList.remove('h');
+  box.scrollTop=title()===was?at:0;
   if(onSubmit){
     const form=box.querySelector('form');
     if(form) form.addEventListener('submit',ev=>{ev.preventDefault();onSubmit(form);});
@@ -3656,129 +3601,73 @@ document.getElementById('overlay').addEventListener('click',ev=>{
 function esc(s){
   return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
+// A form field: the label holds its control, so a tap on the words lands in it
+function fg(label, control, after=''){ return `<label class="fg"><span>${label}</span>${control}${after}</label>`; }
+
 // ── Goal type labels ──────────────────────────
-const TYPE_LABELS = {range:'Range',min:'Minimum',max:'Maximum',avg_min:'Avg Min',avg_max:'Avg Max',count_min:'Count Min',variety_min:'Weekly Variety',variety_max:'Weekly Cap'};
+const TYPE_LABELS = {range:'Within a range',min:'At least',max:'At most',avg_min:'Average of at least',avg_max:'Average of at most',count_min:'A number of foods'};
+
+// A goal in one line, for the list in Goals
+function goalSay(g){
+  const u=g.unit?' '+esc(g.unit):'';
+  if(g.type==='range') return `${num(g.goal)} ± ${g.range}${u}, always on${g.id==='cal'&&S.body.on?', set by Weight':''}`;
+  if(g.type==='count_min') return `At least ${g.threshold} from ${g.targetCategory?esc(getCategoryName(g.targetCategory)):'foods marked as a meal'}`;
+  if(g.type==='variety_min') return `At least ${g.threshold} food families a week`;
+  if(g.type==='variety_max') return `No family above ${g.threshold}% of the week’s servings`;
+  return `${TYPE_LABELS[g.type]} ${g.unit==='$'?'$'+restThr(g):fmtBig(restThr(g),g)+u}${g.weekly?' a week':''}${g.per?`, ${perText(g)}`:''}`;
+}
 
 // ── Settings / Goal Manager ───────────────────
 function openSettings(){
-  const goalRows = S.goals.map((g,idx)=>{
-    let params;
-    if(g.type==='range') params=`${g.goal} ± ${g.range}${g.unit?' '+esc(g.unit):''}${g.id==='cal'&&S.body.on?' · target set by ⚖ Weight':''}`;
-    else if(g.type==='count_min'){
-      const catName=g.targetCategory?getCategoryName(g.targetCategory):'Meals (flag)';
-      params=`≥ ${g.threshold} · tab: ${esc(catName)}`;
-    } else if(g.type==='variety_min') params=`≥ ${g.threshold} families/week`;
-    else if(g.type==='variety_max') params=`≤ ${g.threshold}% of weekly servings`;
-    else params=`${g.type==='min'||g.type==='avg_min'?'≥':'≤'} ${restThr(g)}${g.unit?' '+esc(g.unit):''}${g.weekly?' per week':''}${g.per?' · '+perText(g):''}`;
-    const off=g.enabled===false;
-    // 'cal' has no toggle: the solver can't run without a calorie window
-    const toggle=g.id==='cal'
-      ? `<span class="goal-params" title="Calories anchor the plan solver and can't be disabled">always on</span>`
-      : `<button class="btn btn-sm${off?'':' pri'}" data-tog-g="${idx}" title="${off?'Enable':'Disable'} this goal">${off?'Off':'On'}</button>`;
-    return `<div class="goal-row"${off?' style="opacity:.55"':''}>
-      <div class="goal-info">
-        <span class="goal-name">${esc(g.name)}</span>
-        <span class="goal-badge">${TYPE_LABELS[g.type]||g.type}</span>
-        <span class="goal-params">${params}</span>
-      </div>
-      <div class="goal-actions">
-        ${toggle}
-        <button class="btn btn-sm" data-edit-g="${idx}">Edit</button>
-        ${!g.builtin?`<button class="btn btn-sm dng" data-del-g="${idx}">✕</button>`:''}
-      </div>
-    </div>`;
-  }).join('');
-
-  const bm=barMode();
-  openModal(`<h2>⚙ Goals</h2>
-    <div class="sec-lbl">CARD COLOUR BAR</div>
-    <div class="goal-row">
-      <div class="goal-info">
-        <span class="goal-name">${bm==='restrict'?'How much it closes off':'Health score'}</span>
-        <span class="goal-params">${bm==='restrict'
-          ? 'Green = picking it rules out nothing; red = it rules out most of what you could still eat'
-          : 'Green = high health score, red = low'}</span>
-      </div>
-      <div class="goal-actions">
-        <button class="btn btn-sm" id="btn-bar-mode">Show ${bm==='restrict'?'health':'restrictiveness'}</button>
-      </div>
-    </div>
-    <div class="sec-lbl" style="margin-top:14px">ACTIVE GOALS</div>
-    <div id="goals-list" style="margin-bottom:14px">${goalRows}</div>
-    <button class="btn pri" id="btn-add-goal">＋ Add Goal</button>
+  const rows=S.goals.map((g,i)=>`<div class="row${g.enabled===false?' off':''}"><span>${esc(g.name)}<small>${goalSay(g)}</small></span>${
+    // no switch for calories: the solver can't run without a calorie window
+    g.id==='cal'?'':`<label><input type="checkbox" data-tog-g="${i}"${g.enabled===false?'':' checked'} aria-label="${esc(g.name)}, on or off"></label>`}<button type="button" class="btn btn-sm" data-edit-g="${i}">Edit</button></div>`).join('');
+  const bm=barMode(), bar=(mode,name)=>`<button type="button" class="btn${bm===mode?' pri':''}" data-bar="${mode}" aria-pressed="${bm===mode}">${name}</button>`;
+  openModal(`<h2>Goals</h2>
+    ${rows}
+    <button type="button" class="btn" id="btn-add-goal" style="width:100%;margin-top:12px">Add a goal</button>
+    <h3>The coloured edge of a card shows</h3>
+    <div class="picks" style="margin:0">${bar('restrict','What it rules out')}${bar('health','Health score')}</div>
+    <p class="say">${bm==='restrict'?'Green: eating it rules out nothing else today. Red: it rules out most of what you could still eat. Stripes: not worked out.':'Green is a high health score, red a low one.'}</p>
     <div class="mactions"><button type="button" class="btn btn-cancel">Close</button></div>`);
-
-  document.getElementById('btn-bar-mode').addEventListener('click',()=>{
-    LS.set(lk('barMode'), bm==='restrict' ? 'health' : 'restrict');
-    startIncFeasCompute(); // starts (or cancels) the restrictiveness sweep
-    render(); closeModal(); openSettings();
-  });
-  document.getElementById('btn-add-goal').addEventListener('click',()=>{
-    closeModal();
-    openGoalEditModal(null, g=>{
-      S.goals.push(g);
-      saveState(); render(); openSettings();
-    });
-  });
-  document.querySelectorAll('[data-tog-g]').forEach(btn=>{
-    btn.addEventListener('click',()=>{
-      const idx=+btn.dataset.togG;
-      const g=S.goals[idx];
-      if(g.id==='cal') return;
-      S.goals[idx]={...g, enabled:g.enabled===false};
-      startIncFeasCompute();
-      saveState(); render(); openSettings();
-    });
-  });
-  document.querySelectorAll('[data-edit-g]').forEach(btn=>{
-    btn.addEventListener('click',()=>{
-      const idx=+btn.dataset.editG;
-      const original=S.goals[idx];
-      closeModal();
-      openGoalEditModal(original, updated=>{
-        S.goals[idx]=updated;
-        saveState(); render(); openSettings();
-      });
-    });
-  });
-  document.querySelectorAll('[data-del-g]').forEach(btn=>{
-    btn.addEventListener('click',()=>{
-      const idx=+btn.dataset.delG;
-      if(!confirm(`Delete goal "${S.goals[idx].name}"?`)) return;
-      S.goals.splice(idx,1);
-      saveState(); render(); openSettings();
-    });
-  });
+  const box=document.getElementById('mbox');
+  box.querySelectorAll('[data-bar]').forEach(btn=>btn.addEventListener('click',()=>{
+    LS.set(lk('barMode'), btn.dataset.bar);
+    startIncFeasCompute(); // starts (or cancels) the sweep behind the edge
+    render(); openSettings();
+  }));
+  box.querySelectorAll('[data-tog-g]').forEach(sw=>sw.addEventListener('change',()=>{
+    const i=+sw.dataset.togG;
+    S.goals[i]={...S.goals[i], enabled:sw.checked};
+    sw.closest('.row').classList.toggle('off',!sw.checked);
+    startIncFeasCompute();
+    saveState(); render();
+  }));
+  box.querySelectorAll('[data-edit-g]').forEach(btn=>btn.addEventListener('click',()=>openGoalEditModal(+btn.dataset.editG)));
+  document.getElementById('btn-add-goal').addEventListener('click',()=>openGoalEditModal(-1));
 }
 
-// ── Add / Edit Goal modal ─────────────────────
-function openGoalEditModal(existing, onSave){
-  const isNew=!existing;
-  const g=existing||{id:'',name:'',unit:'',type:'min',threshold:0,goal:1900,range:50,default:0,builtin:false};
+// ── Add / Edit Goal modal (idx -1 = a new one) ─
+function openGoalEditModal(idx){
+  const isNew=idx<0;
+  const g=S.goals[idx]||{id:'',name:'',unit:'',type:'min',threshold:0,default:0,builtin:false};
+  const back=()=>{ saveState(); render(); openSettings(); };
 
-  // variety types aren't user-creatable, but a builtin variety goal's disabled
-  // select must still show its own type
-  const typeList=['range','min','max','avg_min','avg_max','count_min'];
-  if(g.type&&!typeList.includes(g.type)) typeList.push(g.type);
-  const typeOpts=typeList.map(t=>
-    `<option value="${t}"${g.type===t?' selected':''}>${TYPE_LABELS[t]||t}</option>`
-  ).join('');
+  // A range is always judged by calories, so it is no kind for a goal of the user's own
+  const typeOpts=['min','max','avg_min','avg_max','count_min',...(g.type==='range'?['range']:[])].map(t=>
+    `<option value="${t}"${g.type===t?' selected':''}>${TYPE_LABELS[t]}</option>`).join('');
 
-  openModal(`<h2>${isNew?'＋ Add Goal':'✎ Edit Goal: '+esc(g.name)}</h2>
+  openModal(`<h2>${isNew?'Add a goal':'Edit goal'}</h2>
     <form>
-      <div class="fg"><label>Name</label><input type="text" name="name" required value="${esc(g.name)}" placeholder="e.g. Sodium"></div>
-      <div class="fg"><label>Unit <small style="color:var(--muted)">(optional, e.g. g, mg)</small></label>
-        <input type="text" name="unit" value="${esc(g.unit||'')}" placeholder="optional"></div>
-      <div class="fg"><label>Type</label>
-        <select name="type" id="gtype-sel"${g.builtin?' disabled':''}>${typeOpts}</select>
+      <div class="two">
+        ${fg('Name',`<input type="text" name="name" required value="${esc(g.name)}" placeholder="Potassium">`)}
+        ${fg('Unit <small>optional</small>',`<input type="text" name="unit" value="${esc(g.unit||'')}" placeholder="mg">`)}
       </div>
+      ${g.builtin?'':fg('Kind of goal',`<select name="type">${typeOpts}</select>`)}
       <div id="gparams"></div>
-      <div class="fg"><label>Default value for new foods</label>
-        <input type="number" name="gdefault" value="${g.default??0}" step="any"></div>
-      <div class="mactions">
-        <button type="button" class="btn btn-cancel">Cancel</button>
-        <button type="submit" class="btn pri">${isNew?'Add Goal':'Save'}</button>
-      </div>
+      ${fg('New foods start at',`<input type="number" name="gdefault" value="${g.default??0}" step="any">`)}
+      ${isNew||g.builtin?'':'<button type="button" class="btn dng" id="btn-del-goal" style="width:100%">Delete goal</button>'}
+      <div class="mactions"><button type="submit" class="btn pri">${isNew?'Add':'Save'}</button><button type="button" class="btn" id="btn-goal-back">Back</button></div>
     </form>`,
     form=>{
       const d=new FormData(form);
@@ -3803,46 +3692,46 @@ function openGoalEditModal(existing, onSave){
         else updated.threshold=v;
         delete updated.goal; delete updated.range; delete updated.targetCategory;
       }
-      if(isNew){ updated.id='cg_'+Date.now(); updated.builtin=false; }
-      closeModal();
-      onSave(updated);
+      if(isNew){ updated.id='cg_'+Date.now(); updated.builtin=false; S.goals.push(updated); }
+      else S.goals[idx]=updated;
+      back();
     });
+  document.getElementById('btn-goal-back').addEventListener('click',openSettings);
+  document.getElementById('btn-del-goal')?.addEventListener('click',()=>{
+    if(!confirm(`Delete goal "${g.name}"?`)) return;
+    S.goals.splice(idx,1);
+    back();
+  });
 
   function renderParams(type){
-    const el=document.getElementById('gparams'); if(!el) return;
+    const el=document.getElementById('gparams');
     if(type==='range'){
-      el.innerHTML=`
-        <div class="fg"><label>Target value</label><input type="number" name="gparam1" value="${g.goal??1900}" step="any" required${g.id==='cal'&&S.body.on?' readonly style="opacity:.6"':''}>
-          ${g.id==='cal'&&S.body.on?'<div class="note">Set automatically from your weigh-ins and logged calories. Turn that off in ⚖ Weight to set it by hand.</div>':''}</div>
-        <div class="fg"><label>Range (±)</label><input type="number" name="gparam2" value="${g.range??50}" min="0" step="any" required></div>`;
+      const auto=g.id==='cal'&&S.body.on;
+      el.innerHTML=`<div class="two">
+        ${fg('Target',`<input type="number" name="gparam1" value="${g.goal??1900}" step="any" required${auto?' readonly style="opacity:.6"':''}>`)}
+        ${fg('Give or take',`<input type="number" name="gparam2" value="${g.range??50}" min="0" step="any" required>`)}</div>
+        ${auto?'<p class="say" style="margin:0 0 12px">The target comes from your weigh-ins and what you log. Turn that off in Weight to set it by hand.</p>':''}`;
     } else if(type==='count_min'){
       const catOpts=S.categories.map(c=>`<option value="${esc(c.id)}"${g.targetCategory===c.id?' selected':''}>${esc(c.name)}</option>`).join('');
-      el.innerHTML=`
-        <div class="fg"><label>Minimum count</label><input type="number" name="gparam1" value="${g.threshold??2}" step="1" min="0" required></div>
-        <div class="fg"><label>Count foods in tab</label>
-          <select name="targetCategory">
-            <option value=""${!g.targetCategory?' selected':''}>— Any (use meal flag fallback) —</option>
-            ${catOpts}
-          </select>
-        </div>`;
+      el.innerHTML=`<div class="two">
+        ${fg('At least',`<input type="number" name="gparam1" value="${g.threshold??2}" step="1" min="0" required>`)}
+        ${fg('from this food group',`<select name="targetCategory"><option value=""${!g.targetCategory?' selected':''}>Any marked as a meal</option>${catOpts}</select>`)}</div>`;
     } else {
       const lbl=g.weekly
-        ?`Weekly budget${g.unit?' ('+esc(g.unit)+')':''} <small style="color:var(--muted)">— spread over the rolling 7-day window</small>`
-        :({min:'Minimum',max:'Maximum',avg_min:'Minimum average',avg_max:'Maximum average',
-           variety_min:'Distinct food families per week (minimum)',
-           variety_max:'Max share of one family (% of weekly servings)'}[type]||'Threshold');
+        ?`At most, a week <small>the rolling seven days share it</small>`
+        :(TYPE_LABELS[type]||{variety_min:'Different food families a week, at least',variety_max:'One family, at most <small>% of the week’s servings</small>'}[type]);
       const canFollow=(type==='min'||type==='max')&&!g.weekly;
-      el.innerHTML=(canFollow?`<div class="fg"><label>Goes by</label><select name="per">${
-          [['','One number, every day'],['weight','My body weight'],['cal',"The day's calories"]].map(([v,t])=>`<option value="${v}"${(g.per||'')===v?' selected':''}>${t}</option>`).join('')}</select></div>`:'')
-        +`<div class="fg"><label>${lbl}</label><input type="number" name="gparam1" value="${g.per&&canFollow?g.rate:restThr(g)??0}" min="0" step="any" required><div class="note" id="gfollow"></div></div>`;
+      el.innerHTML=(canFollow?fg('Goes by',`<select name="per">${
+          [['','One number, every day'],['weight','My body weight'],['cal',"The day's calories"]].map(([v,t])=>`<option value="${v}"${(g.per||'')===v?' selected':''}>${t}</option>`).join('')}</select>`):'')
+        +fg(lbl,`<input type="number" name="gparam1" value="${g.per&&canFollow?g.rate:restThr(g)??0}" min="0" step="any" required>`,'<p class="say" id="gfollow"></p>');
       if(!canFollow) return;
       const per=el.querySelector('select'), inp=el.querySelector('input'), lab=inp.previousElementSibling;
       const uin=el.closest('form').elements.unit, today=x=>followThr({per:per.value, rate:x, threshold:0}, dayCal(0));
       const show=()=>{
         const p=per.value, t=today(parseFloat(inp.value)||0), u=uin.value.trim(), tu=u?' '+u:'';
-        lab.innerHTML=lbl+(p==='weight'?` <small>(${esc(u)} per kg of body weight)</small>`:p==='cal'?` <small>(${esc(u)} per 1,000 cal)</small>`:'');
+        lab.innerHTML=lbl+(p==='weight'?` <small>${esc(u)} per kg of body weight</small>`:p==='cal'?` <small>${esc(u)} per 1,000 cal</small>`:'');
         document.getElementById('gfollow').textContent=
-          p==='weight' ? (S.body.wt?`Today ${t}${tu}, at ${S.body.wt} lb.`:`Your weight is not known yet (log it in ⚖ Weight): until then the goal stays at ${g.threshold}${tu}.`)+' Protein guideline: 1.2 to 1.6.'
+          p==='weight' ? (S.body.wt?`Today ${t}${tu}, at ${S.body.wt} lb.`:`Your weight is not known yet (log it in Weight): until then the goal stays at ${g.threshold}${tu}.`)+' Protein guideline: 1.2 to 1.6.'
           : p==='cal' ? `Today ${t}${tu}, more on days you log exercise. Guidelines: fiber at least 14, saturated fat at most 11 (a tenth of calories).` : '';
       };
       // Switching keeps today's number: it is only written another way.
@@ -3855,42 +3744,40 @@ function openGoalEditModal(existing, onSave){
       show();
     }
   }
-
-  const sel=document.getElementById('gtype-sel');
-  if(sel){
-    renderParams(sel.value);
-    if(!g.builtin) sel.addEventListener('change',()=>renderParams(sel.value));
-  }
+  renderParams(g.type);
+  document.querySelector('#mbox [name=type]')?.addEventListener('change',ev=>renderParams(ev.target.value));
 }
 
-// ── Category picker HTML helper ───────────────
-function categoryPickerHtml(selectedId){
-  const opts=S.categories.map(c=>`<option value="${esc(c.id)}"${selectedId===c.id?' selected':''}>${esc(c.name)}</option>`).join('');
-  return `<div class="fg"><label>Tab <small style="color:var(--muted)">(display section)</small></label>
-    <select name="category">${opts}</select></div>`;
-}
-
-// ── Extras fields helper ──────────────────────
+// ── The fields of a food, for Add and Edit ────
 // Only enabled goals get a field — a parked goal's stored value is preserved
 // untouched by extrasFromForm rather than shown and re-entered.
-function renderExtrasFields(vals){
+function foodFields(f){
   const goals=S.goals.filter(g=>g.enabled!==false&&g.id!=='cal'&&g.type!=='count_min'&&!isVarietyGoal(g));
-  if(!goals.length) return '';
-  let html='<div class="sep"></div><div class="sec-lbl">GOAL METRICS</div>';
-  for(const g of goals){
-    const v=vals&&vals[g.id]!==undefined?vals[g.id]:(g.default??0);
-    const unit=g.unit?` (${esc(g.unit)})`:'';
-    const eid='ev_'+g.id;
-    if((g.type==='avg_min'||g.type==='avg_max')&&g.threshold<=1&&g.threshold>=0){
-      html+=`<div class="fg"><label>${esc(g.name)}: <span class="rv" id="${eid}">${(+v).toFixed(2)}</span></label>
-        <input type="range" name="ex_${g.id}" value="${+v}" min="0" max="1" step="0.05"
-          oninput="document.getElementById('${eid}').textContent=parseFloat(this.value).toFixed(2)"></div>`;
-    } else {
-      html+=`<div class="fg"><label>${esc(g.name)}${unit}</label>
-        <input type="number" name="ex_${g.id}" value="${+v}" min="0" step="any"></div>`;
-    }
-  }
-  return html;
+  const slides=g=>isAvg(g)&&g.threshold<=1&&g.threshold>=0;
+  const val=g=>+(f.extras?.[g.id]??g.default??0);
+  return `${fg('Name',`<input type="text" name="name" value="${esc(f.name||'')}" required>`)}
+    <div class="two">
+      ${fg('Food group',`<select name="category">${S.categories.map(c=>`<option value="${esc(c.id)}"${c.id===getFoodCategory(f)?' selected':''}>${esc(c.name)}</option>`).join('')}</select>`)}
+      ${fg('Most servings a day',`<input type="number" name="maxServings" value="${f.maxServings||2}" min="1" max="10" step="1" inputmode="numeric">`)}
+    </div>
+    <h3>One serving has</h3>
+    <div class="two">
+      ${fg('Calories',`<input type="number" name="cal" value="${f.cal??''}" required min="0" max="5000" placeholder="0" inputmode="numeric">`)}
+      ${goals.filter(g=>!slides(g)).map(g=>fg(`${esc(g.name)}${g.unit?` <small>${esc(g.unit)}</small>`:''}`,`<input type="number" name="ex_${esc(g.id)}" value="${val(g)}" min="0" step="any" inputmode="decimal">`)).join('')}
+    </div>
+    ${goals.filter(slides).map(g=>fg(`${esc(g.name)} <output>${val(g).toFixed(2)}</output>`,`<input type="range" name="ex_${esc(g.id)}" value="${val(g)}" min="0" max="1" step="0.05"
+      oninput="this.parentNode.querySelector('output').textContent=(+this.value).toFixed(2)">`)).join('')}
+    ${aiVarietyOn()?fg('Variety tags <small>1 to 3 food families, with commas</small>',`<input type="text" name="vtags" value="${esc((f.vtags||[]).join(', '))}" placeholder="pizza (empty: a family of its own)">`):''}`;
+}
+// What the fields say, over what the food had
+function foodFromForm(form, prev){
+  const d=new FormData(form);
+  const f={name:d.get('name').trim(), cal:+d.get('cal'), maxServings:Math.max(1,parseInt(d.get('maxServings'))||2),
+    category:d.get('category')||'', extras:extrasFromForm(form,prev.extras)};
+  // vtags:undefined (not left out) so a merge CLEARS tags set before; left out
+  // entirely when the field is hidden (variety goals parked)
+  if(d.get('vtags')!==null){ const vt=parseVtags(d.get('vtags')); f.vtags=vt.length?vt:undefined; }
+  return f;
 }
 
 function extrasFromForm(form, prev){
@@ -3906,83 +3793,35 @@ function extrasFromForm(form, prev){
 
 // ── Add Food modal ────────────────────────────
 function openAddModal(){
-  const defCatId = S.categories.length ? S.categories[0].id : 'snacks';
-  openModal(`<h2>＋ Add Food</h2>
+  openModal(`<h2>Add a food</h2>
     <form>
-      <div class="fg"><label>Name</label><input type="text" name="name" required placeholder="Food name"></div>
-      <div class="fg"><label>Calories</label><input type="number" name="cal" required min="0" max="5000" placeholder="0"></div>
-      <div class="fg"><label>Max servings <small style="color:var(--muted)">(solver limit)</small></label>
-        <input type="number" name="maxServings" value="2" min="1" max="10" step="1"></div>
-      ${categoryPickerHtml(defCatId)}
-      ${renderExtrasFields({})}
-      ${aiVarietyOn()?`<div class="fg"><label>Variety tags <small style="color:var(--muted)">(1–3 food families, comma-separated)</small></label>
-        <input type="text" name="vtags" placeholder="e.g. pizza — blank = own family"></div>`:''}
-      <div class="sep"></div>
-      <div class="fg">
-        <label class="tog-row" id="perm-tog-lbl"><div class="tog on" id="perm-tog"></div> Save Permanently</label>
-        <div class="note">Temporary foods are marked TEMP, last through today and are gone tomorrow. The 🗑 on the card deletes one sooner.</div>
-      </div>
-      <div class="mactions"><button type="button" class="btn btn-cancel">Cancel</button><button type="submit" class="btn pri">Add Food</button></div>
+      ${foodFields({category:S.categories[0]?.id})}
+      <label class="row"><span>Keep it after today<small>Off: it is marked TEMP and gone tomorrow. The 🗑 on its card deletes it sooner.</small></span><input type="checkbox" name="keep" checked></label>
+      <div class="mactions"><button type="submit" class="btn pri">Add</button><button type="button" class="btn btn-cancel">Cancel</button></div>
     </form>`,
     form=>{
-      const d=new FormData(form);
-      const permOn=document.getElementById('perm-tog').classList.contains('on');
-      const msNew=Math.max(1,parseInt(d.get('maxServings'))||2);
-      const catVal=d.get('category')||'';
-      const newFood={
-        id:'custom-'+Date.now(),
-        name:d.get('name').trim(),
-        cal:+d.get('cal'),
-        maxServings:msNew,
-        category:catVal,
-        extras:extrasFromForm(form),
-      };
-      const vtNew=d.get('vtags')!==null?parseVtags(d.get('vtags')):[];
-      if(vtNew.length) newFood.vtags=vtNew;
-      if(!newFood.name||newFood.cal<0) return;
-      if(permOn) S.custom.push(newFood);
-      else S.temp.push(newFood);
+      const f={id:'custom-'+Date.now(), ...foodFromForm(form,{})};
+      if(!f.name||f.cal<0) return;
+      (form.elements.keep.checked?S.custom:S.temp).push(f);
       saveState(); closeModal(); render();
     });
-  document.getElementById('perm-tog-lbl').addEventListener('click',()=>
-    document.getElementById('perm-tog').classList.toggle('on'));
 }
 
 // ── Edit Food modal ───────────────────────────
 function openEditModal(id){
   const f=getFoodById(id); if(!f) return;
-  const isBase=f.isBase;
-  const curCat=getFoodCategory(f);
-  openModal(`<h2>✎ Edit: ${esc(f.name)}${tempTag(f)}</h2>
+  openModal(`<h2>Edit food${tempTag(f)}</h2>
     <form>
-      <div class="fg"><label>Name</label><input type="text" name="name" value="${esc(f.name)}" required></div>
-      <div class="fg"><label>Calories</label><input type="number" name="cal" value="${f.cal}" required min="0" max="5000"></div>
-      <div class="fg"><label>Max servings <small style="color:var(--muted)">(solver limit)</small></label>
-        <input type="number" name="maxServings" value="${f.maxServings||2}" min="1" max="10" step="1"></div>
-      ${categoryPickerHtml(curCat)}
-      ${renderExtrasFields(f.extras||{})}
-      ${aiVarietyOn()?`<div class="fg"><label>Variety tags <small style="color:var(--muted)">(1–3 food families, comma-separated)</small></label>
-        <input type="text" name="vtags" value="${esc((f.vtags||[]).join(', '))}" placeholder="blank = own family ('${esc(slugTag(f.name))}')"></div>`:''}
-      <div class="mactions">
-        ${isBase?`<button type="button" class="btn" id="btn-rfood">Reset</button>`
-                :`<button type="button" class="btn dng" id="btn-dfood">Delete</button>`}
+      ${foodFields(f)}
+      <div class="picks">
+        ${f.isBase?'<button type="button" class="btn" id="btn-rfood">Undo all edits</button>':'<button type="button" class="btn dng" id="btn-dfood">Delete</button>'}
         ${isTemp(f)?'':'<button type="button" class="btn" id="btn-archfood">Archive</button>'}
-        <button type="button" class="btn btn-cancel">Cancel</button>
-        <button type="submit" class="btn pri">Save</button>
       </div>
+      <div class="mactions"><button type="submit" class="btn pri">Save</button><button type="button" class="btn btn-cancel">Cancel</button></div>
     </form>`,
     form=>{
-      const d=new FormData(form);
-      const ms=Math.max(1,parseInt(d.get('maxServings'))||2);
-      const catVal=d.get('category')||'';
-      const upd={name:d.get('name').trim(),cal:+d.get('cal'),maxServings:ms,category:catVal,extras:extrasFromForm(form,f.extras)};
-      if(d.get('vtags')!==null){
-        const vt=parseVtags(d.get('vtags'));
-        // vtags:undefined (not delete) so the merge spreads CLEAR previously set
-        // tags; skipped entirely when the field is hidden (variety goals parked)
-        upd.vtags=vt.length?vt:undefined;
-      }
-      if(isBase){
+      const upd=foodFromForm(form,f);
+      if(f.isBase){
         // merge, so fields with no form field (parked goals) survive an edit
         S.overrides[id]={...(S.overrides[id]||{}),...upd};
       } else {
@@ -3994,10 +3833,12 @@ function openEditModal(id){
       saveState(); closeModal(); render();
     });
   document.getElementById('btn-rfood')?.addEventListener('click',()=>{
+    if(!confirm(`Put "${f.name}" back to the numbers it came with?`)) return;
     delete S.overrides[id]; saveState(); closeModal(); render();
   });
   document.getElementById('btn-dfood')?.addEventListener('click',()=>{
     if(isTemp(f)){ closeModal(); deleteTempFood(id); return; }
+    if(!confirm(`Delete "${f.name}" for good? Archive keeps it in the library.`)) return;
     S.custom=S.custom.filter(x=>x.id!==id);
     delete S.servings[id];
     saveState(); closeModal(); render();
@@ -4013,78 +3854,40 @@ function openLibraryModal(){
   const active=allF.filter(f=>!f.archived&&(f.isBase||f.isPerm)).sort((a,b)=>a.name.localeCompare(b.name));
   const archived=allF.filter(f=>f.archived).sort((a,b)=>a.name.localeCompare(b.name));
 
-  const activeRows=active.map(f=>`
-    <div class="goal-row">
-      <div class="goal-info">
-        <span class="goal-name">${esc(f.name)}</span>
-        <span class="goal-badge">${esc(getCategoryName(getFoodCategory(f)))}</span>
-        <span class="goal-params">${f.cal} cal${f.isBase?'':' · custom'}</span>
-      </div>
-      <div class="goal-actions">
-        <button class="btn btn-sm" data-edit-f="${f.id}">Edit</button>
-        <button class="btn btn-sm" data-arch-f="${f.id}">Archive</button>
-      </div>
-    </div>`).join('') || '<div class="empty" style="padding:8px 0">No active foods.</div>';
+  const row=(f,cls,btns)=>`<div class="row${cls}"><span>${esc(f.name)}<small>${num(f.cal)} cal, ${esc(getCategoryName(getFoodCategory(f)))}</small></span>${btns}</div>`;
+  const btn=(attr,id,text)=>`<button type="button" class="btn btn-sm" ${attr}="${esc(id)}">${text}</button>`;
+  const activeRows=active.map(f=>row(f,'',btn('data-edit-f',f.id,'Edit')+btn('data-arch-f',f.id,'Archive'))).join('');
+  const archRows=archived.map(f=>row(f,' off',btn('data-restore-f',f.id,'Restore'))).join('');
 
-  const archRows=archived.map(f=>`
-    <div class="goal-row" style="opacity:.6">
-      <div class="goal-info">
-        <span class="goal-name">${esc(f.name)}</span>
-        <span class="goal-badge">${esc(getCategoryName(getFoodCategory(f)))}</span>
-        <span class="goal-params">${f.cal} cal${f.isBase?'':' · custom'}</span>
-      </div>
-      <div class="goal-actions">
-        <button class="btn btn-sm ok" data-restore-f="${f.id}">Restore</button>
-      </div>
-    </div>`).join('') || '<div class="empty" style="padding:8px 0">No archived foods.</div>';
-
-  const storeLine = _persisted===true
-    ? `<div style="color:var(--ok);font-size:11px;margin-bottom:4px">✓ Storage is persistent — this browser won't evict your foods</div>`
-    : _persisted===false
-      ? `<div style="color:var(--muted);font-size:11px;margin-bottom:4px">ℹ Storage is best-effort. Install this app to your home screen and the browser will keep it permanently.</div>`
-      : '';
-
-  const fileLine = _libFileHandle
-    ? `<div style="color:var(--ok);font-size:11px;margin-bottom:10px">✓ Linked to library file — changes save automatically</div>`
-    : _lapsedHandle
-      ? `<div style="color:var(--warn);font-size:11px;margin-bottom:10px">🔒 Library file linked but not authorized this session — your foods are safe here; the file backup is just paused</div>`
+  const says=[
+    _persisted===true ? 'This browser keeps your foods for good.'
+      : _persisted===false ? 'This browser may clear the app’s data when space runs low; installed on the home screen, it does not.' : '',
+    _libFileHandle ? 'Every change is also saved to your library file.'
+      : _lapsedHandle ? 'Your library file needs your permission again. Your foods are safe here; only the file is behind.'
       : pcCopyOn() ? ''
-      : HAS_FSA
-        ? `<div style="color:var(--warn);font-size:11px;margin-bottom:10px">⚠ No library file linked — data is browser-only</div>`
-        : `<div style="color:var(--muted);font-size:11px;margin-bottom:10px">ℹ Auto file-sync isn't supported on this browser — use Export/Import JSON to back up or transfer</div>`;
+      : HAS_FSA ? '<span class="c-warn">No library file and no copy on the PC: your foods are in this browser only.</span>'
+      : 'Export makes a copy to keep or to bring to another phone.'];
+  const file=(id,text)=>`<button type="button" class="btn" id="${id}">${text}</button>`;
+  const fsaBtns = !HAS_FSA ? ''
+    : _libFileHandle ? file('lbtn-unlink2','Unlink file')
+    : _lapsedHandle ? file('lbtn-reauth2','Re-authorize file')+file('lbtn-unlink2','Unlink file')
+    : file('lbtn-open2','Open library file')+file('lbtn-new2','New library file');
 
-  const fsaBtns = HAS_FSA
-    ? (_libFileHandle
-      ?`<button class="btn btn-sm" id="lbtn-unlink2">Unlink File</button>`
-      : _lapsedHandle
-      ?`<button class="btn btn-sm pri" id="lbtn-reauth2">Re-authorize File</button>
-        <button class="btn btn-sm" id="lbtn-unlink2">Unlink File</button>`
-      :`<button class="btn btn-sm pri" id="lbtn-open2">Open Library File</button>
-        <button class="btn btn-sm" id="lbtn-new2">Create New File</button>`)
-    : '';
-  const fileBtns = `<div style="display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap">
-    ${fsaBtns}
-    <button class="btn btn-sm" id="lbtn-export">⬇ Export JSON</button>
-    <button class="btn btn-sm" id="lbtn-import">⬆ Import JSON</button>
-  </div>
-  <label style="display:flex;align-items:center;gap:8px;font-size:13px"><input type="checkbox" id="pc-copy"${pcCopyOn()?' checked':''} style="width:auto"> Keep a copy on my PC</label>
-  <div class="note" id="pc-copy-note" style="margin-bottom:14px">${esc(pcCopyLine())}</div>`;
-
-  openModal(`<h2>📚 Food Library</h2>
-    ${storeLine}${fileLine}${fileBtns}
-    <div class="sec-lbl">ACTIVE FOODS (${active.length})</div>
-    <div style="margin-bottom:16px">${activeRows}</div>
-    <div class="sec-lbl">ARCHIVED (${archived.length})</div>
-    <div>${archRows}</div>
+  openModal(`<h2>Library and backup</h2>
+    <label class="row"><span>Keep a copy on my PC<small id="pc-copy-note">${esc(pcCopyLine())}</small></span><input type="checkbox" id="pc-copy"${pcCopyOn()?' checked':''}></label>
+    <div class="picks">${fsaBtns}${file('lbtn-export','Export')}${file('lbtn-import','Import')}</div>
+    <p class="say">${says.filter(Boolean).join(' ')}</p>
+    <h3>Foods (${active.length})</h3>${activeRows||'<p class="say">None.</p>'}
+    <h3>Archived (${archived.length})</h3>${archRows||'<p class="say">None.</p>'}
     <div class="mactions"><button type="button" class="btn btn-cancel">Close</button></div>`);
 
-  document.getElementById('lbtn-open2')?.addEventListener('click',async()=>{await pickLibFile();closeModal();openLibraryModal();});
-  document.getElementById('lbtn-new2')?.addEventListener('click',async()=>{await newLibFile();closeModal();openLibraryModal();});
-  document.getElementById('lbtn-unlink2')?.addEventListener('click',async()=>{await unlinkLibFile();closeModal();openLibraryModal();});
+  document.getElementById('lbtn-open2')?.addEventListener('click',async()=>{await pickLibFile();openLibraryModal();});
+  document.getElementById('lbtn-new2')?.addEventListener('click',async()=>{await newLibFile();openLibraryModal();});
+  document.getElementById('lbtn-unlink2')?.addEventListener('click',async()=>{await unlinkLibFile();openLibraryModal();});
   document.getElementById('lbtn-reauth2')?.addEventListener('click',async()=>{
     // Memory is the newer copy unless this browser has nothing of its own
     await reauthLibFile(_lapsedHandle, haveLocalLibrary()?'save':'load');
-    closeModal(); openLibraryModal();
+    openLibraryModal();
   });
   document.getElementById('lbtn-export')?.addEventListener('click',exportLibraryJSON);
   document.getElementById('lbtn-import')?.addEventListener('click',importLibraryJSON);
@@ -4098,304 +3901,155 @@ function openLibraryModal(){
   });
 
   document.querySelectorAll('[data-edit-f]').forEach(btn=>{
-    btn.addEventListener('click',()=>{const id=btn.dataset.editF;closeModal();openEditModal(id);});
+    btn.addEventListener('click',()=>openEditModal(btn.dataset.editF));
   });
   document.querySelectorAll('[data-arch-f]').forEach(btn=>{
-    btn.addEventListener('click',()=>{archiveFood(btn.dataset.archF);render();closeModal();openLibraryModal();});
+    btn.addEventListener('click',()=>{archiveFood(btn.dataset.archF);render();openLibraryModal();});
   });
   document.querySelectorAll('[data-restore-f]').forEach(btn=>{
-    btn.addEventListener('click',()=>{restoreFood(btn.dataset.restoreF);render();closeModal();openLibraryModal();});
+    btn.addEventListener('click',()=>{restoreFood(btn.dataset.restoreF);render();openLibraryModal();});
   });
 }
 
-// ── Exercise Presets modal ────────────────────
+// ── Exercise activities ───────────────────────
 function showPresetPicker(){
-  const chips = S.exercisePresets.map(p =>
-    `<button class="preset-chip" data-pid="${esc(p.id)}">${esc(p.name)}<span class="pc-cal">${p.cal} cal</span></button>`
-  ).join('');
-  openModal(`<h2>⚡ Exercise Presets</h2>
-    <div class="preset-chips">${chips||'<p style="color:var(--muted);font-size:13px">No presets yet — click Edit to add some.</p>'}</div>
-    <div style="display:flex;justify-content:space-between;align-items:center">
-      <button class="btn btn-sm" id="btn-ep-edit">✎ Edit Presets</button>
-      <button class="btn btn-sm btn-cancel">Close</button>
-    </div>`, null);
-  document.querySelectorAll('.preset-chip[data-pid]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const p = S.exercisePresets.find(x => x.id === btn.dataset.pid);
-      if (!p) return;
-      S.exCals = (S.exCals || 0) + p.cal;
-      document.getElementById('ex-input').value = S.exCals;
-      cancelPrecomp();
-      saveState(); render(); closeModal();
-    });
-  });
-  document.getElementById('btn-ep-edit').addEventListener('click', showPresetEditor);
+  openModal(`<h2>Pick activity</h2>
+    <p class="say">A tap adds its calories to today’s exercise${S.exCals?`, now ${num(S.exCals)}`:''}.</p>
+    <div class="picks">${S.exercisePresets.map(p=>`<button type="button" class="btn" data-pid="${esc(p.id)}">${esc(p.name)}<small>${num(p.cal)} cal</small></button>`).join('')
+      ||'<p class="say">None yet.</p>'}</div>
+    <div class="mactions"><button type="button" class="btn" id="btn-ep-edit">Edit activities</button><button type="button" class="btn btn-cancel">Close</button></div>`);
+  document.querySelectorAll('[data-pid]').forEach(btn=>btn.addEventListener('click',()=>{
+    const p=S.exercisePresets.find(x=>x.id===btn.dataset.pid);
+    if(!p) return;
+    S.exCals=(S.exCals||0)+p.cal;
+    document.getElementById('ex-input').value=S.exCals;
+    cancelPrecomp();
+    saveState(); render(); closeModal();
+  }));
+  document.getElementById('btn-ep-edit').addEventListener('click',showPresetEditor);
 }
 
 function showPresetEditor(){
-  let working = S.exercisePresets.map(p => ({...p}));
-  function renderEditor(){
-    const rows = working.map((p, i) =>
-      `<div class="preset-edit-row">
-        <input type="text" class="pe-name" data-i="${i}" value="${esc(p.name)}" style="width:100%">
-        <input type="number" class="pe-cal" data-i="${i}" value="${p.cal}" min="0" max="9999" step="10" style="width:100%">
-        <button class="btn btn-sm dng pe-del" data-i="${i}" title="Delete">✕</button>
-      </div>`
-    ).join('');
-    document.getElementById('mbox').innerHTML = `<h2>✎ Edit Presets</h2>
-      <div id="preset-rows">${rows||'<p style="color:var(--muted);font-size:13px">No presets.</p>'}</div>
-      <button class="btn btn-sm ok" id="btn-ep-add" style="margin:8px 0 16px">＋ Add Preset</button>
-      <div style="display:flex;gap:8px;justify-content:flex-end">
-        <button class="btn btn-sm" id="btn-ep-back">← Back</button>
-        <button class="btn btn-sm ok" id="btn-ep-save">Save</button>
-      </div>`;
-    function flush(){
-      document.querySelectorAll('.pe-name').forEach(n => {
-        const i = parseInt(n.dataset.i);
-        working[i].name = n.value.trim();
-        working[i].cal = Math.max(0, parseInt(document.querySelector(`.pe-cal[data-i="${i}"]`).value) || 0);
-      });
-    }
-    document.getElementById('btn-ep-add').addEventListener('click', () => {
-      flush();
-      working.push({id:`ep-${Date.now()}`, name:'New Activity', cal:0});
-      renderEditor();
-    });
-    document.querySelectorAll('.pe-del').forEach(btn => {
-      btn.addEventListener('click', () => {
+  let working=S.exercisePresets.map(p=>({...p}));
+  const grid='<div class="two" style="grid-template-columns:minmax(0,1fr) 84px 44px;gap:8px;margin-top:8px;align-items:center">';
+  function draw(){
+    openModal(`<h2>Edit activities</h2>
+      <form>
+        ${grid}<small class="mut">Name</small><small class="mut">Calories</small></div>
+        ${working.map((p,i)=>`${grid}<input type="text" class="pe-name" value="${esc(p.name)}" aria-label="Name"><input type="number" class="pe-cal" value="${p.cal}" min="0" max="9999" step="any" inputmode="numeric" aria-label="Calories"><button type="button" class="btn sq pe-del" data-i="${i}" aria-label="Delete ${esc(p.name)}">✕</button></div>`).join('')}
+        <button type="button" class="btn" id="btn-ep-add" style="width:100%;margin-top:12px">Add an activity</button>
+        <div class="mactions"><button type="submit" class="btn pri">Save</button><button type="button" class="btn" id="btn-ep-back">Back</button></div>
+      </form>`,
+      ()=>{
         flush();
-        working.splice(parseInt(btn.dataset.i), 1);
-        renderEditor();
+        S.exercisePresets=working.filter(p=>p.name);
+        saveState();
+        showPresetPicker();
       });
-    });
-    document.getElementById('btn-ep-back').addEventListener('click', showPresetPicker);
-    document.getElementById('btn-ep-save').addEventListener('click', () => {
+    const names=document.querySelectorAll('.pe-name'), cals=document.querySelectorAll('.pe-cal');
+    const flush=()=>working.forEach((p,i)=>{ p.name=names[i].value.trim(); p.cal=Math.max(0,parseInt(cals[i].value)||0); });
+    document.getElementById('btn-ep-add').addEventListener('click',()=>{
       flush();
-      S.exercisePresets = working.filter(p => p.name);
-      saveState();
-      showPresetPicker();
+      working.push({id:`ep-${Date.now()}`, name:'New activity', cal:0});
+      draw();
+      [...document.querySelectorAll('.pe-name')].pop().select();
     });
+    document.querySelectorAll('.pe-del').forEach(btn=>btn.addEventListener('click',()=>{
+      flush();
+      working.splice(+btn.dataset.i,1);
+      draw();
+    }));
+    document.getElementById('btn-ep-back').addEventListener('click',showPresetPicker);
   }
-  renderEditor();
+  draw();
 }
 
 // ── Compare modal ─────────────────────────────
 let _cmpQueue = [];
 
 function openCompare(){
-  const feas = computeFeasibility();
-  const pool = allFoods().filter(f => feas[f.id] !== false);
-  if(pool.length < 2){
-    openModal(`<h2>⚔ Compare</h2>
-      <p style="color:var(--muted);font-size:13px;margin-bottom:16px">
-        ${pool.length === 0
-          ? 'No feasible foods to compare right now.'
-          : 'Only one feasible food — nothing to compare!'}
-      </p>
-      <div class="mactions"><button class="btn btn-cancel">Close</button></div>`);
+  const feas=computeFeasibility();
+  const pool=allFoods().filter(f=>feas[f.id]!==false);
+  const start=list=>{ _cmpQueue=[...list].sort(()=>Math.random()-.5); renderCompare(); };
+  if(pool.length<2){
+    openModal(`<h2>Compare foods</h2>
+      <p class="say">${pool.length?`Only ${esc(pool[0].name)} fits right now: nothing to compare.`:'No food fits right now.'}</p>
+      <div class="mactions"><button type="button" class="btn btn-cancel">Close</button></div>`);
     return;
   }
-
-  // Build per-category counts from the feasible pool
-  const catCounts = {};
-  for(const f of pool){
-    const cid = getFoodCategory(f);
-    catCounts[cid] = (catCounts[cid] || 0) + 1;
-  }
-  const activeCats = S.categories.filter(c => (catCounts[c.id] || 0) >= 2);
-
-  // If only one (or zero) categories have enough foods, skip the picker
-  if(activeCats.length <= 1){
-    _cmpQueue = [...pool].sort(() => Math.random() - 0.5);
-    renderCompare();
-    return;
-  }
-
-  const catBtns = activeCats.map(c =>
-    `<button class="btn" data-cmp-cat="${esc(c.id)}" style="flex:1 1 auto">${esc(c.name)}</button>`
-  ).join('');
-
-  openModal(`<h2>⚔ Compare</h2>
-    <p style="color:var(--muted);font-size:12px;margin-bottom:12px">Which category do you want to compare?</p>
-    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px">
-      ${catBtns}
-      <button class="btn pri" data-cmp-cat="__all__" style="flex:1 1 auto">All</button>
-    </div>
-    <div class="mactions"><button class="btn btn-cancel">Close</button></div>`);
-
-  document.querySelectorAll('[data-cmp-cat]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const cid = btn.dataset.cmpCat;
-      const filtered = cid === '__all__' ? pool : pool.filter(f => getFoodCategory(f) === cid);
-      if(filtered.length < 2){
-        // Shouldn't happen but guard anyway
-        _cmpQueue = [...pool].sort(() => Math.random() - 0.5);
-      } else {
-        _cmpQueue = [...filtered].sort(() => Math.random() - 0.5);
-      }
-      renderCompare();
-    });
-  });
+  // Which group? Not asked when only one has two foods that fit
+  const groups=S.categories.map(c=>[c,pool.filter(f=>getFoodCategory(f)===c.id)]).filter(([,l])=>l.length>1);
+  if(groups.length<2){ start(pool); return; }
+  const pick=(id,name,n)=>`<button type="button" class="btn" data-cmp-cat="${esc(id)}">${esc(name)}<small>${n} fit today</small></button>`;
+  openModal(`<h2>Compare foods</h2>
+    <p class="say">Of two foods you keep the one you would rather eat, until one is left. From which group?</p>
+    <div class="picks">${groups.map(([c,l])=>pick(c.id,c.name,l.length)).join('')}${pick('','All foods',pool.length)}</div>
+    <div class="mactions"><button type="button" class="btn btn-cancel">Close</button></div>`);
+  document.querySelectorAll('[data-cmp-cat]').forEach(btn=>btn.addEventListener('click',()=>
+    start(groups.find(([c])=>c.id===btn.dataset.cmpCat)?.[1]||pool)));
 }
 
 function renderCompare(){
-  const q = _cmpQueue;
-  const box = document.getElementById('mbox');
-  box.style.maxWidth = '640px';
-  document.getElementById('overlay').classList.remove('h');
-
-  if(q.length === 1){
-    const f = q[0];
-    const statsHtml = foodStatsHtml(f);
-    const canEat = servingsOf(f.id) < maxServingsOf(f.id);
-    box.innerHTML = `
-      <h2>⚔ Compare</h2>
-      <div class="cmp-winner">
-        <div style="font-size:2.2rem;margin-bottom:6px">🏆</div>
-        <div style="font-size:1.25rem;font-weight:800;margin-bottom:8px">${esc(f.name)}</div>
-        <div style="font-size:12px;color:var(--muted)">${statsHtml}</div>
-      </div>
-      <div class="mactions">
-        <button class="btn btn-cancel">Close</button>
-        <button class="btn" id="btn-cmp-again">↺ Try Again</button>
-        ${canEat ? `<button class="btn pri" id="btn-cmp-eat">＋ Add to Today</button>` : ''}
-      </div>`;
-    document.getElementById('btn-cmp-again')?.addEventListener('click', openCompare);
-    document.getElementById('btn-cmp-eat')?.addEventListener('click', ()=>{ box.style.maxWidth=''; closeModal(); addServing(f.id); });
-    document.querySelector('.btn-cancel')?.addEventListener('click', ()=>{ box.style.maxWidth=''; closeModal(); });
+  const q=_cmpQueue, one=q.length===1, goals=goalsOn().filter(g=>g.type!=='range'), ranges=perCalRanges(allFoods(),goals);
+  // The card of the food list, its numbers one under the other so that two cards read across
+  const cards=q.slice(0,2).map(f=>`<div class="fc" data-cid="${esc(f.id)}">${edgeHtml(f)}<span class="fn">${esc(f.name)}${tempTag(f)}</span><span class="a-c"><b>${num(f.cal)}</b> <small>cal</small></span>${valsHtml(f,goals,ranges)}</div>`).join('');
+  openModal(`<h2>Compare foods</h2>
+    <p class="say">${one?'Your pick.':`Tap the one you would rather eat. ${q.length} left.`}</p>
+    <div class="cmp${one?' one':''}">${cards}</div>
+    <div class="mactions">${!one?'':`${servingsOf(q[0].id)<maxServingsOf(q[0].id)?'<button type="button" class="btn pri" id="btn-cmp-eat">Add to today</button>':''}<button type="button" class="btn" id="btn-cmp-again">Start again</button>`}<button type="button" class="btn btn-cancel">Close</button></div>`);
+  if(one){
+    document.getElementById('btn-cmp-again').addEventListener('click',openCompare);
+    document.getElementById('btn-cmp-eat')?.addEventListener('click',()=>{ closeModal(); addServing(q[0].id); });
     return;
   }
-
-  const [a, b] = q;
-
-  function cmpCardHtml(f){
-    const h = getHealthMetric(f);
-    const dispGoals = getDispGoals();
-    let statsLines = [`${f.cal} cal`];
-    for(const g of dispGoals){
-      const v=getMetric(f,g);
-      if(g.type==='avg_min'||g.type==='avg_max')
-        statsLines.push(`♥ ${v.toFixed(2)}`);
-      else
-        statsLines.push(`${fmtVal(v,g)}${g.unit?` ${esc(g.unit)}`:''} ${esc(g.name.toLowerCase())}`);
-    }
-    return `<div class="cmp-card" data-cid="${esc(f.id)}">
-      <div class="cmp-hbar" style="background:${healthColor(h)}"></div>
-      <div class="cmp-body">
-        <div class="cmp-name">${esc(f.name)}</div>
-        <div class="cmp-stats">${statsLines.join('<br>')}</div>
-      </div>
-    </div>`;
-  }
-
-  box.innerHTML = `
-    <h2>⚔ Compare <small style="font-size:.7em;font-weight:400;color:var(--muted)">${q.length} remaining</small></h2>
-    <div style="display:flex;gap:10px;align-items:stretch;margin-bottom:10px">
-      ${cmpCardHtml(a)}
-      <div style="display:flex;align-items:center;font-weight:800;color:var(--muted);flex-shrink:0">VS</div>
-      ${cmpCardHtml(b)}
-    </div>
-    <div style="text-align:center;font-size:11px;color:var(--muted);margin-bottom:4px">Click a card to keep it — the other is eliminated</div>
-    <div class="mactions">
-      <button class="btn btn-cancel">Close</button>
-    </div>`;
-
-  document.querySelectorAll('.cmp-card').forEach(card => {
-    card.addEventListener('click', ()=>{
-      const [front1, front2, ...rest] = _cmpQueue;
-      const winner = card.dataset.cid === front1.id ? front1 : front2;
-      _cmpQueue = [...rest, winner];
-      renderCompare();
-    });
-  });
-  document.querySelector('.btn-cancel')?.addEventListener('click', ()=>{ box.style.maxWidth=''; closeModal(); });
+  document.querySelectorAll('[data-cid]').forEach(card=>card.addEventListener('click',()=>{
+    _cmpQueue=[...q.slice(2), q.find(f=>f.id===card.dataset.cid)];
+    renderCompare();
+  }));
 }
 
-// ── Tabs / Categories modal ───────────────────
+// ── Food groups ───────────────────────────────
 function openCategoriesModal(){
-  function showList(){
-    const allF=allFoods();
-    const rows=S.categories.map((c,i)=>{
-      const cnt=allF.filter(f=>getFoodCategory(f)===c.id).length;
-      return `<div class="goal-row">
-        <div class="goal-info">
-          <span class="goal-name">${esc(c.name)}</span>
-          <span class="goal-badge">${cnt} food${cnt!==1?'s':''}</span>
-        </div>
-        <div class="goal-actions" style="gap:3px">
-          ${i>0?`<button class="btn btn-sm" data-cat-up="${i}" title="Move up">▲</button>`:'<span style="width:30px"></span>'}
-          ${i<S.categories.length-1?`<button class="btn btn-sm" data-cat-dn="${i}" title="Move down">▼</button>`:'<span style="width:30px"></span>'}
-          <button class="btn btn-sm" data-cat-ren="${i}">Rename</button>
-          ${S.categories.length>1?`<button class="btn btn-sm dng" data-cat-del="${i}">✕</button>`:''}
-        </div>
-      </div>`;
-    }).join('');
+  const foods=allFoods(), last=S.categories.length-1;
+  const move=(i,to,name,t)=>`<button type="button" class="btn btn-sm sq" data-cat="${i}" data-to="${to}" aria-label="${name}"${to<0||to>last?' disabled':''}>${t}</button>`;
+  openModal(`<h2>Food groups</h2>
+    ${S.categories.map((c,i)=>{
+      const n=foods.filter(f=>getFoodCategory(f)===c.id).length;
+      return `<div class="row"><span>${esc(c.name)}<small>${n} food${n===1?'':'s'}</small></span>${move(i,i-1,'Move up','▲')}${move(i,i+1,'Move down','▼')}<button type="button" class="btn btn-sm" data-cat-edit="${i}">Edit</button></div>`; }).join('')}
+    <button type="button" class="btn" id="btn-add-cat" style="width:100%;margin-top:12px">Add a group</button>
+    <div class="mactions"><button type="button" class="btn btn-cancel">Close</button></div>`);
+  document.querySelectorAll('[data-to]').forEach(btn=>btn.addEventListener('click',()=>{
+    const i=+btn.dataset.cat, to=+btn.dataset.to;
+    [S.categories[i],S.categories[to]]=[S.categories[to],S.categories[i]];
+    saveState(); render(); openCategoriesModal();
+  }));
+  document.querySelectorAll('[data-cat-edit]').forEach(btn=>btn.addEventListener('click',()=>openCategoryModal(+btn.dataset.catEdit)));
+  document.getElementById('btn-add-cat').addEventListener('click',()=>openCategoryModal(-1));
+}
 
-    openModal(`<h2>⊞ Tabs</h2>
-      <div class="sec-lbl">TABS</div>
-      <div style="margin-bottom:14px">${rows}</div>
-      <button class="btn pri btn-sm" id="btn-add-cat">＋ Add Tab</button>
-      <div class="mactions"><button type="button" class="btn btn-cancel">Close</button></div>`);
-
-    document.getElementById('btn-add-cat').addEventListener('click',()=>showRenameForm(-1));
-    document.querySelectorAll('[data-cat-up]').forEach(btn=>{
-      btn.addEventListener('click',()=>{
-        const i=+btn.dataset.catUp;
-        [S.categories[i-1],S.categories[i]]=[S.categories[i],S.categories[i-1]];
-        saveState(); closeModal(); showList(); render();
-      });
-    });
-    document.querySelectorAll('[data-cat-dn]').forEach(btn=>{
-      btn.addEventListener('click',()=>{
-        const i=+btn.dataset.catDn;
-        [S.categories[i],S.categories[i+1]]=[S.categories[i+1],S.categories[i]];
-        saveState(); closeModal(); showList(); render();
-      });
-    });
-    document.querySelectorAll('[data-cat-ren]').forEach(btn=>{
-      btn.addEventListener('click',()=>showRenameForm(+btn.dataset.catRen));
-    });
-    document.querySelectorAll('[data-cat-del]').forEach(btn=>{
-      btn.addEventListener('click',()=>{
-        const i=+btn.dataset.catDel;
-        const cat=S.categories[i];
-        const cnt=allFoods().filter(f=>getFoodCategory(f)===cat.id).length;
-        if(cnt>0){
-          alert(`Cannot delete "${cat.name}" — ${cnt} food${cnt!==1?'s are':' is'} in this tab. Reassign them via Edit Food first.`);
-          return;
-        }
-        if(!confirm(`Delete tab "${cat.name}"?`)) return;
-        S.categories.splice(i,1);
-        saveState(); render(); closeModal(); showList();
-      });
-    });
-  }
-
-  function showRenameForm(idx){
-    const isNew=idx===-1;
-    const cur=isNew?'':S.categories[idx].name;
-    document.getElementById('mbox').innerHTML=`
-      <h2>${isNew?'＋ Add Tab':'Rename Tab'}</h2>
-      <div class="fg"><label>Tab name</label>
-        <input type="text" id="cat-name-inp" value="${esc(cur)}" style="width:100%" placeholder="e.g. Dining Out"></div>
-      <div class="mactions">
-        <button class="btn" id="btn-cat-back">← Back</button>
-        <button class="btn pri" id="btn-cat-save">${isNew?'Add':'Save'}</button>
-      </div>`;
-    const inp=document.getElementById('cat-name-inp');
-    inp.focus(); inp.select();
-    document.getElementById('btn-cat-back').addEventListener('click',()=>{closeModal();showList();});
-    document.getElementById('btn-cat-save').addEventListener('click',()=>{
-      const name=inp.value.trim();
+function openCategoryModal(idx){
+  const cat=S.categories[idx], n=cat?allFoods().filter(f=>getFoodCategory(f)===cat.id).length:0;
+  const back=()=>{ saveState(); render(); openCategoriesModal(); };
+  openModal(`<h2>${cat?'Edit group':'Add a group'}</h2>
+    <form>
+      ${fg('Name',`<input type="text" name="name" value="${esc(cat?.name||'')}" required>`)}
+      ${!cat||S.categories.length<2?'':n?`<p class="say">To delete this group, first move its ${n===1?'food':`${n} foods`} to another one, in Edit food.</p>`
+        :'<button type="button" class="btn dng" id="btn-del-cat" style="width:100%">Delete group</button>'}
+      <div class="mactions"><button type="submit" class="btn pri">${cat?'Save':'Add'}</button><button type="button" class="btn" id="btn-cat-back">Back</button></div>
+    </form>`,
+    form=>{
+      const name=form.elements.name.value.trim();
       if(!name) return;
-      if(isNew) S.categories.push({id:'cat-'+Date.now(),name,collapsed:false});
-      else S.categories[idx].name=name;
-      saveState(); render(); closeModal(); showList();
+      if(cat) cat.name=name; else S.categories.push({id:'cat-'+Date.now(),name,collapsed:false});
+      back();
     });
-    inp.addEventListener('keydown',ev=>{if(ev.key==='Enter'){ev.preventDefault();document.getElementById('btn-cat-save').click();}});
-  }
-
-  showList();
+  document.querySelector('#mbox [name=name]').select();
+  document.getElementById('btn-cat-back').addEventListener('click',openCategoriesModal);
+  document.getElementById('btn-del-cat')?.addEventListener('click',()=>{
+    if(!confirm(`Delete the group "${cat.name}"?`)) return;
+    S.categories.splice(idx,1);
+    back();
+  });
 }
 
 // ── End Day ───────────────────────────────────
@@ -4514,7 +4168,7 @@ function aiSystemPrompt(){
 Daily goals:
 ${goalLines}
 
-Tabs (categories): ${S.categories.map(c=>`"${c.id}" = ${c.name}`).join(', ')}
+Food groups (categories): ${S.categories.map(c=>`"${c.id}" = ${c.name}`).join(', ')}
 
 Food library (per-serving values):
 ${foodLines}
@@ -4550,7 +4204,7 @@ function aiTools(){
         cal:{type:'number',description:'Calories per serving'},
         extras:{type:'object',description:'Per-serving value for each goal metric',properties:extraProps},
         permanent:{type:'boolean',description:'true = save permanently to the library; false = temporary food for today only (default)'},
-        category:{type:'string',enum:S.categories.map(c=>c.id),description:'Tab to place the food in'},
+        category:{type:'string',enum:S.categories.map(c=>c.id),description:'Food group to place the food in'},
         maxServings:{type:'integer',description:'Max servings per day the solver may use (default 2)'},
         ...vtagsProp,
       },
@@ -4741,7 +4395,7 @@ async function aiSend(text){
     }
   }catch(e){
     const em=String(e.message||e);
-    const hint=/model/i.test(em)?' — change the model in ⚙ (see platform.openai.com/docs/models).':'';
+    const hint=/model/i.test(em)?' — change the model in Setup (see platform.openai.com/docs/models).':'';
     AI.msgs.push({role:'_sys',content:'⚠ '+em+hint});
   }
   AI.busy=false; renderChatLog();
@@ -4781,17 +4435,12 @@ function renderChatLog(){
 }
 
 function openAISettingsModal(){
-  openModal(`<h2>✨ Assistant Setup</h2>
+  openModal(`<h2>Assistant setup</h2>
     <form autocomplete="off">
-      <div class="fg"><label>OpenAI API key</label>
-        <input type="password" name="key" value="${esc(aiKey())}" placeholder="sk-..." autocomplete="off"></div>
-      <div class="fg"><label>Model</label>
-        <input type="text" name="model" value="${esc(aiModel())}"></div>
-      <div class="note">The key is stored only in this browser and sent directly from your device to api.openai.com. Get one at platform.openai.com → API keys. The assistant can search the web for nutrition facts; pick a model that supports the web_search tool (any gpt-6 model does; gpt-6-luna is the cheapest).</div>
-      <div class="mactions">
-        <button type="button" class="btn btn-cancel">Cancel</button>
-        <button type="submit" class="btn pri">Save</button>
-      </div>
+      ${fg('OpenAI API key',`<input type="password" name="key" value="${esc(aiKey())}" placeholder="sk-..." autocomplete="off">`)}
+      ${fg('Model',`<input type="text" name="model" value="${esc(aiModel())}">`)}
+      <p class="say">The key is stored only in this browser and sent directly from your device to api.openai.com. Get one at platform.openai.com → API keys. The assistant can search the web for nutrition facts; pick a model that supports the web_search tool (any gpt-6 model does; gpt-6-luna is the cheapest).</p>
+      <div class="mactions"><button type="submit" class="btn pri">Save</button><button type="button" class="btn btn-cancel">Cancel</button></div>
     </form>`,
     form=>{
       const d=new FormData(form);
@@ -4806,17 +4455,13 @@ function openAISettingsModal(){
 
 function openAIModal(){
   if(!aiKey()){ openAISettingsModal(); return; }
-  openModal(`<h2 style="display:flex;align-items:center;gap:8px;margin-bottom:12px">✨ Assistant
-      <span style="margin-left:auto;display:flex;gap:6px">
-        <button type="button" class="btn btn-sm" id="btn-ai-new">New Chat</button>
-        <button type="button" class="btn btn-sm" id="btn-ai-cfg" title="API key & model">⚙</button>
-      </span></h2>
+  openModal(`<h2>Ask the assistant</h2>
     <div class="chat-log" id="chat-log"></div>
     <form class="chat-input-row" autocomplete="off">
-      <input type="text" id="chat-inp" placeholder="e.g. add a bowl of chili as a temp food" autocomplete="off">
+      <input type="text" id="chat-inp" placeholder="Add a bowl of chili, just today" aria-label="Your message" autocomplete="off">
       <button type="submit" class="btn pri" id="chat-send">Send</button>
     </form>
-    <div class="mactions"><button type="button" class="btn btn-cancel">Close</button></div>`,
+    <div class="mactions" style="grid-template-columns:repeat(3,minmax(0,1fr))"><button type="button" class="btn" id="btn-ai-new">New chat</button><button type="button" class="btn" id="btn-ai-cfg">Setup</button><button type="button" class="btn btn-cancel wide" style="grid-column:auto">Close</button></div>`,
     ()=>{
       const inp=document.getElementById('chat-inp');
       const text=inp.value.trim();
@@ -4825,7 +4470,7 @@ function openAIModal(){
       aiSend(text);
     });
   document.getElementById('btn-ai-new').addEventListener('click',()=>{if(!AI.busy){AI.msgs=[];aiForget();renderChatLog();}});
-  document.getElementById('btn-ai-cfg').addEventListener('click',()=>{closeModal();openAISettingsModal();});
+  document.getElementById('btn-ai-cfg').addEventListener('click',openAISettingsModal);
   renderChatLog();
   document.getElementById('chat-inp').focus();
 }
