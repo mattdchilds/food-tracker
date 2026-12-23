@@ -6,7 +6,7 @@ Written by `/go` sessions (`.claude/skills/go/SKILL.md`). Matthew's own queue is
 
 What waits on your eyes or a decision. Delete an entry once answered.
 
-Nothing here. (One of his to-dos waits on him, asked on his phone: d3b3.)
+Nothing here.
 
 ## Projects
 
@@ -30,7 +30,13 @@ the TEMP mark and one-tap delete of a temporary food (to-do 5ca8), phone width f
 Candidate free-time work, one line each.
 
 - Proposal: a Keep button in ✎ Edit of a temporary food, to make it permanent. Today it has to be typed in again.
-- A tap on a food while the exact check runs is dropped without a word (`addServing`, up to about 2 s after each tap): queue it or show it.
+- Seen in the bug check of 2026-12-23, reproduced, not mended: a linked library file (PC) loses an edit when the page closes within a second of it, because
+  the older file is loaded over localStorage at the next launch (a "newer than the file" flag would do).
+- Same check: 📚 Open Library File on a JSON that is no library overwrites that file (`pickLibFile` lacks the test `importLibraryJSON` has). After a lapsed permission
+  `saveLibraryToFile` returns before the banner that `CLAUDE.md`, Persistence, promises.
+- Same check: `sw.js` shows and keeps a 503 page of GitHub's as the app, also offline afterwards; take only an ok answer, else the cached app.
+- Same check: archiving a food eaten today takes it off today's plate, calories and all, without a word; so does Delete, which has no undo either. He would notice a change: a proposal.
+- Same check: a goal of his own of type Range is judged by calories, whatever it is named (every `range` in the code means calories). Take the type off the list for new goals.
 - Neither the export nor the PC copy holds `HIST` (the past days behind the week strip) or today's plate, so a reinstall starts the week empty. `libraryData()` is the one place to add it.
 - Launch starts the bars' sweep twice: INIT calls `startIncFeasCompute()` directly and again after `initLibFile()`, which cancels the first run. Harmless, a little wasted work; the second is only needed when the file changed something.
 - `node tools/body-sim.js` takes over a minute; its rows are independent runs and could go to worker threads. The rows share nothing but the `hist` totals.
@@ -41,6 +47,17 @@ Candidate free-time work, one line each.
 ## Done and dead ends
 
 Newest first: date, item, what came of it.
+
+- **2026-12-23: Check, bugs: the one page screen and everything that saves.** Five mended, each made to happen on the old build first:
+  (1) the app open twice (installed and in a tab): a save in one put its old copy over the other's, so a new food and a weigh-in were gone, and at midnight
+  a whole day read 0 calories; (2) a full storage dropped every save without a word; (3) a tap while the check ran was dropped (three foods tapped at once, one
+  landed); (4) a date that came by twice (day ended early twice, clock back over midnight) lost its second slate, the whole real day after a double
+  End the day; (5) a connection cut after the assistant had added a food left the chat refusing every message. How each works now is in `CLAUDE.md`.
+  Proof, headless Chrome with his library of 2026-12-19 and the real solver: the same five cases on the edit keep everything; 23 more checks (two windows
+  come to rest and agree on a day that needs steps, storage cleared under an open window, midnight while full, taps behind a dialog, Reset, every menu
+  dialog, sheet, exercise, sleep and undo at 360 and 412 px, no page errors); `node tools/body-sim.js` OK. The assistant was a stand-in that refuses as
+  OpenAI's server does, not the real one. Not seen on his phone. What else was found is on the Menu.
+  Also d3b3: his answer was that it seems to work, and the PC holds a copy of the same day.
 
 - **2026-12-23 — to-do 4f30, the app has the one page look he chose.** Three planned steps in one, since the try-out's code carried all of them: the
   screen, the sheet behind ⋯, and exercise, sleep and week in their new places. Foods start 291 px down with two foods eaten (the old

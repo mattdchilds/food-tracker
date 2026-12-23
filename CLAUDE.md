@@ -119,6 +119,7 @@ and `render()` only fills the boxes around it, so a solver answer never takes a 
 `goalInfo(g, st)` is a goal against the day, in numbers, words and tone; use it wherever a goal is shown. A button names its
 action in `data-act` and one listener looks it up in `ACT`; a card is `data-food`. **Nothing may live in a hover text alone:**
 a phone has none. `autoRelax()`/`autoUnrelax()` wait while a dialog is open, so `closeModal()` ends with a `render()`.
+A tap made while the exact check runs is kept in `_waiting`, named in the banner, and taken as a fresh tap when the check is done (`nextTap`).
 
 ## The card colour bar
 
@@ -292,7 +293,8 @@ open past midnight carried yesterday's food into the new day.
 `rolloverIfNeeded()` compares `S.dayDate` to `todayStr()` and swaps slates; it
 runs at the top of `render()`, on `visibilitychange`/`focus`/`pageshow`, and
 once a minute. `finalizeHistory()` deletes a day key once it's folded into
-`HIST`.
+`HIST`. A date can come by twice (ended early twice, a flight west over
+midnight): the second slate's food is added to that date's record.
 
 **End the day** (menu) is the manual boundary: it writes
 `lk('dayShift') = {from: realDate, to: nextDate}` and `todayStr()` returns `to`
@@ -329,6 +331,13 @@ edit instead of dropping it.
 - **localStorage** is the source of truth (`mpv7_` prefix via `lk()`): library
   (goals/overrides/custom/categories), per-day state (`day_YYYY-MM-DD`), `hist`, `body`,
   `precomp`.
+- **Two windows share it** (the installed app and a browser tab), and `saveState()` writes everything a window holds.
+  So every change of a key in `MARKED` leaves a new `mark`, and a window that finds a mark it does not know
+  (`isBehind`) loads before it does anything else: `rolloverIfNeeded()`, on a return to the app, each minute, each
+  `render()`, and 100 ms after the other's save. A new key that holds data belongs in `MARKED`; write through `LS.set`.
+- **A save can fail** (no room: all of the user's Pages apps share one 5 MB). `LS.set` returns false, drops the cached
+  plans to make room, and what still fails is in `_unsaved`, which puts "Not saved" in the notices. Delete an old
+  copy only after `LS.set` of the new one said true.
 - **IndexedDB** (`mpv7-lib`) stores only the File System Access handle.
 - `initPersistentStorage()` requests `navigator.storage.persist()` once at
   launch. Since localStorage *is* the data, this — not the linked file — is what
@@ -368,7 +377,8 @@ edit instead of dropping it.
 
 ## AI assistant
 
-OpenAI Responses API, key + model in localStorage, `prevId` chains turns.
+OpenAI Responses API, key + model in localStorage, `prevId` chains turns. `AI.owed` holds tool results the server
+has not had yet (a connection cut off halfway): it refuses every message until they come, so they go with the next.
 Tools: `web_search`, `add_food`, `update_foods`, and `set_food_tags` (only when
 variety is on). The system prompt embeds the enabled goals, the whole library,
 and what's been eaten.

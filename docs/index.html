@@ -923,11 +923,32 @@ function pushSweep(d) {
 // ═══════════════════════════════════════════════
 const LS = {
   get(k,d){try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch{return d}},
-  set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}},
+  // False when the browser did not take it: full, or blocked. The cached plans
+  // make room first, they can be worked out again. What stays out is in _unsaved.
+  set(k,v){
+    const s=JSON.stringify(v), put=()=>{ if(localStorage.getItem(k)!==s){ localStorage.setItem(k,s); if(MARKED.test(k)) leaveMark(); } };
+    try{ put(); }
+    catch{
+      this.del(lk('precomp'));
+      if(k===lk('precomp')) return false;
+      try{ put(); }catch{ _unsaved.add(k); return false; }
+    }
+    _unsaved.delete(k); return true;
+  },
   del(k){try{localStorage.removeItem(k)}catch{}},
 };
 const PFX = 'mpv7_';
 function lk(k){return PFX+k;}
+const _unsaved = new Set(); // keys whose last save failed: renderNotices says so
+// The installed app and a browser tab share one storage, and a save writes
+// everything a window holds, so one that is behind would put its old copy over
+// what the other just saved. Each change of the data leaves a new mark; a window
+// that finds a mark it does not know loads first (rolloverIfNeeded).
+const MARKED = /^mpv7_(goals|overrides|custom|exPresets|categories|sort|body|hist|week_reset|dayShift|day_.*)$/;
+let _mark = null;
+function leaveMark(){ const m=JSON.stringify(Date.now()+'-'+Math.random()); try{ localStorage.setItem(lk('mark'),m); _mark=JSON.parse(m); }catch{} }
+// No mark at all is a storage somebody cleared: this window may hold the last copy, and keeps it
+function isBehind(){ const m=LS.get(lk('mark'),null); return m!==null&&m!==_mark; }
 // Dates are LOCAL calendar days (the old UTC keys flipped the day mid-evening
 // in western time zones). addDays works on the 'YYYY-MM-DD' string in UTC so
 // DST never shifts a date.
@@ -1193,6 +1214,12 @@ document.addEventListener('visibilitychange',()=>{
 window.addEventListener('focus',()=>{ if(rolloverIfNeeded()) render(); });
 window.addEventListener('pageshow',()=>{ if(rolloverIfNeeded()) render(); });
 setInterval(()=>{ if(rolloverIfNeeded()) render(); }, 60000);
+// Another window saved while this one is in view too. The wait lets it finish: a save is several writes.
+let _behindTimer=null;
+window.addEventListener('storage',ev=>{
+  if(ev.key!==lk('mark')||document.visibilityState!=='visible') return;
+  clearTimeout(_behindTimer); _behindTimer=setTimeout(()=>{ if(rolloverIfNeeded()) render(); },100);
+});
 async function writeLibraryFile(){
   if(!_libFileHandle){
     // A linked-but-lapsed file plus an actual change to write: this, not launch,
@@ -1304,6 +1331,7 @@ function importLibraryJSON(){
 }
 
 function loadState(){
+  _mark = LS.get(lk('mark'), null);
   // Library: goals + overrides + custom from localStorage (fast sync load; may be overridden by file)
   const saved = LS.get(lk('goals'), null);
   S.goals = Array.isArray(saved) ? mergeGoals(saved) : DEF_GOALS.map(g=>({...g}));
@@ -1322,7 +1350,7 @@ function loadState(){
   const savedCats    = LS.get(lk('categories'), null);
   S.categories       = Array.isArray(savedCats) ? savedCats : DEF_CATEGORIES.map(c=>({...c}));
   S.sort             = LS.get(lk('sort'), 'name');
-  S.body             = normBody(LS.get(lk('body'), null));
+  S.body             = normBody(LS.get(lk('body'), null)); _bodyEst=null;
   // One-time: the sleep snack shipped as 300 and was saved with the profile; the
   // user's answer was 200 (to-do 779e). A size typed since is left alone.
   if(!LS.get(lk('snack_200'), false)){
@@ -1349,7 +1377,7 @@ function loadDayState(){
     const re = new RegExp('^'+PFX+'day_(\\d{4}-\\d{2}-\\d{2})$');
     const keys=[]; try{ for(let i=0;i<localStorage.length;i++) keys.push(localStorage.key(i)); }catch{}
     const future = keys.map(k=>k&&k.match(re)).filter(m=>m&&m[1]>today).map(m=>m[1]).sort();
-    if(future.length){ LS.set(dayKeyFor(today), LS.get(dayKeyFor(future[0]),{})); for(const d of future) LS.del(dayKeyFor(d)); }
+    if(future.length&&LS.set(dayKeyFor(today), LS.get(dayKeyFor(future[0]),{}))) for(const d of future) LS.del(dayKeyFor(d));
   }
   const day   = LS.get(dayKeyFor(today), {servings:{}, exCals:0, excluded:{}, trackingMode:false});
   S.dayDate      = today;
@@ -1363,15 +1391,18 @@ function loadDayState(){
 
 // Called from render() and whenever the app regains the foreground: if the
 // calendar (or an "End day") moved on while the state was loaded, park the old
-// day under its own key and start the new one fresh. Returns true on a switch.
+// day under its own key and start the new one fresh. A window that is behind
+// (isBehind) loads what the other one saved instead. Returns true on a switch.
 function rolloverIfNeeded(){
-  if(!S.dayDate || S.dayDate===todayStr()) return false;
-  saveDayState();                 // old day, under its own key
+  if(!S.dayDate) return false;
+  const behind=isBehind();
+  if(!behind && S.dayDate===todayStr()) return false;
+  if(!behind) saveDayState();     // old day, under its own key
   cancelIncFeas(); cancelRelaxSearch();
   S.incFeas=null; _autoRelaxHash=null; _autoUnrelaxHash=null;
-  loadDayState();
+  if(behind){ loadState(); document.getElementById('sort-sel').value=S.sort||'name'; }
+  else { _waiting=[]; loadDayState(); _histDay=null; ensureHistory(); }   // folds the finished day into HIST
   document.getElementById('ex-input').value=S.exCals||'';
-  _histDay=null; ensureHistory();   // folds the finished day into HIST
   applyAutoGoal();                  // after the fold: yesterday's calories feed today's goal
   startIncFeasCompute();
   return true;
@@ -1379,6 +1410,7 @@ function rolloverIfNeeded(){
 
 function saveState(){
   _trailCache = null; // library/goal edits can re-price past days
+  _unsaved.clear();   // everything is written again below
   // Always keep localStorage in sync as a fast backup
   LS.set(lk('goals'),      S.goals);
   LS.set(lk('overrides'),  S.overrides);
@@ -1586,13 +1618,16 @@ function ensureHistory(){
   finalizeHistory();
 }
 
-// Turn every past mpv7_day_* key not yet in HIST into a finalized record.
+// Turn every past mpv7_day_* key into a finalized record. A date can come by
+// twice (the day ended early twice, a flight west over midnight): what was eaten
+// under it the second time is added to the first.
 // completionPct is frozen at finalization; raw servings/temp are kept so
 // weekly budgets can re-price the day against the current library.
 function finalizeHistory(){
   const today = todayStr();
   const re = new RegExp('^'+PFX+'day_(\\d{4}-\\d{2}-\\d{2})$');
   let changed = false;
+  const next = {...HIST}, folded = [];
   const keys = [];
   try{ for(let i=0;i<localStorage.length;i++) keys.push(localStorage.key(i)); }catch{}
   for(const k of keys){
@@ -1600,22 +1635,31 @@ function finalizeHistory(){
     if(!m) continue;
     const date = m[1];
     if(date >= today) continue;
-    const day = LS.get(k, null);
-    LS.del(k); // folded once; a stale key would otherwise shadow HIST forever
-    if(HIST[date] || !day || typeof day !== 'object') continue;
-    HIST[date] = {
-      servings: day.servings || {},
-      temp: Array.isArray(day.temp) ? day.temp : [],
-      exCals: day.exCals || 0,
-      calGoal: day.calGoal || 0,
-      relaxScore: day.relaxSteps ? totalSteps(day.relaxSteps) : (day.relaxScore || 0), // older keys stored a high-water mark
-      completionPct: completionPctFor(day),
+    const day = LS.get(k, null), was = HIST[date];
+    folded.push(k);
+    if(!day || typeof day !== 'object') continue;
+    const servings = {...(day.servings||{})};
+    if(was) for(const [id,n] of Object.entries(was.servings||{})) servings[id] = (servings[id]||0)+n;
+    const rec = {
+      servings,
+      temp: [...(was?.temp||[]), ...(Array.isArray(day.temp) ? day.temp : [])],
+      exCals: (day.exCals||0) + (was?.exCals||0),
+      calGoal: day.calGoal || was?.calGoal || 0,
     };
+    next[date] = {...rec,
+      relaxScore: Math.max(was?.relaxScore||0, day.relaxSteps ? totalSteps(day.relaxSteps) : (day.relaxScore||0)), // older keys stored a high-water mark
+      completionPct: completionPctFor({...rec, relaxSteps: day.relaxSteps}),
+    };
+    if(was && S.body?.days[date]) delete S.body.days[date].r; // syncBodyDays freezes it again
     changed = true;
   }
   const cutoff = dateStrDaysAgo(HIST_KEEP);
-  for(const d of Object.keys(HIST)) if(d < cutoff){ delete HIST[d]; changed = true; }
-  if(changed){ _trailCache = null; LS.set(lk('hist'), HIST); }
+  for(const d of Object.keys(next)) if(d < cutoff){ delete next[d]; changed = true; }
+  if(changed){
+    if(!LS.set(lk('hist'), next)){ _histDay = null; return; } // no room: the days keep their own keys until there is
+    HIST = next; _trailCache = null;
+  }
+  for(const k of folded) LS.del(k);
   syncBodyDays();   // freeze each finished day's calories for the weight model
 }
 
@@ -2824,6 +2868,7 @@ function render(){
   renderPlate();
   renderFoods(feas);
   fillSheetSay();
+  nextTap();
 }
 
 const num=n=>Number(n).toLocaleString();
@@ -2921,7 +2966,8 @@ function renderNotices(){
     return g.type==='range'?`${esc(shortName(g))} within ${fmtBig(r.range,g)} (was ${fmtBig(g.range,g)})`
       :`${esc(shortName(g))} ${fmtBig(r.threshold,g)} (was ${fmtBig(baseThr(g),g)})`; }).join(', ');
   document.getElementById('notices').innerHTML=
-    (S.trackingMode?'<div class="note2 info"><span>Only tracking: planning is paused, any food can be added.</span><button data-act="plan">Plan again</button></div>':'')
+    (_unsaved.size?'<div class="note2"><span><b>Not saved.</b> This browser has no room left for the app’s data: what you change now is gone when the app closes. Library can export a copy.</span><button data-act="library">Library</button></div>':'')
+    +(S.trackingMode?'<div class="note2 info"><span>Only tracking: planning is paused, any food can be added.</span><button data-act="plan">Plan again</button></div>':'')
     +(n?`<div class="note2${relaxTone(n)?'':' few'}"><span><b>${n} step${n===1?'':'s'} loosened today.</b> ${what}</span><button data-act="restore">Restore</button></div>`:'');
 }
 
@@ -2981,7 +3027,8 @@ function renderBanner(st){
   if((S.incFeas&&S.incFeas.hash!==h)||(S.restrict&&S.restrict.hash!==h)) startIncFeasCompute();
   if(_incComputing){
     banner.className='computing';
-    banner.textContent='Checking what still fits…';
+    const f=getFoodById(_waiting[0]);
+    banner.textContent=f?`Checking what still fits, then adding ${f.name}${_waiting.length>1?` and ${_waiting.length-1} more`:''}…`:'Checking what still fits…';
     return;
   }
   // No valid completion exists from here → relax the goals automatically
@@ -3502,8 +3549,18 @@ function forceAddServing(id){
   saveState(); render();
 }
 
+// Taps that came while the exact check was still running, in order. Each is
+// taken as a fresh tap once the day before it has settled, so one that no longer
+// fits asks like any other. render() calls nextTap().
+let _waiting=[];
+function nextTap(){
+  if(!_waiting.length||_incComputing||!document.getElementById('overlay').classList.contains('h')) return;
+  if(_relaxSearchTok&&S.incFeas?.count===0) return; // autoRelax() is at it, and renders when done
+  tapFood(_waiting.shift());
+}
 function addServing(id){
-  if(!S.trackingMode&&_incComputing&&hasEaten()) return; // block until exact feasibility is confirmed (not needed in tracking mode, nor for the first food)
+  // wait until exact feasibility is confirmed (not needed in tracking mode, nor for the first food)
+  if(!S.trackingMode&&_incComputing&&hasEaten()){ _waiting.push(id); render(); return; }
   const nc=(servingsOf(id)||0)+1; S.servings[id]=nc;
   startIncFeasCompute();
   saveState(); render();
@@ -4357,7 +4414,7 @@ function endDayNow(){
 // ── Reset Day ─────────────────────────────────
 function resetDay(){
   if(!confirm('Clear all eaten foods for today?')) return;
-  S.servings={}; S.exCals=0; S.temp=[]; S.excluded={}; S.trackingMode=false; S.relaxSteps={};
+  S.servings={}; S.exCals=0; S.temp=[]; S.excluded={}; S.trackingMode=false; S.relaxSteps={}; _waiting=[];
   cancelIncFeas();
   S.incFeas=null;
   document.getElementById('ex-input').value='';
@@ -4370,8 +4427,10 @@ function resetDay(){
 const AI = {
   msgs: [],     // display transcript only; the server keeps context via previous_response_id
   prevId: null, // last response id — chains rounds & turns in the Responses API
+  owed: [],     // tool results the server has not had yet: it refuses every message until it gets them
   busy: false,
 };
+function aiForget(){ AI.prevId=null; AI.owed=[]; } // the next message starts a new thread on the server
 function aiKey(){ return LS.get(lk('ai_key'),''); }
 const AI_DEFAULT_MODEL='gpt-6.1-terra';
 // OpenAI shut these down (gpt-5-mini: 2026-12-11). The setup form saves the
@@ -4381,7 +4440,7 @@ const AI_RETIRED_MODELS={'gpt-5-mini':'gpt-6.1-terra','gpt-5-mini-2025-08-07':'g
 function aiModel(){
   const m=LS.get(lk('ai_model'),AI_DEFAULT_MODEL);
   const r=AI_RETIRED_MODELS[m];
-  if(r){ LS.set(lk('ai_model'),r); AI.prevId=null; return r; } // old thread can't hop models
+  if(r){ LS.set(lk('ai_model'),r); aiForget(); return r; } // old thread can't hop models
   return m;
 }
 
@@ -4642,9 +4701,10 @@ async function aiSend(text){
   try{
     // Responses API: server threads the conversation via previous_response_id,
     // so each round only sends the new items (user msg, then tool outputs).
-    let input=[{role:'user',content:text}];
+    const model=aiModel(); // first: it forgets a thread whose model is gone
+    let input=[...AI.owed,{role:'user',content:text}];
     for(let round=0; round<6; round++){
-      const body={model:aiModel(),instructions:aiSystemPrompt(),input,tools:aiTools()};
+      const body={model,instructions:aiSystemPrompt(),input,tools:aiTools()};
       if(AI.prevId) body.previous_response_id=AI.prevId;
       const res=await fetch('https://api.openai.com/v1/responses',{
         method:'POST',
@@ -4657,7 +4717,7 @@ async function aiSend(text){
         throw new Error(em);
       }
       const data=await res.json();
-      AI.prevId=data.id;
+      AI.prevId=data.id; AI.owed=[];
       const outs=[];
       for(const item of data.output||[]){
         if(item.type==='message'){
@@ -4677,7 +4737,7 @@ async function aiSend(text){
       }
       renderChatLog();
       if(!outs.length) break;
-      input=outs; // let the model see tool results and respond
+      input=AI.owed=outs; // let the model see tool results and respond
     }
   }catch(e){
     const em=String(e.message||e);
@@ -4738,7 +4798,7 @@ function openAISettingsModal(){
       const oldModel=aiModel();
       LS.set(lk('ai_key'),String(d.get('key')||'').trim());
       LS.set(lk('ai_model'),String(d.get('model')||'').trim()||AI_DEFAULT_MODEL);
-      if(aiModel()!==oldModel){ AI.msgs=[]; AI.prevId=null; } // server thread can't hop models
+      if(aiModel()!==oldModel){ AI.msgs=[]; aiForget(); } // server thread can't hop models
       closeModal();
       if(aiKey()) openAIModal();
     });
@@ -4764,7 +4824,7 @@ function openAIModal(){
       inp.value='';
       aiSend(text);
     });
-  document.getElementById('btn-ai-new').addEventListener('click',()=>{if(!AI.busy){AI.msgs=[];AI.prevId=null;renderChatLog();}});
+  document.getElementById('btn-ai-new').addEventListener('click',()=>{if(!AI.busy){AI.msgs=[];aiForget();renderChatLog();}});
   document.getElementById('btn-ai-cfg').addEventListener('click',()=>{closeModal();openAISettingsModal();});
   renderChatLog();
   document.getElementById('chat-inp').focus();
