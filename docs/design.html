@@ -285,7 +285,7 @@ function weekDays(){
   for(const d of days) h+=`<span class="${d.today?'t':''}"><b class="rx${relaxTone(d.score)}">${d.score}</b>${d.today?'Today':new Date(d.date+'T12:00:00').toLocaleDateString(undefined,{weekday:'short'})}</span>`;
   return `<div class="days">${h}</div>`;
 }
-const weekSay=()=>{ const n=Math.round(weekRelaxAvg()*10)/10; return `Each number is how many steps you loosened your goals that day: 0 is a perfect day. Average ${n}.`; };
+const weekSay=()=>{ const n=Math.round(weekRelaxAvg()*10)/10; return `Each number is how many steps you loosened your goals that day: up to ${FEW_STEPS} is normal. Average ${n}.`; };
 
 // ── Every action in one list ──
 const est=()=>bodyEstimate();

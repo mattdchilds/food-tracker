@@ -12,8 +12,8 @@ Nothing here. (Three of his to-dos wait on him, asked on his phone: d3b3, b5f6, 
 
 ### Design refresh (to-do 4f30)
 "The UI is getting cluttered, and hides some info. Time for a high level design refresh" (2026-12-21)
-**Fixed:** what a tap does (add, or the loosen-goals dialog with the same +N as the card), the score with 0 as a
-perfect day, the coloured edge and what it means, every button that exists today still reachable, phone width first.
+**Fixed:** what a tap does (add, or the loosen-goals dialog with the same +N as the card), the score, where up to 3
+steps is a normal day and not a warning (to-do e0eb), the coloured edge and what it means, every button that exists today still reachable, phone width first.
 **The try-outs:** `docs/design.html`, opened by the toolbar's 🎨 New looks. It loads the real `index.html` into itself and
 replaces only `render()`, so it shows his own library and day with the real solver; storage is read-only there. A One page
 (today's screen with a short top and all numbers on each card), B Pages (Today, Foods, Week, More at the bottom), C Table
@@ -44,6 +44,18 @@ Candidate free-time work, one line each.
 ## Done and dead ends
 
 Newest first: date, item, what came of it.
+
+- **2026-12-22 — to-do e0eb, the goals follow his weight and the day's calories after all.** His answer to the entry on 6b89
+  below: worth doing even if stricter, a few steps a day is normal. Protein is 1.5 g per kg of the weight the day started with,
+  fiber 14 g and saturated fat 11 g per 1,000 cal of target plus exercise, sodium at most 2,300 mg; how it works is in `CLAUDE.md`,
+  Core model. ⚙ Goals, Edit has "Goes by" (one number, body weight, the day's calories) for any minimum or maximum. Up to 3 steps now
+  reads green, 4 to 6 amber, 7 on red, and the banner under the header is grey up to 3. Why 3: 72 random unplanned plates of his foods
+  need 4.2 steps on average with the new goals, 3.5 with the old (81 plates), nearly all sodium, then protein.
+  Proof, headless Chrome with his library of 2026-12-19 and the real solver: on an empty plate 33, 33, 31 and 29 of 37 foods fit
+  with 0, 300, 500 and 800 cal of exercise (old: 34, 37, 34, 32); every +N on a card has a finished day behind it, and tapping one
+  gives that score; 6 plates left half eaten by the old build settle to a day that can finish; a weigh-in after eating leaves protein alone
+  until the next day; old saved goals and old library files move over once, a number he types later stays; a past day is judged by its own
+  calories; the dialog at 360 and 412 px. `node tools/body-sim.js` still OK. Not seen on the phone.
 
 - **2026-12-21 — to-do 6b89, should goals follow weight or today's calories? Answered; nothing changed in the app.**
   By nutrient: protein goes by body weight (1.2 to 1.6 g per kg, the 2025-2030 US guidelines); fiber (14 g per 1,000 cal)

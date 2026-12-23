@@ -162,6 +162,7 @@ select:disabled{opacity:.6;cursor:not-allowed}
 .tracking-mode-banner.show{display:flex}
 .relax-banner{display:none;align-items:center;gap:8px;padding:8px 20px;font-size:12px;font-weight:600;border-bottom:2px solid var(--warn);background:var(--warn-lt);color:var(--warn);flex-wrap:wrap}
 .relax-banner.show{display:flex}
+.relax-banner.few{border-bottom:1px solid var(--border);background:none;color:var(--muted)}
 #eaten-sec{max-width:1400px;margin:0 auto;padding:0 16px 28px}
 #eaten-sec h2{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-bottom:8px}
 .eaten-list{display:flex;flex-wrap:wrap;gap:6px}
@@ -324,7 +325,8 @@ const BASE_FOODS = [
 // ═══════════════════════════════════════════════
 const DEF_GOALS = [
   {id:'cal',    name:'Calories',     unit:'cal', type:'range',     goal:1900, range:50,    default:0,   builtin:true, relaxStep:50},
-  {id:'pro',    name:'Protein',      unit:'g',   type:'min',       threshold:80,            default:0,   builtin:true},
+  // per/rate: the goal follows the day instead of being one number (see baseThr).
+  {id:'pro',    name:'Protein',      unit:'g',   type:'min',       threshold:80,            default:0,   builtin:true, per:'weight', rate:1.5},
   {id:'health', name:'Health Score', unit:'',    type:'avg_min',   threshold:0.6,           default:0.5, builtin:true},
   // Sugar Equivalent: a daily ceiling on weighted sweetener points, not grams.
   // Each sweetener counts as the grams of sugar it stands in for times a
@@ -361,7 +363,7 @@ const DEF_CATEGORIES = [
 //  STATE
 // ═══════════════════════════════════════════════
 let S = {
-  goals:            [],  // [{id,name,unit,type,goal?,range?,threshold?,default,builtin,enabled?}] — enabled===false means off; undefined = on
+  goals:            [],  // [{id,name,unit,type,goal?,range?,threshold?,per?,rate?,default,builtin,enabled?}] — enabled===false means off; undefined = on
   exercisePresets:  [],  // [{id,name,cal}] — editable activity presets
   categories:       [],  // [{id,name,collapsed}] — display tabs
   sort:             'name', // active sort key
@@ -1126,6 +1128,17 @@ async function loadLibraryFromFile(){
   if(data) applyLibrary(data);
 }
 
+// What the guidelines hang each of the user's added goals on (his ask, to-do
+// e0eb): fiber 14 g and saturated fat 11 g (a tenth of the calories) per 1,000
+// cal, sodium one limit for every adult. Handed once to a goal saved before
+// `per` existed; from then on ⚙ Goals decides (per:'' = one number).
+function guideGoal(g){
+  if(g.per!==undefined) return g;
+  if(g.id==='fiber'&&g.type==='min')  return {...g, per:'cal', rate:14};
+  if(g.id==='satfat'&&g.type==='max') return {...g, per:'cal', rate:11};
+  if(g.id==='sodium'&&g.type==='max') return {...g, per:'', threshold:Math.min(g.threshold,2300)};
+  return g;
+}
 function mergeGoals(saved){
   const merged=DEF_GOALS.map(def=>{
     const sv=saved.find(g=>g.id===def.id);
@@ -1142,7 +1155,7 @@ function mergeGoals(saved){
     }
     return d;
   });
-  return [...merged,...saved.filter(g=>!g.builtin)];
+  return [...merged,...saved.filter(g=>!g.builtin).map(guideGoal)];
 }
 
 function applyLibrary(data){
@@ -1683,9 +1696,10 @@ function completionPctFor(day){
     }
   }
   const netCal = rawCal - (day.exCals||0);
+  const calDay = (day.calGoal||dayCal(0)) + (day.exCals||0);
   let tot = 0;
   for(const g of goals){
-    const rg = applySteps(g, steps[g.id]||0); // that day's relaxed goal
+    const rg = applySteps(g, steps[g.id]||0, calDay); // that day's relaxed goal
     let c;
     if(g.type==='range'){
       const goal = rg.goal || 1;
@@ -1719,7 +1733,7 @@ function weekWindowDates(){
 }
 
 // The window's days oldest→newest (today last), each with the relaxation steps
-// that day took. The score is per-day: 0 is a perfect day, and the week is read
+// that day took. The score is per-day (a few is normal, see relaxTone), and the week is read
 // as the rolling average of these, not as a running total (a total only grows,
 // so it says nothing about whether the days are getting better).
 function weekRelaxDays(){
@@ -1746,9 +1760,12 @@ function weekRelaxScore(){
   return weekRelaxDays().reduce((n,d)=>n+d.score,0);
 }
 
-// Shared ladder for the day pips and the average chip: a perfect day is green,
-// the expected one-or-two-goal day is amber, and three-plus stands out.
-function relaxTone(n){ return n<=0 ? 0 : n<=2 ? 1 : 2; }
+// Shared ladder for the day pips, the average, today's chip and banner, and the
+// +N on cards. The goals are set strict on purpose, so a day that ends a few
+// steps up is a normal day (the user's words, to-do e0eb) and reads green;
+// twice that is amber, beyond it red.
+const FEW_STEPS = 3;
+function relaxTone(n){ return n<=FEW_STEPS ? 0 : n<=2*FEW_STEPS ? 1 : 2; }
 
 function histSpend(rec, g){
   const foods = histFoodMap(rec.temp);
@@ -1890,7 +1907,7 @@ function varietyWorkerCtx(goals){
 const BODY = {LB_CAL:3500, SD_SCALE:2, SD_LOG:200, SD_NOLOG:500, SD_PRIOR:250, SD_DRIFT:8,
               HABIT:0.15, HABIT_DAYS:14, LOGGED:0.45, SLEW:20, KEEP:365, CHART_DAYS:120};
 const BODY_DEF = {on:false, heightIn:0, age:0, sex:'m', activity:1.25, rate:1.25, floor:1500, snack:200,
-                  weights:[], days:{}, goal:0, goalDate:'', band:null};
+                  weights:[], days:{}, goal:0, goalDate:'', band:null, wt:0, wtDate:''};
 function normBody(b){
   const o={...BODY_DEF, ...(b&&typeof b==='object'?b:{})};
   o.weights=(Array.isArray(o.weights)?o.weights:[]).filter(m=>m&&m.d&&m.lb>0).sort((x,y)=>x.d<y.d?-1:1);
@@ -2014,12 +2031,17 @@ function bodyEstimate(){
 // instead of yanking it, and a weigh-in logged mid-day can't strand food
 // already eaten (callers pass recalc only while nothing is eaten). A profile
 // save clears goal/goalDate/band first, which makes the next call a clean jump.
+// The weight that per-weight goals (protein) go by, `wt`, is settled by the same
+// rule, whether or not the calorie target is automatic.
 // Safe to call any time: it re-asserts today's value (the library file may
 // carry an older one). Returns true when the calorie goal changed.
 function applyAutoGoal(recalc){
-  const b=S.body, g=S.goals.find(x=>x.id==='cal');
+  const b=S.body, g=S.goals.find(x=>x.id==='cal'), today=todayStr();
+  if(b&&(recalc||!b.wt||b.wtDate!==today)){
+    const est=bodyEstimate();
+    if(est){ b.wt=Math.round(est.w*10)/10; b.wtDate=today; LS.set(lk('body'),b); }
+  }
   if(!b||!b.on||!g) return false;
-  const today=todayStr();
   if(b.goalDate!==today){
     const n=b.goalDate ? Math.max(1, Math.round((Date.parse(today)-Date.parse(b.goalDate))/864e5)) : 0;
     b.band=(b.goal&&n) ? [b.goal-BODY.SLEW*n, b.goal+BODY.SLEW*n] : null;
@@ -2194,7 +2216,7 @@ function openBodyModal(){
         activity:n('activity')||BODY_DEF.activity, rate:n('rate'),
         floor:Math.max(0,n('floor')), snack:Math.max(0,n('snack'))||BODY_DEF.snack});
       takeWeight();                          // a weigh-in typed but not yet logged goes in with the save
-      b.goal=0; b.goalDate=''; b.band=null;  // settings changed: the target jumps straight to the new estimate
+      b.goal=0; b.goalDate=b.wtDate=''; b.band=null;  // settings changed: the target jumps straight to the new estimate
       saveBody();
       if(applyAutoGoal()) startIncFeasCompute();
       saveState(); render(); openBodyModal();
@@ -2432,7 +2454,7 @@ function fillPush(el){
   if(!p||(p.atLeast&&p.n<1)) return; // nothing known yet: the badge stays empty (hidden)
   const n=p.n;
   el.textContent=p.atLeast?'≥'+n:signed(n);
-  el.className='push rx'+relaxTone(n);
+  el.className='push rx'+(n<1?0:relaxTone(totalSteps(S.relaxSteps)+n)); // the day it would make
   el.title=p.atLeast
     ? `Adding this costs at least ${n} relaxation step${n===1?'':'s'} (too many combinations to pin down exactly)`
     : `Adding this moves today's score by ${signed(n)}: `+Object.entries(stepChanges(p.steps)).map(([gid,v])=>{
@@ -2832,7 +2854,7 @@ function getDispGoals(){
 function maxShareColor(f, v, g, ppcRange){
   const cap=ppcRange&&ppcRange.caps&&ppcRange.caps[g.id];
   if(cap>0&&f.cal>0) return healthColor(Math.max(0, 1 - (v/f.cal)/cap));
-  const thr=g.threshold;
+  const thr=baseThr(g);
   if(!(thr>0)) return healthColor(0.5);
   return healthColor(Math.max(0, 1 - v/(thr*.75)));
 }
@@ -2862,7 +2884,7 @@ function foodStatsHtml(f, {names=false, ppcRange=null}={}){
         // The sugar goal gets an icon instead of its unit, like ♥ for health,
         // so three stats still fit on a phone-width card.
         const txt=g.id==='sugar' ? `🍬${fmtVal(v,g)}` : `${fmtVal(v,g)}${unit}`;
-        html+=` &nbsp; <span style="color:${maxShareColor(f,v,g,ppcRange)};font-weight:700" title="${esc(g.name)}: ${fmtVal(v,g)} of ${fmtVal(g.threshold,g)} a day">${txt}</span>${names?` ${esc(g.name.toLowerCase())}`:''}`;
+        html+=` &nbsp; <span style="color:${maxShareColor(f,v,g,ppcRange)};font-weight:700" title="${esc(g.name)}: ${fmtVal(v,g)} of ${fmtVal(baseThr(g),g)} a day">${txt}</span>${names?` ${esc(g.name.toLowerCase())}`:''}`;
       } else {
         html+=` &nbsp; <b>${fmtVal(v,g)}${unit}</b>${names?` ${esc(g.name.toLowerCase())}`:''}`;
       }
@@ -2925,7 +2947,7 @@ function renderWeekStrip(st){
   }
   const wkAvg=weekRelaxAvg(), wkScore=weekRelaxScore();
   const avgTxt=Math.round(wkAvg*10)/10;
-  const score=`<span class="${['ok','warn','over'][relaxTone(wkAvg)]}" title="Rolling average of the daily relaxation scores across the window's ${days.length} day${days.length===1?'':'s'} (${wkScore} step${wkScore===1?'':'s'} in total, today included while still in progress). 0 is a perfect day; each step is one predetermined rung of slack on one goal.">🔓 <b>${avgTxt}</b> relax steps/day avg</span>`;
+  const score=`<span class="${['ok','warn','over'][relaxTone(wkAvg)]}" title="Rolling average of the daily relaxation scores across the window's ${days.length} day${days.length===1?'':'s'} (${wkScore} step${wkScore===1?'':'s'} in total, today included while still in progress). Up to ${FEW_STEPS} a day is normal; each step is one predetermined rung of slack on one goal.">🔓 <b>${avgTxt}</b> relax steps/day avg</span>`;
   el.innerHTML=`<span title="Days tracked to ≥${Math.round(QUALIFY_PCT*100)}% of goals count toward the week; untracked days are skipped">📅 Week</span>
     <span class="week-dots">${dots}</span>
     <span>${past} tracked day${past===1?'':'s'} + today</span>
@@ -3001,7 +3023,7 @@ function renderRelaxBanner(){
       ? `${esc(g.name)} ±${fmtVal(applySteps(g,n).range,g)} (was ±${fmtVal(g.range,g)}) ×${n}`
       : `${esc(g.name)} ${fmtVal(applySteps(g,n).threshold,g)} (was ${fmtVal(baseThr(g),g)}) ×${n}`;
   }).filter(Boolean).join(' · ');
-  el.className='relax-banner show';
+  el.className='relax-banner show'+(relaxTone(steps)?'':' few');
   el.innerHTML=`🔓 Goals relaxed today — ${steps} step${steps===1?'':'s'}: ${parts} &nbsp;<button class="btn btn-sm" id="btn-restore-goals">↺ Restore goals</button>`;
   document.getElementById('btn-restore-goals').addEventListener('click',()=>{
     S.relaxSteps={};
@@ -3060,11 +3082,29 @@ function fmtVal(v, g){
 // left of the weekly budget after the trailing qualifying days' spend.
 // variety_min: the weekly family target ramps with the window — a 1-day
 // window asks for 1/7 of it (rounded up), a full 7-day window asks for all.
-function baseThr(g){
+// Goals with a `per` follow the day: see followThr. `cal` is that day's calories.
+function baseThr(g, cal=dayCal(S.exCals)){
+  if(g.per) return followThr(g, cal);
   if(g.type==='variety_min') return Math.max(1, Math.ceil(g.threshold*Math.min(7,weekWindowDates().length)/7));
   if(!g.weekly) return g.threshold;
   return Math.max(0, Math.round((g.threshold - trailingSpend(g))*100)/100);
 }
+
+// ── Goals that follow the day ─────────────────
+// `per` says what a min/max goal hangs on and `rate` how much of it: 'cal' is
+// rate per 1,000 calories of the day's target plus logged exercise (never of
+// what was eaten, nor of a widened window), 'weight' is rate per kg of the body
+// weight the day started with. Until the weight is known the goal's own
+// threshold stands in.
+function dayCal(ex){ return (S.goals.find(g=>g.id==='cal')?.goal||0)+ex; }
+function followThr(g, cal){
+  const v=g.rate*(g.per==='weight' ? (S.body?.wt||0)*0.45359237 : cal/1000);
+  return v>0 ? (v>=10?Math.round(v):Math.round(v*10)/10) : g.threshold;
+}
+// The number before exercise: what ⚙ Goals shows, and what step sizes come from,
+// so a workout logged mid-day can't resize the steps already held.
+function restThr(g){ return g.per ? followThr(g, dayCal(0)) : g.threshold; }
+function perText(g){ return `${g.rate}${g.unit?' '+esc(g.unit):''} per `+(g.per==='weight' ? `kg of body weight${S.body?.wt?'':' once ⚖ Weight knows yours'}` : '1,000 cal'); }
 
 // ── Fixed relaxation steps ────────────────────
 // Relaxations are never bespoke numbers. Every goal loosens in predetermined
@@ -3083,7 +3123,7 @@ function relaxStep(g){
   if(g.type==='count_min'||g.type==='variety_min') return 1;                  // whole foods / families
   if(g.type==='avg_min'||g.type==='avg_max') return Math.max(.01, niceStep(g.threshold*.1));
   if(g.type==='variety_max') return Math.max(1, Math.round(niceStep(g.threshold*.2)));
-  return Math.max(g.unit==='$'?.5:1, niceStep(Math.abs(g.threshold)*.1));
+  return Math.max(g.unit==='$'?.5:1, niceStep(Math.abs(restThr(g))*.1));
 }
 function stepsOf(g){ return (S.relaxSteps&&S.relaxSteps[g.id])||0; }
 // Total steps that would buy `slack` more room on g beyond the `from` it already has.
@@ -3094,15 +3134,15 @@ function stepsForSlack(g, from, slack){
 // target never moves); every other type slides its threshold slack-ward.
 // Step size always comes from the RAW goal, so rungs stay the same size no
 // matter how far the day has already been relaxed.
-function applySteps(g, n){
-  if(!n) return (g.weekly||g.type==='variety_min') ? {...g, threshold:baseThr(g)} : g;
+function applySteps(g, n, cal){
+  if(!n) return (g.per||g.weekly||g.type==='variety_min') ? {...g, threshold:baseThr(g,cal)} : g;
   const d=n*relaxStep(g);
   if(g.type==='range') return {...g, range:g.range+d};
   if(g.type==='max'||g.type==='avg_max'||g.type==='variety_max'){
-    const v=baseThr(g)+d;
+    const v=baseThr(g,cal)+d;
     return {...g, threshold:g.type==='variety_max'?Math.min(100,v):v};
   }
-  return {...g, threshold:Math.max(0, baseThr(g)-d)};
+  return {...g, threshold:Math.max(0, baseThr(g,cal)-d)};
 }
 function effThr(g){ return applySteps(g,stepsOf(g)).threshold; }
 function effRange(g){ return g.range+stepsOf(g)*relaxStep(g); }
@@ -3189,8 +3229,8 @@ function renderStats(st){
   const rs=document.getElementById('relax-score');
   const score=totalSteps(S.relaxSteps);
   rs.textContent='🔓 '+score;
-  rs.title=score+' goal-relaxation step'+(score===1?'':'s')+' held right now — 0 is a perfect day';
-  rs.classList.toggle('bad',score>0);
+  rs.title=score+' goal-relaxation step'+(score===1?'':'s')+' held right now — up to '+FEW_STEPS+' is a normal day';
+  rs.classList.toggle('bad',relaxTone(score)>0);
 }
 
 function makeCard(f, feas, ppcRange, relaxCache, repeatTags){
@@ -3703,8 +3743,7 @@ function openSettings(){
       params=`≥ ${g.threshold} · tab: ${esc(catName)}`;
     } else if(g.type==='variety_min') params=`≥ ${g.threshold} families/week`;
     else if(g.type==='variety_max') params=`≤ ${g.threshold}% of weekly servings`;
-    else if(g.type==='min'||g.type==='avg_min') params=`≥ ${g.threshold}${g.unit?' '+esc(g.unit):''}`;
-    else params=`≤ ${g.threshold}${g.unit?' '+esc(g.unit):''}${g.weekly?' per week':''}`;
+    else params=`${g.type==='min'||g.type==='avg_min'?'≥':'≤'} ${restThr(g)}${g.unit?' '+esc(g.unit):''}${g.weekly?' per week':''}${g.per?' · '+perText(g):''}`;
     const off=g.enabled===false;
     // 'cal' has no toggle: the solver can't run without a calorie window
     const toggle=g.id==='cal'
@@ -3822,7 +3861,8 @@ function openGoalEditModal(existing, onSave){
       if(!name) return;
       const unit=d.get('unit').trim();
       const def=parseFloat(d.get('gdefault'))||0;
-      const updated={...g, name, unit, type, default:def};
+      const updated={...g, name, unit, type, default:def, per:d.get('per')||''};
+      delete updated.rate;
       if(type==='range'){
         updated.goal=parseFloat(d.get('gparam1'))||0;
         updated.range=parseFloat(d.get('gparam2'))||0;
@@ -3832,7 +3872,9 @@ function openGoalEditModal(existing, onSave){
         updated.targetCategory=d.get('targetCategory')||'';
         delete updated.goal; delete updated.range;
       } else {
-        updated.threshold=parseFloat(d.get('gparam1'))||0;
+        const v=parseFloat(d.get('gparam1'))||0;
+        if(updated.per){ updated.rate=v; updated.threshold=restThr(updated); }
+        else updated.threshold=v;
         delete updated.goal; delete updated.range; delete updated.targetCategory;
       }
       if(isNew){ updated.id='cg_'+Date.now(); updated.builtin=false; }
@@ -3863,7 +3905,28 @@ function openGoalEditModal(existing, onSave){
         :({min:'Minimum',max:'Maximum',avg_min:'Minimum average',avg_max:'Maximum average',
            variety_min:'Distinct food families per week (minimum)',
            variety_max:'Max share of one family (% of weekly servings)'}[type]||'Threshold');
-      el.innerHTML=`<div class="fg"><label>${lbl}</label><input type="number" name="gparam1" value="${g.threshold??0}" step="any" required></div>`;
+      const canFollow=(type==='min'||type==='max')&&!g.weekly;
+      el.innerHTML=(canFollow?`<div class="fg"><label>Goes by</label><select name="per">${
+          [['','One number, every day'],['weight','My body weight'],['cal',"The day's calories"]].map(([v,t])=>`<option value="${v}"${(g.per||'')===v?' selected':''}>${t}</option>`).join('')}</select></div>`:'')
+        +`<div class="fg"><label>${lbl}</label><input type="number" name="gparam1" value="${g.per&&canFollow?g.rate:restThr(g)??0}" min="0" step="any" required><div class="note" id="gfollow"></div></div>`;
+      if(!canFollow) return;
+      const per=el.querySelector('select'), inp=el.querySelector('input'), lab=inp.previousElementSibling;
+      const uin=el.closest('form').elements.unit, today=x=>followThr({per:per.value, rate:x, threshold:0}, dayCal(0));
+      const show=()=>{
+        const p=per.value, t=today(parseFloat(inp.value)||0), u=uin.value.trim(), tu=u?' '+u:'';
+        lab.innerHTML=lbl+(p==='weight'?` <small>(${esc(u)} per kg of body weight)</small>`:p==='cal'?` <small>(${esc(u)} per 1,000 cal)</small>`:'');
+        document.getElementById('gfollow').textContent=
+          p==='weight' ? (S.body.wt?`Today ${t}${tu}, at ${S.body.wt} lb.`:`Your weight is not known yet (log it in ⚖ Weight): until then the goal stays at ${g.threshold}${tu}.`)+' Protein guideline: 1.2 to 1.6.'
+          : p==='cal' ? `Today ${t}${tu}, more on days you log exercise. Guidelines: fiber at least 14, saturated fat at most 11 (a tenth of calories).` : '';
+      };
+      // Switching keeps today's number: it is only written another way.
+      per.addEventListener('change',()=>{
+        const p=per.value, now=restThr(g)||0, one=today(1000)/1000;
+        inp.value = !p ? now : g.per===p ? g.rate : one>0 ? Math.round(now/one*100)/100 : 1.5;
+        show();
+      });
+      inp.addEventListener('input',show); uin.addEventListener('input',show);
+      show();
     }
   }
 

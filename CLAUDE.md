@@ -62,6 +62,16 @@ from protein isolates and added fibre anchor with candy (0.15–0.20): their
 protein, fibre and low sugar are other goals' business and nothing else
 recommends them (agreed with the user, 2026-12-19).
 
+**A min/max goal can follow the day** (`per`, `rate`; the user's ask, to-do e0eb): `per:'weight'`
+is `rate` per kg of body weight (protein, 1.5), `per:'cal'` is `rate` per 1,000 calories of the day's
+target **plus logged exercise** (fiber 14, saturated fat 11, a tenth of the calories), `''` is one
+number (sodium, 2,300 for everybody). `baseThr(g)` works out today's number; `g.threshold` is only the
+stand-in until the weight is known, so never read it for a goal that may follow. Never what was eaten,
+nor a widened window, moves these goals. `restThr(g)`, the number before exercise, sizes the steps and
+is what ⚙ Goals shows. The weight is `S.body.wt`, settled when the day starts, like the calorie target.
+`guideGoal()` in `mergeGoals` hands the guideline to a saved goal that has no `per` yet; every save from the
+goal dialog writes one, so his own choice stays.
+
 `enabled === false` means off — `effGoals()` drops those, which removes them
 from the workers, the DP fallback, the relax estimator, and `precompHash()` in
 one place. `undefined` means on (back-compat).
@@ -139,8 +149,10 @@ A goal is never relaxed by a bespoke number. Every goal has a **fixed step**
   already-relaxed copy from `effGoals()` into `relaxStep`/`effRange` would
   double-count — don't.
 - The day's score (the 🔓 chip) is the steps **held right now**,
-  `totalSteps(S.relaxSteps)`; there is no separate score field. **0 is a perfect
-  day.** Try a food, back it out, and once `autoUnrelax()` or "Restore goals"
+  `totalSteps(S.relaxSteps)`; there is no separate score field. **A few steps is a
+  normal day**: the goals are the strict guideline numbers on purpose and the
+  user expects to go up a few (to-do e0eb), so don't loosen a goal to bring the
+  score down, and don't draw up to `FEW_STEPS` (3) as a warning. Try a food, back it out, and once `autoUnrelax()` or "Restore goals"
   gives the rung back the score drops with it (the user's ask, to-do 5108; it was
   a high-water mark until 2026-12-14). `saveDayState()` writes the held total as
   `relaxScore` so `HIST` keeps what the day ended on.
@@ -149,7 +161,8 @@ A goal is never relaxed by a bespoke number. Every goal has a **fixed step**
   that number inside each day's pip, and `weekRelaxAvg()` — the one weekly figure
   the UI leads with — is their rolling mean. `weekRelaxScore()` still sums them
   but is now only the tooltip's supporting number. `relaxTone(n)` is the shared
-  green / amber / red ladder (0 / 1–2 / 3+) for pips and the average chip.
+  green / amber / red ladder (0–3 / 4–6 / 7+) for pips, the average, today's chip
+  and banner; a card's +N is coloured by the day it would make (held + N).
 
 Two paths produce a relaxation, both returning `{goalId: totalSteps}`:
 
