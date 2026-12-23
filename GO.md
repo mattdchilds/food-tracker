@@ -13,7 +13,8 @@ Nothing here. (Three of his to-dos wait on him, asked on his phone: d3b3, b5f6, 
 ### Design refresh (to-do 4f30)
 "The UI is getting cluttered, and hides some info. Time for a high level design refresh" (2026-12-21)
 **Fixed:** what a tap does (add, or the loosen-goals dialog with the same +N as the card), the score, where up to 3
-steps is a normal day and not a warning (to-do e0eb), the coloured edge and what it means, every button that exists today still reachable, phone width first.
+steps is a normal day and not a warning (to-do e0eb), the coloured edge and what it means, every button that exists today still reachable,
+the TEMP mark and one-tap delete of a temporary food (to-do 5ca8, already in the try-outs), phone width first.
 **The try-outs:** `docs/design.html`, opened by the toolbar's 🎨 New looks. It loads the real `index.html` into itself and
 replaces only `render()`, so it shows his own library and day with the real solver; storage is read-only there. A One page
 (today's screen with a short top and all numbers on each card), B Pages (Today, Foods, Week, More at the bottom), C Table
@@ -33,6 +34,7 @@ food, the day with one more of it, skip, edit). Its draw functions are meant to 
 
 Candidate free-time work, one line each.
 
+- Proposal: a Keep button in ✎ Edit of a temporary food, to make it permanent. Today it has to be typed in again.
 - A tap on a food while the exact check runs is dropped without a word (`addServing`, up to about 2 s after each tap): queue it or show it.
 - Neither the export nor the PC copy holds `HIST` (the past days behind the week strip) or today's plate, so a reinstall starts the week empty. `libraryData()` is the one place to add it.
 - Launch starts the bars' sweep twice: INIT calls `startIncFeasCompute()` directly and again after `initLibFile()`, which cancels the first run. Harmless, a little wasted work; the second is only needed when the file changed something.
@@ -44,6 +46,14 @@ Candidate free-time work, one line each.
 ## Done and dead ends
 
 Newest first: date, item, what came of it.
+
+- **2026-12-22 — to-do 5ca8, temporary foods are marked and go in one tap.** A purple TEMP follows the name on the card, on the plate
+  and in ✎ Edit; the card's ✕ is a red 🗑 on such a food. It deletes at once, servings and skip with it, and a bar offers Undo for 8 s.
+  Edit has Delete only (Archive did the same thing there). The three try-outs show the mark, with Delete in the sheet behind ⋯.
+  Proof, headless Chrome with his library file and the real solver at 360, 412 and 1200 px, 28 checks each: foods added through the form,
+  mark and bin on exactly the temporary ones, delete from the card and from Edit, the saved day follows, undo gives back the identical
+  day (servings, skip, order, steps), undo after the day has changed does nothing, permanent foods archive and delete as before.
+  Found on the way: the bin was dimmed away on a card that no longer fits. Not seen on the phone.
 
 - **2026-12-22 — to-do e0eb, the goals follow his weight and the day's calories after all.** His answer to the entry on 6b89
   below: worth doing even if stricter, a few steps a day is normal. Protein is 1.5 g per kg of the weight the day started with,

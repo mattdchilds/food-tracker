@@ -347,6 +347,9 @@ edit instead of dropping it.
   `tailscale serve`), and the user runs it himself.
 - Day state is ephemeral by design: `servings`, `exCals`, `excluded`,
   `trackingMode`, `relaxSteps`, `relaxScore`, `temp` foods.
+- Temp foods (`isTemp(f)`) carry `tempTag(f)` wherever their name shows, and a 🗑 on the card in place of ✕
+  (to-do 5ca8): skipping a food that is gone tomorrow is deleting it. `deleteTempFood()` asks nothing and leaves
+  an 8 s Undo bar (`showUndo`). The bin stays bright on a dimmed card.
 
 ## AI assistant
 

@@ -313,7 +313,7 @@ function sheet(id){
   const say=fs.skip?'Skipped: left out of today’s plans.'
     :fs.no?(p&&p.steps?`Does not fit today. Adding it loosens your goals by ${p.n} step${p.n===1?'':'s'}: ${Object.entries(stepChanges(p.steps)).map(([k,n])=>{const g=S.goals.find(x=>x.id===k);return g?esc(short(g)):'';}).filter(Boolean).join(', ')}.`:'Does not fit today without loosening a goal.')
     :r?(r.lost?`Fits. Adding it rules out ${r.lost} of the ${r.denom} other foods you could still eat today.`:'Fits, and rules out nothing else.'):'';
-  openModal(`<h2 style="font-size:19px;margin-bottom:6px">${esc(f.name)}</h2>
+  openModal(`<h2 style="font-size:19px;margin-bottom:6px">${esc(f.name)}${tempTag(f)}</h2>
     <p class="mut" style="font-size:13.5px;line-height:1.5;margin-bottom:10px">${say}</p>
     <div class="sh-row h"><span></span><span>One serving</span><span>Day with one more</span></div>${rows}
     <div class="sh-act">
@@ -321,11 +321,12 @@ function sheet(id){
       ${fs.s?'<button type="button" class="btn" data-s="less">Take one off</button>':''}
       <button type="button" class="btn" data-s="skip">${fs.skip?'Stop skipping':'Skip today'}</button>
       <button type="button" class="btn" data-s="edit">Edit food</button>
+      ${isTemp(f)?'<button type="button" class="btn dng" data-s="del">Delete</button>':''}
       <button type="button" class="btn btn-cancel">Close</button>
     </div>`);
   for(const b of document.querySelectorAll('[data-s]')) b.addEventListener('click',()=>{
     closeModal();
-    ({add:()=>tapFood(id),less:()=>removeServing(id),skip:()=>toggleExclude(id),edit:()=>openEditModal(id)})[b.dataset.s]();
+    ({add:()=>tapFood(id),less:()=>removeServing(id),skip:()=>toggleExclude(id),edit:()=>openEditModal(id),del:()=>deleteTempFood(id)})[b.dataset.s]();
   });
 }
 // Same as a tap on the app's card
@@ -342,7 +343,7 @@ function drawA(st,feas){
   const show=rest.slice(0,7), foods=sorted(), ate=eatenFoods();
   const card=f=>{ const x=foodState(f,feas);
     return `<div class="fc${x.cls}" data-food="${esc(f.id)}">${edge(f)}<div class="a-in">
-      <div class="t"><span class="fn nm">${esc(f.name)}</span>${x.badge}${x.s?`<span class="qty">${x.s}</span>`:''}</div>
+      <div class="t"><span class="fn nm">${esc(f.name)}${tempTag(f)}</span>${x.badge}${x.s?`<span class="qty">${x.s}</span>`:''}</div>
       <div class="a-cl"><span class="a-c"><b>${num(f.cal)}</b> <small>cal</small></span>${dots(f)}</div>
       <div class="a-vals">${gs.filter(g=>g!==cal.g).map(g=>`<span><small>${esc(short(g))}</small><b class="${cls(f,g)}">${val(f,g)}</b></span>`).join('')}</div>
     </div></div>`; };
@@ -382,7 +383,7 @@ function drawB(st,feas){
     const out=f=>isExcluded(f.id)||(!S.trackingMode&&feas[f.id]===false&&!servingsOf(f.id));
     const yes=foods.filter(f=>!out(f)), no=foods.filter(out), pro=getProGoal();
     const card=f=>{ const x=foodState(f,feas);
-      return `<div class="fc${x.cls}" data-food="${esc(f.id)}">${edge(f)}<div class="b-in"><span class="fn">${x.badge}<span class="nm">${esc(f.name)}</span></span><span class="v"><b>${f.cal}</b> cal${pro?`<br>${val(f,pro)} ${esc(pro.unit)} ${esc(short(pro).toLowerCase())}`:''}</span>
+      return `<div class="fc${x.cls}" data-food="${esc(f.id)}">${edge(f)}<div class="b-in"><span class="fn">${x.badge}<span class="nm">${esc(f.name)}${tempTag(f)}</span></span><span class="v"><b>${f.cal}</b> cal${pro?`<br>${val(f,pro)} ${esc(pro.unit)} ${esc(short(pro).toLowerCase())}`:''}</span>
         ${x.s?`<span class="qty" style="align-self:flex-start">${x.s} eaten</span>`:''}</div>${dots(f)}</div>`; };
     const left=[cal,...rest].filter(i=>!i.cap&&i.tone!=='ok'&&!isAvg(i.g)).map(i=>`<b>${fv(i.t-i.v,i.g)}</b> ${i.g.type==='range'?'cal':esc((i.g.unit?i.g.unit+' ':'')+short(i.g).toLowerCase())}`).join(' · ');
     h=`<div class="b-left"><p><span class="mut">Still to eat:</span> ${left||'nothing, every target is met'}</p>
@@ -410,7 +411,7 @@ function drawC(st,feas){
   const sg=T.sort&&gs.find(g=>g.id===T.sort);
   foods=sg?foods.sort((a,b)=>sg.type==='range'?a.cal-b.cal:(isCap(sg)?1:-1)*(getMetric(a,sg)-getMetric(b,sg))||a.name.localeCompare(b.name)):foods.sort((a,b)=>a.name.localeCompare(b.name));
   const row=f=>{ const x=foodState(f,feas);
-    return `<div class="c-row${x.cls}" data-food="${esc(f.id)}">${edge(f)}<div class="l1"><span class="fn">${esc(f.name)}</span>${x.badge}${x.s?stepper(f,x.s):''}${dots(f)}</div>
+    return `<div class="c-row${x.cls}" data-food="${esc(f.id)}">${edge(f)}<div class="l1"><span class="fn">${esc(f.name)}${tempTag(f)}</span>${x.badge}${x.s?stepper(f,x.s):''}${dots(f)}</div>
       <div class="c-cols">${gs.map(g=>g.type==='range'?`<span><b>${f.cal}</b></span>`:`<span class="${cls(f,g)}">${val(f,g)}</span>`).join('')}</div></div>`; };
   const ate=foods.filter(f=>servingsOf(f.id)), rest=foods.filter(f=>!servingsOf(f.id)&&(T.cat==='all'||getFoodCategory(f)===T.cat)&&!(T.fits&&!S.trackingMode&&feas[f.id]===false));
   return `<div class="c-top"><div class="c-cols">${cols.map(i=>`<button class="c-h${T.sort===i.g.id?' on':''}" data-act="col" data-id="${esc(i.g.id)}"><span${i.steps?' class="c-warn"':''}>${esc(short(i.g))}</span><b class="${i.tone==='go'?'':'c-'+i.tone}">${i.now}</b><small>${i.g.type==='range'?'of ':i.cap?'max ':'min '}${i.aim}</small>${bar(i)}</button>`).join('')}</div>
