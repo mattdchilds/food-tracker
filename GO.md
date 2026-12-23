@@ -53,7 +53,7 @@ Newest first: date, item, what came of it.
   a whole day read 0 calories; (2) a full storage dropped every save without a word; (3) a tap while the check ran was dropped (three foods tapped at once, one
   landed); (4) a date that came by twice (day ended early twice, clock back over midnight) lost its second slate, the whole real day after a double
   End the day; (5) a connection cut after the assistant had added a food left the chat refusing every message. How each works now is in `CLAUDE.md`.
-  Proof, headless Chrome with his library of 2026-12-19 and the real solver: the same five cases on the edit keep everything; 23 more checks (two windows
+  Proof, headless Chrome with his library of 2026-12-19 and the real solver: the same five cases on the edit keep everything; 18 more checks (two windows
   come to rest and agree on a day that needs steps, storage cleared under an open window, midnight while full, taps behind a dialog, Reset, every menu
   dialog, sheet, exercise, sleep and undo at 360 and 412 px, no page errors); `node tools/body-sim.js` OK. The assistant was a stand-in that refuses as
   OpenAI's server does, not the real one. Not seen on his phone. What else was found is on the Menu.
