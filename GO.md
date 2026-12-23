@@ -6,29 +6,24 @@ Written by `/go` sessions (`.claude/skills/go/SKILL.md`). Matthew's own queue is
 
 What waits on your eyes or a decision. Delete an entry once answered.
 
-Nothing here. (Three of his to-dos wait on him, asked on his phone: d3b3, b5f6, 4f30.)
+Nothing here. (One of his to-dos waits on him, asked on his phone: d3b3.)
 
 ## Projects
 
 ### Design refresh (to-do 4f30)
 "The UI is getting cluttered, and hides some info. Time for a high level design refresh" (2026-12-21)
+**His choice (2026-12-23):** "A: one page". How that screen is built is in `CLAUDE.md`, The screen.
 **Fixed:** what a tap does (add, or the loosen-goals dialog with the same +N as the card), the score, where up to 3
 steps is a normal day and not a warning (to-do e0eb), the coloured edge and what it means, every button that exists today still reachable,
-the TEMP mark and one-tap delete of a temporary food (to-do 5ca8, already in the try-outs), phone width first.
-**The try-outs:** `docs/design.html`, opened by the toolbar's 🎨 New looks. It loads the real `index.html` into itself and
-replaces only `render()`, so it shows his own library and day with the real solver; storage is read-only there. A One page
-(today's screen with a short top and all numbers on each card), B Pages (Today, Foods, Week, More at the bottom), C Table
-(a row per food, a column per goal, the header is the day's total). All three share the sheet behind ⋯ (every number of a
-food, the day with one more of it, skip, edit). Its draw functions are meant to move into the app nearly as they are.
-**Steps** (each waits: which layout, asked on the to-do 2026-12-21)
-- The app opens in the layout he chose: goals, plate and foods, with the old header, strips and cards deleted, and
-  `design.html` and its button gone. Proof: the same foods, +N and verdicts as the old build on several days; every old button reachable.
-- The sheet behind ⋯ replaces the ✎ and ✕ on the cards and says what only a hover showed (what a food rules out, why it does
-  not fit). Proof: skip, edit and add from it; nothing on the page is left in a tooltip alone.
-- Exercise, sleep, week and weight in their new places. Proof: each one used, saved and read back.
-- The dialogs (Goals, Library, food forms, Compare, AI) in the same look. Proof: each opened at 360 and 412 px, nothing cut off.
+the TEMP mark and one-tap delete of a temporary food (to-do 5ca8), phone width first.
+**Steps**
+- The dialogs (Goals, Library, food forms, Compare, assistant, activities, groups, the loosen-goals one) in the look of the screen: the sheet's
+  big buttons and type, one name per thing (the menu says Food groups, the dialog Tabs; the menu has no icons in its names, the dialogs do),
+  no text that only a hover shows, Compare with the card's numbers instead of the first three goals. Proof: each opened and used at 360 and
+  412 px, nothing cut off.
 **Done**
 - 2026-12-21: the three try-outs, and the question to him.
+- 2026-12-23: the app is layout A: screen, food sheet, menu, exercise, sleep and week. Old header, strips, cards and `design.html` are gone.
 
 ## Menu
 
@@ -46,6 +41,17 @@ Candidate free-time work, one line each.
 ## Done and dead ends
 
 Newest first: date, item, what came of it.
+
+- **2026-12-23 — to-do 4f30, the app has the one page look he chose.** Three planned steps in one, since the try-out's code carried all of them: the
+  screen, the sheet behind ⋯, and exercise, sleep and week in their new places. Foods start 291 px down with two foods eaten (the old
+  top took 45% of the screen), every goal's number is on every card, and what only a hover showed is now said in words.
+  Added to the try-out: a tab folds as before, foods of a deleted tab show under Other, the 🗑 on a temporary card, a tap on a skipped food says so,
+  two cards a row at 360 px, the weekly lines when cost or variety is on. Fixed on the way: a dialog open while the solver answered could leave
+  "Loosening goals" standing after it closed.
+  Proof, headless Chrome with his library of 2026-12-19 and the real solver: on six days (empty, two foods, skips with exercise, far too much,
+  steps held, tracking) the old and the new page give the same 37 foods, fits, +N, edge colours and steps; 61 checks, at 412 and on the final build at 360 px, that use every
+  button, field and menu item and read them back after a reload; layout at 360, 412 and 1280 px; an empty phone. Not seen on his phone.
+  Also b5f6 (what is a skip): the question is moot, Skip today is now a button with words. Leads to: the dialogs, the last step.
 
 - **2026-12-22 — to-do 5ca8, temporary foods are marked and go in one tap.** A purple TEMP follows the name on the card, on the plate
   and in ✎ Edit; the card's ✕ is a red 🗑 on such a food. It deletes at once, servings and skip with it, and a bar offers Undo for 8 s.

@@ -104,6 +104,22 @@ as the last one, so a run that sends several must put an `id` on all but its las
 Note `WORKER_CODE` is a **template literal**: a stray backtick or `${` anywhere
 inside it (a comment is enough) ends the string and the whole app fails to parse.
 
+## The screen  (one page, his choice of 2026-12-23, to-do 4f30)
+
+One column, phone first. The skeleton in the HTML holds everything a finger can be in (the exercise field, the sort list)
+and `render()` only fills the boxes around it, so a solver answer never takes a field away while he types. Top to bottom:
+
+- `#top`, always in view: calories, the other goals (the first 7), three buttons (assistant, add, menu). `renderTop`.
+- `#day`, opened by the button under it: the goals in words, exercise, sleep, the week. `renderDay`, `weekHtml`.
+- `#notices` (tracking only, steps loosened), `#plate`, `#foods`. A card shows every goal's number; `foodTone` colours
+  only what stands out per calorie over the library.
+- `openFoodSheet(id)`, behind ⋯ or a long press: one food's numbers, the day with one more of it, whether it fits and why
+  not (`fillSheetSay`, written again as answers come in), and skip, edit, delete. `openMenu()` holds everything else.
+
+`goalInfo(g, st)` is a goal against the day, in numbers, words and tone; use it wherever a goal is shown. A button names its
+action in `data-act` and one listener looks it up in `ACT`; a card is `data-food`. **Nothing may live in a hover text alone:**
+a phone has none. `autoRelax()`/`autoUnrelax()` wait while a dialog is open, so `closeModal()` ends with a `render()`.
+
 ## The card colour bar
 
 The strip across the top of each food card answers one of two questions, chosen
@@ -112,7 +128,7 @@ in ⚙ Goals and stored in `LS lk('barMode')` (default `'restrict'`):
 - `'health'` — the food's health metric, the original behaviour.
 - `'restrict'` — **how much of the rest of the day picking it closes off**:
   the number of currently-reachable foods that would no longer fit. Green rules
-  out nothing, red rules out nearly everything. `cardBarHtml(f)` renders it.
+  out nothing, red rules out nearly everything. `edgeHtml(f)` renders it, `edgeSay(f)` says it.
 
 `restrict[id]` is exact, not a heuristic, and it counts *other* foods — a food
 ruling out a second serving of itself isn't included.
@@ -129,7 +145,7 @@ the deadline is checked per *node* (a probe that proves no plan exists never
 completes one, so a plan-completion check would never fire).
 
 A probe cut short by the deadline reports **nothing** for that food rather than
-an undercount — the bar stays striped (`.hbar.pending`) and `partial` is set.
+an undercount — the bar stays striped (`.edge.none`) and `partial` is set.
 Keep that property: a truncated coverage set would silently overstate the damage.
 
 ## Relaxation steps and the score  (the app's central idea)
@@ -148,26 +164,25 @@ A goal is never relaxed by a bespoke number. Every goal has a **fixed step**
   same size no matter how far the day is already relaxed. Passing an
   already-relaxed copy from `effGoals()` into `relaxStep`/`effRange` would
   double-count — don't.
-- The day's score (the 🔓 chip) is the steps **held right now**,
+- The day's score (the 🔓 at the top) is the steps **held right now**,
   `totalSteps(S.relaxSteps)`; there is no separate score field. **A few steps is a
   normal day**: the goals are the strict guideline numbers on purpose and the
   user expects to go up a few (to-do e0eb), so don't loosen a goal to bring the
-  score down, and don't draw up to `FEW_STEPS` (3) as a warning. Try a food, back it out, and once `autoUnrelax()` or "Restore goals"
+  score down, and don't draw up to `FEW_STEPS` (3) as a warning. Try a food, back it out, and once `autoUnrelax()` or "Restore"
   gives the rung back the score drops with it (the user's ask, to-do 5108; it was
   a high-water mark until 2026-12-14). `saveDayState()` writes the held total as
   `relaxScore` so `HIST` keeps what the day ended on.
 - The score is read **per day**, not as a running total: `weekRelaxDays()` gives
-  the window's days oldest→newest with each day's score, the week strip prints
-  that number inside each day's pip, and `weekRelaxAvg()` — the one weekly figure
-  the UI leads with — is their rolling mean. `weekRelaxScore()` still sums them
-  but is now only the tooltip's supporting number. `relaxTone(n)` is the shared
-  green / amber / red ladder (0–3 / 4–6 / 7+) for pips, the average, today's chip
-  and banner; a card's +N is coloured by the day it would make (held + N).
+  the window's days oldest→newest with each day's score, `weekHtml` draws
+  a box with that number per day, and `weekRelaxAvg()` — the one weekly figure
+  the UI gives — is their rolling mean. `relaxTone(n)` is the shared
+  green / amber / red ladder (0–3 / 4–6 / 7+) for those boxes, today's score
+  and its notice; a card's +N is coloured by the day it would make (held + N).
 
 Two paths produce a relaxation, both returning `{goalId: totalSteps}`:
 
 1. `relaxNeededFor(f)` — fast per-goal estimate using optimistic bounds. Its
-   `bump(gid, slack, rel)` converts the raw slack a goal is short by into whole
+   `bump(gid, slack)` converts the raw slack a goal is short by into whole
    rungs via `stepsForSlack`. Can under-relax; the exact solver re-runs after.
 2. `searchJointRelax(f, tok)` — when goals conflict only in combination.
    Probes the exact solver with uniform rungs from `RELAX_LADDER` (1, 2, 3, 5, 8,
@@ -279,7 +294,7 @@ runs at the top of `render()`, on `visibilitychange`/`focus`/`pageshow`, and
 once a minute. `finalizeHistory()` deletes a day key once it's folded into
 `HIST`.
 
-**⏹ End day** (week strip) is the manual boundary: it writes
+**End the day** (menu) is the manual boundary: it writes
 `lk('dayShift') = {from: realDate, to: nextDate}` and `todayStr()` returns `to`
 while the real date is still `from`, so the finished day finalizes through the
 normal path and anything eaten afterwards lands on the next slate. The shift
@@ -290,7 +305,7 @@ one-time migration that adopts a future-dated (UTC) key as today.
 
 `weekWindowDates()` = today plus the most recent days tracked to
 `QUALIFY_PCT` (90%) of goals, up to 7, skipping untracked days and never
-crossing the last "Reset week" marker. `HIST` (localStorage, per date) keeps raw
+crossing the last "Start the week over" marker. `HIST` (localStorage, per date) keeps raw
 servings so weekly budgets re-price against the current library, plus a frozen
 `completionPct` and that day's `relaxScore`.
 
@@ -299,8 +314,8 @@ servings so weekly budgets re-price against the current library, plus a frozen
 The weekly **cost** budget and both **variety** goals ship disabled — they made
 every food entry a chore (a price and family tags per food) for tracking the
 user didn't use. A one-time migration in `loadState` (`parked_weekly` flag) turns
-them off. Nothing is deleted: flipping them back on in ⚙ Goals restores the week
-strip chips, planner enforcement, the food-form fields, and the AI's `cost` /
+them off. Nothing is deleted: flipping them back on in ⚙ Goals restores the
+lines under the week, planner enforcement, the food-form fields, and the AI's `cost` /
 `vtags` parameters, all of which key off `enabled`.
 
 Consequence to preserve: **a disabled goal is invisible to the AI assistant** —
@@ -347,7 +362,7 @@ edit instead of dropping it.
   `tailscale serve`), and the user runs it himself.
 - Day state is ephemeral by design: `servings`, `exCals`, `excluded`,
   `trackingMode`, `relaxSteps`, `relaxScore`, `temp` foods.
-- Temp foods (`isTemp(f)`) carry `tempTag(f)` wherever their name shows, and a 🗑 on the card in place of ✕
+- Temp foods (`isTemp(f)`) carry `tempTag(f)` wherever their name shows, and a 🗑 on the card beside ⋯
   (to-do 5ca8): skipping a food that is gone tomorrow is deleting it. `deleteTempFood()` asks nothing and leaves
   an 8 s Undo bar (`showUndo`). The bin stays bright on a dimmed card.
 
