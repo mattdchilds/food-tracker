@@ -8,6 +8,8 @@ done, `python I:/todo-inbox/todo.py done ID "what came of it"` takes it off. The
 adds to it on the Go page (PC and phone); this app has no button for it.
 It is a queue, not a log. (Git history is the log.)
 
+Before you draw or change anything Matthew sees, one line of text too: read `I:/go/DESIGN.md` (on this PC), his guide for all his apps. What stands here under The screen goes first.
+
 **Always push when you're finished.** The app is served to the user's phone from
 GitHub Pages, so work that isn't pushed doesn't exist. Commit and `git push` at
 the end of a session, and bump `CACHE_VERSION` in `docs/sw.js` whenever
