@@ -28,6 +28,14 @@ Candidate free-time work, one line each.
 
 Newest first: date, item, what came of it.
 
+- **2026-12-24, free time: two faults found by gos of other apps, both true, both mended.** (1) An update of Meal Planner deleted the offline copy of every other app on the same web address (Tumble Trainer);
+  it now deletes only its own old ones. Proof: headless Chromium, another app's copy and an old one of ours put there first: the build before kept neither, now the other app's stays, ours goes, and the app opens offline.
+  Tumble Trainer's own worker already spares ours. `CACHE_VERSION` stays v53: no cached file changed. (2) The PC copy's server asked Tailscale who Matthew is with 8 s of patience and forgot the answer at each start, so on a
+  full PC the phone was refused after a start (here the command took 5 and 16 s). It now asks at its start, beside the requests, with 60 s, and keeps the answer in `tools/pc-copy/data/tailnet.json`. Proof: a stand-in Tailscale
+  that takes 12 s: the server before still refused the phone after 14 s; now it answers at once after a restart, and after 13 s on a first start ever. Another login, no login, another host and another site stay refused, and a changed
+  owner is taken over. The real command filled the file. The server that runs since Dec 21 was left alone (it knows him already); the new code comes with the next start of Windows, with the file in place.
+  `names-check`, `solver-check`, `body-sim` and `press-check` OK.
+
 - **2026-12-24, free time: the planner no longer thinks for ever about a variety goal out of reach** (the Menu's item; real, and wider than it said). With variety on, the
   planner only looked at the food families of a finished plate, so when the goal could not be met it tried every plate there is. Both goals did it, "Different families" and "One family at most",
   and also the question for the fewest steps. It now sees at each food whether the calories left can still bring in enough families, or water down the one that is over its share.

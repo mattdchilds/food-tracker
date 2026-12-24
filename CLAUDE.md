@@ -26,6 +26,7 @@ the repo's Pages URL; the user installs it on their phone.
   `WAIT_MS` (1.5 s; then the cached app opens and the update is kept for the next time),
   everything else stale-while-revalidate. `CACHE_VERSION` gates the cache. An error
   page (400 and up) is neither shown as the app nor kept: the cached app opens instead.
+  His other Pages apps share the origin and so the list of caches: delete only names that start with `meal-planner-`.
 - [docs/manifest.webmanifest](docs/manifest.webmanifest), `docs/icons/` — PWA shell.
 - `food-library.json`, `Blank Sheet - Sheet2.csv` — the user's real data,
   gitignored. Never commit them.
@@ -379,6 +380,8 @@ edit instead of dropping it. A slider stops at every .05, so it counts only once
   back; on any other, that browser's data wins and the server keeps older copies
   under `tools/pc-copy/data/days/` (gitignored). The server answers only the
   Pages origin and, over Tailscale, only the user's own login: keep both checks.
+  `tailscale status` can take over 30 s on a full PC, so no request waits for it: `data/tailnet.json` keeps its last
+  answer over a restart (`Owner`).
   An address of it opened in a browser gets a page of words with no data (he opened the
   link `setup.cmd` prints and took the JSON refusal for a fault). A running server keeps
   its old code until Windows restarts it. Chrome asks before the app may reach the PC;

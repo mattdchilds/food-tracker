@@ -13,7 +13,7 @@ on a phone that has no library of its own.
     any address opened in a browser      a page that says when it last copied and what to do on the phone, no data in it
 
 data/ (gitignored: this repo is public) holds the newest copy and, under days/, up to KEEP older ones: the last of
-each earlier day, and any that the next save would have replaced with fewer foods and weigh-ins.
+each earlier day, and any that the next save would have replaced with fewer foods and weigh-ins. tailnet.json: see Owner.
 
 Who gets data: only pages from the app's own address, and through `tailscale serve` only Matthew's own login
 (it names the caller in Tailscale-User-Login; the header cannot be sent from outside through it).
@@ -42,21 +42,43 @@ KEEP = 60
 LOCAL = ('localhost', '127.0.0.1')
 PROXIED = ('X-Forwarded-For', 'X-Forwarded-Host', 'X-Forwarded-Proto', 'Tailscale-User-Login', 'Tailscale-User-Name')
 MU = threading.Lock()
-_ts = {'at': 0.0, 'who': (None, None)}
 
 
-def tailnet():
-    """(this PC's Tailscale name, its owner's login); (None, None) while tailscale does not answer, asked again
-    after 30 s."""
-    if not _ts['who'][0] and time.time() - _ts['at'] > 30:
-        _ts['at'] = time.time()
+class Owner:
+    """Who may ask from another device: `who` is (this PC's Tailscale name, its owner's login), (None, None) until
+    Tailscale has said it once. Its command takes 4 to over 30 s on a full PC and the phone gives up after 15, so no
+    request waits for it: the last answer is kept in a file and asked for again beside the requests."""
+    def __init__(self, folder):
+        self.path = os.path.join(folder, 'tailnet.json')
+        self.mu = threading.Lock()              # held while tailscale is being asked
+        self.at = 0.0
         try:
-            s = json.loads(subprocess.run(['tailscale', 'status', '--json'], capture_output=True, timeout=8).stdout)
-            _ts['who'] = (s['Self']['DNSName'].rstrip('.').lower(),
-                          s['User'][str(s['Self']['UserID'])]['LoginName'].lower())
-        except Exception:                       # noqa: BLE001 - no tailscale: only this machine is answered
+            with open(self.path, encoding='utf-8') as f:
+                name, login = json.load(f)
+            self.who = (name, login)
+        except (OSError, ValueError, TypeError):
+            self.who = (None, None)
+
+    def ask(self):
+        """At the start, and at a request while it is not known: 30 s apart, one at a time."""
+        if time.time() - self.at > 30 and self.mu.acquire(blocking=False):
+            threading.Thread(target=self.learn, daemon=True).start()
+
+    def learn(self):
+        try:
+            s = json.loads(subprocess.run(['tailscale', 'status', '--json'], capture_output=True, timeout=60).stdout)
+            who = (s['Self']['DNSName'].rstrip('.').lower(), s['User'][str(s['Self']['UserID'])]['LoginName'].lower())
+            if all(who) and who != self.who:
+                self.who = who
+                os.makedirs(os.path.dirname(self.path), exist_ok=True)
+                with open(self.path + '.tmp', 'w', encoding='utf-8') as f:
+                    json.dump(who, f)
+                os.replace(self.path + '.tmp', self.path)
+        except Exception:                       # noqa: BLE001 - no tailscale, or signed out: what was known stays
             pass
-    return _ts['who']
+        finally:
+            self.at = time.time()
+            self.mu.release()
 
 
 def size(lib):
@@ -118,7 +140,9 @@ class Handler(BaseHTTPRequestHandler):
         """Why this request is not answered, or None."""
         host = (self.headers.get('Host') or '').rsplit(':', 1)[0].lower()
         if host not in LOCAL or any(self.headers.get(h) for h in PROXIED):
-            name, login = tailnet()
+            name, login = self.server.owner.who
+            if not login:
+                self.server.owner.ask()
             if not login or host != name or (self.headers.get('Tailscale-User-Login') or '').strip().lower() != login:
                 return 'Only Matthew’s own devices are answered'
         if self.headers.get('Origin') != self.server.origin and urlparse(self.path).path != '/status':
@@ -198,7 +222,8 @@ class Server(ThreadingHTTPServer):
 
 def make(port, folder, origin=ORIGIN):
     srv = Server(('127.0.0.1', port), Handler)
-    srv.store, srv.origin = Store(folder), origin
+    srv.store, srv.origin, srv.owner = Store(folder), origin, Owner(folder)
+    srv.owner.ask()
     return srv
 
 
