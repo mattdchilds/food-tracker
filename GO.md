@@ -23,10 +23,20 @@ Candidate free-time work, one line each.
 - A chart or line in ⚖ Weight for calories logged per day against the target, from `body.days`: the data is already kept.
 - The estimator ignores today's food until the day finalizes; a weigh-in taken the morning after a big untracked day reads as scale noise. Fine so far, worth a second look once real data exists.
 - Seen 2026-12-24: when two sets of goals cost equally few steps, the app takes the first it finds. Which goals he would rather loosen (sodium or protein, say) is his to say: a proposal.
+- Seen 2026-12-24: Delete on a kept food that is skipped today leaves its skip behind until tomorrow (`btn-dfood` clears the servings only). Nothing shows it; read, not tried.
 
 ## Done and dead ends
 
 Newest first: date, item, what came of it.
+
+- **2026-12-24, free time: Goals, Library and the assistant were dead, and two forms changed what was not touched.** (1) The go before this one (63cc018) deleted `getCategoryName()`
+  along with the old step searches; three places still called it. On the live app a press on Goals or Library and backup did nothing, and every message to the assistant failed. Its tests never opened those
+  screens. New: `node tools/names-check.js` finds calls to functions that do not exist; it fails on that build and passes now. (2) In Weight, a weigh-in saved with Enter or Save instead of Log
+  was taken for a change of settings: today's calorie target went straight to the new estimate, past its 20 a day and also after eating. It now does what Log does; another pace, height or age still
+  jumps. (3) Edit food rounded a health score that is not a multiple of .05, whatever was edited. One of his foods has such a score.
+  Proof, headless Chrome with his library as the PC holds it, live build beside the new one: the 7 dialogs of the menu by a real press (2 dead before, all open now), 11 more kinds opened by the code,
+  what the assistant is told and its two tools (not the real assistant); all 33 foods, 11 goals, activities, groups and variety saved untouched stay the same (one food changed before); a weigh-in by Log,
+  Enter and Save, before and after eating, and Save with nothing changed (4 of 9 wrong before, 0 now), no page errors. `node tools/solver-check.js` and `node tools/body-sim.js` OK. Not seen on his phone.
 
 - **2026-12-24, free time: a loosened day holds the fewest steps, not nearly the fewest** (the Menu's "read, not tried"; it was real, and wider). The +N on a card was exact, but a stuck day,
   and the handing back of steps after a food was taken off, went goal by goal and could stop too high. Measured on the build before, 120 made-up days with his library: 58 of 849 loosened

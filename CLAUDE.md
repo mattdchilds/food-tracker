@@ -32,7 +32,7 @@ the repo's Pages URL; the user installs it on their phone.
 - Root-level `meal-planner*.html` files were the pre-PWA prototypes; deleted
   2026-08-04. They're in git history if a v-number is ever wanted back.
 
-There is no build step and no package.json. Edit the HTML, reload. Two checks run in node (Testing, below).
+There is no build step and no package.json. Edit the HTML, reload. Three checks run in node (Testing, below).
 
 The screens are HTML strings, so every name that lands in one goes through `esc()`: foods,
 goals and their units, tabs, presets, tags. The assistant names foods from web pages, and
@@ -265,7 +265,8 @@ the solver just sees a different number.
   It may move at most `BODY.SLEW` cal per day from the previous day's (`band`),
   and a weigh-in logged after eating never changes today's target â€” a goal that
   shifts under food already eaten can strand the day and charge a relaxation.
-  Saving the profile clears `goal/goalDate/band`, which makes the next call a jump.
+  Saving a changed setting clears `goal/goalDate/band`, which makes the next call a jump;
+  Save (or Enter) with only a weigh-in typed does what Log does.
 - **`body.days`** (`{r,e,g,x}` per date) is filled by `syncBodyDays()` at the end
   of `finalizeHistory()`, whether or not the feature is on. It exists because
   `HIST` prunes at 60 days and re-prices from the current library; the weight
@@ -329,7 +330,7 @@ Consequence to preserve: **a disabled goal is invisible to the AI assistant** â€
 `aiMetricGoals()` / `aiVarietyOn()` gate the system prompt and tool schema, so it
 never invents values for a parked metric. Forms follow the same rule, and
 `extrasFromForm(form, prev)` carries a parked metric's stored value through an
-edit instead of dropping it.
+edit instead of dropping it. A slider stops at every .05, so it counts only once it was moved: a food scored .62 stays .62.
 
 ## Persistence
 
@@ -397,6 +398,8 @@ Archived foods are not in it, and a name that fits two foods changes neither: it
 
 ## Testing
 
+`node tools/names-check.js` (a second) finds calls to functions that no longer exist. Run it after every
+change: one deleted by mistake kills only the screens that call it, and the two checks below do not open a screen.
 `node tools/body-sim.js` checks the weight/maintenance estimator (see Automatic
 calorie goal). `node tools/solver-check.js` checks the planner: on 1,500 made-up days
 (about 8 s; a count and a first seed can follow) it lists every plate that can still come
