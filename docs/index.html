@@ -4129,6 +4129,25 @@ function aiHealthNote(){
   return `\nThe "health" metric is a 0–1 score per food for everything the other goals do NOT measure. These already have a goal of their own: ${ignore}. Judge health as if none of them existed — a food is neither marked down nor marked up for anything on that list. Raise it for ${up}; lower it for ${down}. Anchors: ~0.15–0.20 donut, candy, and snacks built from protein isolates and added fibre (protein bars, protein chips, protein cereal and pastries: there is no whole food in them, and their protein and low sugar are not health's to reward), ~0.25–0.35 ordinary chips, puffs and crackers, ~0.35–0.50 pizza, ice cream, fast food, white bread, ~0.55–0.70 decent home cooking, whole-grain bread, cheese, ~0.80–0.90 oats, eggs, beans, nuts and seeds, ~0.95 whole fruit/vegetables.${sug?' A sweet food is not unhealthy merely for being sweet — the sugar goal already charges for that.':''}`;
 }
 
+// The foods the assistant can see and change, each by a name of its own: it names the food it
+// means, so a second Chili is told apart ("Chili (temp 2)"). Archived foods are not among them.
+function aiFoods(){
+  const seen=new Set();
+  return allFoods().map(f=>{
+    let name=f.name.trim();
+    for(let n=2; seen.has(name.toLowerCase()); n++) name=`${f.name.trim()} (${isTemp(f)?'temp ':''}${n})`;
+    seen.add(name.toLowerCase());
+    return {f,name};
+  });
+}
+// The food of that name, or the only one with it as a part of its name; never a guess between two.
+function aiFindFood(name){
+  const nm=String(name||'').trim().toLowerCase(), list=aiFoods();
+  if(!nm) return null;
+  const hit=list.find(x=>x.name.toLowerCase()===nm), part=list.filter(x=>x.name.toLowerCase().includes(nm));
+  return hit?hit.f:part.length===1?part[0].f:null;
+}
+
 function aiSystemPrompt(){
   const vOn=aiVarietyOn();
   const goalLines=S.goals.filter(g=>g.enabled!==false).map(g=>{
@@ -4146,14 +4165,15 @@ function aiSystemPrompt(){
   }).join('\n');
 
   const metricGoals=aiMetricGoals();
-  const foodLines=allFoods().map(f=>{
+  const foods=aiFoods();
+  const foodLines=foods.map(({f,name})=>{
     const bits=metricGoals.map(g=>`${g.id} ${fmtVal(getMetric(f,g),g)}`).join(', ');
     const tags=vOn?` (${f.vtags&&f.vtags.length?`tags: ${f.vtags.join(',')}`:'UNTAGGED'})`:'';
-    return `- ${f.name}: ${f.cal} cal, ${bits} [${getCategoryName(getFoodCategory(f))}]${tags}`;
+    return `- ${name}: ${f.cal} cal, ${bits} [${getCategoryName(getFoodCategory(f))}]${tags}`;
   }).join('\n');
 
-  const eaten=allFoods().filter(f=>servingsOf(f.id)>0)
-    .map(f=>`- ${f.name} ×${servingsOf(f.id)} (${f.cal*servingsOf(f.id)} cal)`).join('\n')||'- nothing yet';
+  const eaten=foods.filter(({f})=>servingsOf(f.id)>0)
+    .map(({f,name})=>`- ${name} ×${servingsOf(f.id)} (${f.cal*servingsOf(f.id)} cal)`).join('\n')||'- nothing yet';
 
   const healthNote=aiHealthNote();
   const hasSugar=S.goals.some(g=>g.id==='sugar'&&g.enabled!==false);
@@ -4273,21 +4293,19 @@ function aiExecTool(name,args){
   const vt=Array.isArray(args.vtags)?parseVtags(args.vtags.join(',')):[];
   if(vt.length) food.vtags=vt;
   if(args.permanent) S.custom.push(food); else S.temp.push(food);
+  const added=aiFoods().find(x=>x.f.id===food.id).name;
   saveState(); render();
-  return {ok:true,added:food.name,cal:food.cal,permanent:!!args.permanent,extras:food.extras,vtags:food.vtags};
+  return {ok:true,added,cal:food.cal,permanent:!!args.permanent,extras:food.extras,vtags:food.vtags};
 }
 
 function aiSetFoodTags(args){
   const items=Array.isArray(args.tags)?args.tags:[];
   if(!items.length) return {ok:false,error:'tags array is empty'};
-  const foods=allFoods({includeArchived:true});
   let tagged=0; const missed=[];
   for(const it of items){
-    const nm=String(it.food||'').trim().toLowerCase();
     const vt=Array.isArray(it.vtags)?parseVtags(it.vtags.join(',')):[];
-    if(!nm||!vt.length){ missed.push(it.food||'(blank)'); continue; }
-    const f=foods.find(x=>x.name.toLowerCase()===nm)||foods.find(x=>x.name.toLowerCase().includes(nm));
-    if(!f){ missed.push(it.food); continue; }
+    const f=aiFindFood(it.food);
+    if(!f||!vt.length){ missed.push(it.food||'(blank)'); continue; }
     if(f.isBase){
       S.overrides[f.id]={...(S.overrides[f.id]||{}),vtags:vt};
     } else {
@@ -4304,16 +4322,14 @@ function aiSetFoodTags(args){
 
 // Bulk-edit existing foods (AI tool). Base foods get a partial override merged
 // on top of any existing one; extras merge per-key so untouched metrics keep
-// their values. Matches by exact name first, then substring.
+// their values.
 function aiUpdateFoods(args){
   const items=Array.isArray(args.updates)?args.updates:[];
   if(!items.length) return {ok:false,error:'updates array is empty'};
-  const foods=allFoods({includeArchived:true});
   const metricGoals=S.goals.filter(g=>g.id!=='cal'&&g.type!=='count_min'&&!isVarietyGoal(g));
   let updated=0; const missed=[];
   for(const it of items){
-    const nm=String(it.food||'').trim().toLowerCase();
-    const f=nm?(foods.find(x=>x.name.toLowerCase()===nm)||foods.find(x=>x.name.toLowerCase().includes(nm))):null;
+    const f=aiFindFood(it.food);
     if(!f){ missed.push(it.food||'(blank)'); continue; }
     const upd={};
     if(it.cal!==undefined&&it.cal!==null) upd.cal=Math.max(0,Math.round(+it.cal||0));

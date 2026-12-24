@@ -21,14 +21,20 @@ Candidate free-time work, one line each.
 - Neither the export nor the PC copy holds `HIST` (the past days behind the week strip) or today's plate, so a reinstall starts the week empty. `libraryData()` is the one place to add it.
 - Launch starts the bars' sweep twice: INIT calls `startIncFeasCompute()` directly and again after `initLibFile()`, which cancels the first run. Harmless, a little wasted work; the second is only needed when the file changed something.
 - A chart or line in ⚖ Weight for calories logged per day against the target, from `body.days`: the data is already kept.
-- Read, not tried: asked to change a food, the assistant's `aiUpdateFoods` looks through archived foods too and takes the first of that name, so with an archived food of
-  the same name it could change that one, and say it was done. `aiSetFoodTags` looks the same way.
-- Read, not tried: `sw.js` copies a file for the cache (`res.clone()`) after the page may have begun to read it, so a file that is not in the cache yet may never get there. Everything in SHELL is.
 - The estimator ignores today's food until the day finalizes; a weigh-in taken the morning after a big untracked day reads as scale noise. Fine so far, worth a second look once real data exists.
 
 ## Done and dead ends
 
 Newest first: date, item, what came of it.
+
+- **2026-12-24, free time: the assistant changes the right food** (the Menu's two "read, not tried"; both were real). Asked to change a food, it looked through the archived
+  ones too and took the first name that fitted, then said it was done. Made to happen on the build before: an archived food changed in place of the listed one, by the
+  same name or a part of it; one of two half-fitting foods changed by guess; and "chili, 400 cal. No, 450" with a kept Chili in the library changed the kept one for good.
+  Now archived foods are out of its reach, a name that fits two changes neither and is reported, and a second food of one name reads "Chili (temp 2)" to the assistant.
+  None of his foods share a name or hold another's today, so nothing of his is known to be wrong. Also `sw.js`: a file not in the cache yet never got there (0 of 5, now 5 of 5);
+  all the app needs was kept already.
+  Proof, headless Chrome: 8 of 10 checks on the tools fail on the build before, all 10 pass now, one of them every listed food of his library changed in one call, each its own;
+  a whole chat with a stand-in for OpenAI's server (add, then correct) changes today's food and leaves the kept one. `node tools/body-sim.js` OK. Not tried with the real assistant.
 
 - **2026-12-24, free time: what still fits is asked, not counted.** The check behind the cards counted plans up to a million and, when it hit that, put the cards on the rough
   estimate. It now asks for each food whether one finished day holds it (`coverage()`, which the bars already used), and the relax searches ask one yes or no.

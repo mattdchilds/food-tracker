@@ -1,6 +1,6 @@
 'use strict';
 // Bump CACHE_VERSION on deploys that change cached assets.
-const CACHE_VERSION = 'v46';
+const CACHE_VERSION = 'v47';
 const CACHE_NAME = 'meal-planner-' + CACHE_VERSION;
 const SHELL = [
   './',
@@ -52,7 +52,10 @@ self.addEventListener('fetch', e => {
   e.respondWith(
     caches.match(req).then(cached => {
       const fresh = fetch(req).then(res => {
-        if (res.ok) caches.open(CACHE_NAME).then(c => c.put(req, res.clone()));
+        if (res.ok) {
+          const copy = res.clone(); // now: once the page reads it, it can no longer be copied
+          caches.open(CACHE_NAME).then(c => c.put(req, copy));
+        }
         return res;
       }).catch(() => cached);
       return cached || fresh;

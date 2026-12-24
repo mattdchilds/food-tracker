@@ -397,7 +397,9 @@ OpenAI Responses API, key + model in localStorage, `prevId` chains turns. `AI.ow
 has not had yet (a connection cut off halfway): it refuses every message until they come, so they go with the next.
 Tools: `web_search`, `add_food`, `update_foods`, and `set_food_tags` (only when
 variety is on). The system prompt embeds the enabled goals, the whole library,
-and what's been eaten.
+and what's been eaten. The assistant names the food it changes, so `aiFoods()` gives every food it sees
+a name of its own ("Chili (temp 2)") for the prompt, the answer of `add_food` and the lookup (`aiFindFood`).
+Archived foods are not in it, and a name that fits two foods changes neither: it goes back as missed.
 
 ## Testing
 
