@@ -20,13 +20,16 @@ Candidate free-time work, one line each.
 - Seen in the bug check of 2026-12-23: archiving a food eaten today takes it off today's plate, calories and all, without a word (Delete does too, but asks first). He would notice a change: a proposal.
 - Neither the export nor the PC copy holds `HIST` (the past days behind the week strip) or today's plate, so a reinstall starts the week empty. `libraryData()` is the one place to add it.
 - Launch starts the bars' sweep twice: INIT calls `startIncFeasCompute()` directly and again after `initLibFile()`, which cancels the first run. Harmless, a little wasted work; the second is only needed when the file changed something.
-- `node tools/body-sim.js` takes over a minute; its rows are independent runs and could go to worker threads. The rows share nothing but the `hist` totals.
 - A chart or line in ⚖ Weight for calories logged per day against the target, from `body.days`: the data is already kept.
 - The estimator ignores today's food until the day finalizes; a weigh-in taken the morning after a big untracked day reads as scale noise. Fine so far, worth a second look once real data exists.
 
 ## Done and dead ends
 
 Newest first: date, item, what came of it.
+
+- **2026-12-23, free time: `node tools/body-sim.js` takes 7 s, not 95** (the Menu's item; both timed on a busy PC, one run each). Nearly all of the time went to
+  working out the same dates again, millions of times; the simulator remembers them now. No worker threads: not needed any more. Only the
+  simulator's own `addDays` changed, not the app. Proof: every line it prints is the same as before, OK at the end.
 
 - **2026-12-23, free time: three ways to lose saved data, mended** (the Menu's three from the bug check).
   (1) A linked library file on the PC: an edit made in the second before the page closed was gone, because the older file was loaded over it at the next

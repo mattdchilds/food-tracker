@@ -13,7 +13,14 @@ const fs = require('fs'), path = require('path');
 const html = fs.readFileSync(path.join(__dirname, '..', 'docs', 'index.html'), 'utf8');
 const a = html.indexOf('const BODY = {'), z = html.indexOf('// Copy each finalized day');
 if (a < 0 || z < a) throw new Error('estimator not found in docs/index.html');
-const addDays = (ds, n) => new Date(Date.parse(ds + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+// Remembered per date and step: the filter walks the same few hundred days
+// millions of times, and working a date out was most of the run.
+const dates = {};
+const addDays = (ds, n) => (dates[n] ??= new Map()).get(ds) ?? newDate(ds, n);
+function newDate(ds, n) {
+  const r = new Date(Date.parse(ds + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+  dates[n].set(ds, r); return r;
+}
 const { BODY, bodyPrior, bodyFilter } =
   new Function('addDays', html.slice(a, z) + '\nreturn {BODY, bodyPrior, bodyFilter};')(addDays);
 
