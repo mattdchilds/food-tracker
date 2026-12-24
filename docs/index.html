@@ -1448,6 +1448,7 @@ function getFoodCategory(f){
   if(f.category && S.categories.some(c=>c.id===f.category)) return f.category;
   return f.meal ? 'meals' : 'snacks';
 }
+function getCategoryName(catId){ return S.categories.find(c=>c.id===catId)?.name || catId; }
 
 function sortFoods(arr){
   const s = S.sort || 'name';
@@ -2009,8 +2010,8 @@ function bodyEstimate(){
 // a day starts and then left alone: `band` is how far it may sit from the
 // previous day's (SLEW cal per day elapsed), so one odd weigh-in nudges the goal
 // instead of yanking it, and a weigh-in logged mid-day can't strand food
-// already eaten (callers pass recalc only while nothing is eaten). A profile
-// save clears goal/goalDate/band first, which makes the next call a clean jump.
+// already eaten (callers pass recalc only while nothing is eaten). Saving other
+// settings clears goal/goalDate/band first, which makes the next call a clean jump.
 // The weight that per-weight goals (protein) go by, `wt`, is settled by the same
 // rule, whether or not the calorie target is automatic.
 // Safe to call any time: it re-asserts today's value (the library file may
@@ -2172,13 +2173,14 @@ function openBodyModal(){
     </form>`,
     form=>{
       const d=new FormData(form), n=k=>parseFloat(d.get(k))||0;
+      const sets=()=>JSON.stringify([b.on,b.heightIn,b.age,b.sex,b.activity,b.rate,b.floor]), was=sets(); // what the target is made of
       Object.assign(b,{on:!!d.get('on'), heightIn:n('ft')*12+n('inch'), age:n('age'), sex:d.get('sex')==='f'?'f':'m',
         activity:n('activity')||BODY_DEF.activity, rate:n('rate'),
         floor:Math.max(0,n('floor')), snack:Math.max(0,n('snack'))||BODY_DEF.snack});
       takeWeight();                          // a weigh-in typed but not yet logged goes in with the save
-      b.goal=0; b.goalDate=b.wtDate=''; b.band=null;  // settings changed: the target jumps straight to the new estimate
+      if(sets()!==was){ b.goal=0; b.goalDate=b.wtDate=''; b.band=null; }  // the target jumps straight to the new estimate
       saveBody();
-      if(applyAutoGoal()) startIncFeasCompute();
+      if(applyAutoGoal(!hasEaten())) startIncFeasCompute();   // otherwise it is Log: Enter in the weight field lands here
       saveState(); render(); openBodyModal();
     });
   chart.wire();
@@ -3415,7 +3417,7 @@ function foodFields(f){
       ${goals.filter(g=>!slides(g)).map(g=>fg(`${esc(g.name)}${g.unit?` <small>${esc(g.unit)}</small>`:''}`,`<input type="number" name="ex_${esc(g.id)}" value="${val(g)}" min="0" step="any" inputmode="decimal">`)).join('')}
     </div>
     ${goals.filter(slides).map(g=>fg(`${esc(g.name)} <output>${val(g).toFixed(2)}</output>`,`<input type="range" name="ex_${esc(g.id)}" value="${val(g)}" min="0" max="1" step="0.05"
-      oninput="this.parentNode.querySelector('output').textContent=(+this.value).toFixed(2)">`)).join('')}
+      oninput="this.dataset.moved=1;this.parentNode.querySelector('output').textContent=(+this.value).toFixed(2)">`)).join('')}
     ${aiVarietyOn()?fg('Variety tags <small>1 to 3 food families, with commas</small>',`<input type="text" name="vtags" value="${esc((f.vtags||[]).join(', '))}" placeholder="pizza (empty: a family of its own)">`):''}`;
 }
 // What the fields say, over what the food had
@@ -3430,12 +3432,12 @@ function foodFromForm(form, prev){
 }
 
 function extrasFromForm(form, prev){
-  const d=new FormData(form);
   const extras={...(prev||{})}; // keep metrics with no field (parked goals)
   for(const g of S.goals){
     if(g.id==='cal'||g.type==='count_min'||isVarietyGoal(g)) continue;
-    const raw=d.get('ex_'+g.id);
-    if(raw!==null) extras[g.id]=parseFloat(raw)||0;
+    const el=form.elements['ex_'+g.id];
+    // A slider stops at every .05: until it is moved, the food keeps its own .62
+    if(el) extras[g.id]=parseFloat(el.type==='range'&&!el.dataset.moved?el.defaultValue:el.value)||0;
   }
   return extras;
 }
