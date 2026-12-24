@@ -88,8 +88,9 @@ window.__step = async (rnd) => {
   if (send && !send.disabled && rnd() < .3 && form.checkValidity()) { said += ', ' + send.innerText; send.click(); }
   await wait(); await wait(); await wait();
   const out = __faults();
-  if (S.dayDate !== day && ate + old > 0 && Math.abs(__hist(day) - ate - old) > 1e-6) out.push(`day ${day}: ${ate} eaten (${old} before) but the week holds ${__hist(day)}`);
-  if (press && !/^(Ask the assistant: (New chat|Send)|Weight: Log)$/.test(said) && asked === __asked && at === document.activeElement && before === __state() && dom === document.body.innerHTML) out.push('press does nothing: ' + said);
+  const kept = __hist(day) + (S.dayDate < day ? __kcal() : 0);          // ended early twice: the next real day is an earlier date, and takes the food along
+  if (S.dayDate !== day && ate + old > 0 && Math.abs(kept - ate - old) > 1e-6) out.push(`day ${day}: ${ate} eaten (${old} before) but the week holds ${kept}`);
+  if (press && !/^(Ask the assistant: (New chat|Send)|Weight: (Log|Save))$/.test(said) && asked === __asked && at === document.activeElement && before === __state() && dom === document.body.innerHTML) out.push('press does nothing: ' + said);
   return {said, out, where: title0 + (said.endsWith(send && ', ' + send.innerText || '\0') ? ' (sent)' : '')};
 };
 window.__rest = () => new Promise(done => {                                  // the day has come to rest: is it right?

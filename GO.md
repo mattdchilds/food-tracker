@@ -23,15 +23,23 @@ Candidate free-time work, one line each.
 - A chart or line in ⚖ Weight for calories logged per day against the target, from `body.days`: the data is already kept.
 - The estimator ignores today's food until the day finalizes; a weigh-in taken the morning after a big untracked day reads as scale noise. Fine so far, worth a second look once real data exists.
 - Seen 2026-12-24: when two sets of goals cost equally few steps, the app takes the first it finds. Which goals he would rather loosen (sodium or protein, say) is his to say: a proposal.
-- Seen 2026-12-24, read, not tried: a card tapped twice while the check runs, that then turns out not to fit, asks to loosen a second time after Cancel (`_waiting` holds both taps).
-- Seen 2026-12-24, read, not tried: Weight, a weigh-in typed with the date cleared, then Save: the number is dropped without a word (`logWeight` says no, the dialog draws itself anew).
 
+- Proposal: Save in Weight says nothing when it is done: the dialog stays open and, with nothing changed, looks exactly the same (2026-12-24, `press-check` seed 31). Close it like the other dialogs, or a mark on the button.
 - Seen 2026-12-24: `search()` and `pushSweep`'s `walk()` are the same tree, one with hard limits, one with a price; now that both start from `setUp()`, one could serve both (some 100 lines).
   Only if the main check and the edges stay as quick: measure processor time first.
 
 ## Done and dead ends
 
 Newest first: date, item, what came of it.
+
+- **2026-12-24, free time: a weigh-in without a date, and taps that wait** (the Menu's two "read, not tried"; both real, and a third beside them). (1) Weight, a weigh-in typed with the date cleared: Save and Enter dropped the
+  number without a word, Log only jumped to the wrong field. The date is a required field now, so the browser says what is missing and the number stays. A weight out of range now gets the browser's words from Log too.
+  (2) A food tapped twice while the check runs, that no longer fits when its turn comes: Cancel, and the dialog came straight back for the second tap. No to a food now drops its other taps; "Loosen and add" still takes both,
+  and other foods behind it still land. (3) A temporary food deleted while its tap waited could leave the foods tapped after it hanging until the next press; one archived meanwhile was eaten all the same. Both are passed over now.
+  Proof, headless Chromium with his foods and the real solver, 14 cases, the same script on both builds: 7 wrong before, 0 now, no page errors. The hanging tap depends on timing: seen in 1 of 2 runs on the build before.
+  `names-check`, `solver-check`, `body-sim` OK; `press-check` seed 32 clean, seed 31 one lead that the build before does as well (Menu; the check passes over it now). `CACHE_VERSION` v56. Not seen on his phone.
+  A false alarm of `press-check` on the way, seed 33, "480 eaten but the week holds 0": after a day ended early twice the next real day is an earlier date, and the food goes along to its plate. Played on both builds, nothing is lost
+  and the days are the same; the check counts that plate now (seeds 33 and 34 clean).
 
 - **2026-12-24, Check, simplify: the planner** (first time; the part that changed most). `docs/index.html` is 359 lines shorter and does the same. (1) The question to the worker was built in four places, now `dayQuestion()`.
   (2) Both searches made their own sorted foods, room per food, amounts and starting sums: `setUp()`. (3) Averages with a floor and with a ceiling were two copies of everything: one, with a sign. (4) The rough estimate had one

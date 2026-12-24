@@ -140,7 +140,8 @@ and `render()` only fills the boxes around it, so a solver answer never takes a 
 `goalInfo(g, st)` is a goal against the day, in numbers, words and tone; use it wherever a goal is shown. A button names its
 action in `data-act` and one listener looks it up in `ACT`; a card is `data-food`. **Nothing may live in a hover text alone:**
 a phone has none. `settleSteps()` waits while a dialog is open, so `closeModal()` ends with a `render()`.
-A tap made while the exact check runs is kept in `_waiting`, named in the banner, and taken as a fresh tap when the check is done (`nextTap`).
+A tap made while the exact check runs is kept in `_waiting`, named in the banner, and taken as a fresh tap when the check is done (`nextTap`);
+Cancel in the loosen dialog (`_asking`) drops that food's other waiting taps, and a food deleted or archived meanwhile is passed over.
 
 **Dialogs** all go through `openModal`, which keeps the scroll place when the same title is drawn again: so a list redraws itself by
 opening itself, without `closeModal()` first. The parts: `fg()` for a field (the label holds its control), `.row` for a line of a list,

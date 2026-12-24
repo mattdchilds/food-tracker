@@ -1976,7 +1976,7 @@ function openBodyModal(){
       ${sum}
       ${chart.html}
       <div class="two" style="grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) auto;gap:0 8px;margin-top:12px">
-        ${fg('Weigh-in on',`<input type="date" id="wt-date" value="${localDateStr(new Date())}" max="${todayStr()}">`)}
+        ${fg('Weigh-in on',`<input type="date" id="wt-date" value="${localDateStr(new Date())}" max="${todayStr()}" required>`)}
         ${fg('Weight, lb','<input type="number" id="wt-lb" inputmode="decimal" min="50" max="700" step="0.1">')}
         <button type="button" class="btn pri" id="wt-log" style="margin-bottom:12px">Log</button>
       </div>
@@ -2016,7 +2016,11 @@ function openBodyModal(){
     return isFinite(lb) && logWeight(document.getElementById('wt-date').value, lb);
   }
   document.getElementById('wt-log').addEventListener('click',()=>{
-    if(!takeWeight()){ document.getElementById('wt-lb').focus(); return; }
+    if(!takeWeight()){                     // the browser says what is wrong with the field; an empty weight only gets the cursor
+      const [d,lb]=['wt-date','wt-lb'].map(id=>document.getElementById(id));
+      if(d.reportValidity()&&lb.reportValidity()) lb.focus();
+      return;
+    }
     if(applyAutoGoal(!hasEaten())) startIncFeasCompute();
     saveState(); render(); openBodyModal();
   });
@@ -2757,9 +2761,11 @@ function describeRelaxChange(g, n){
   return `<div class="sh-row lo"><span>${esc(g.name)}</span><span>${pm}${fmtBig(now,g)} → <b>${pm}${fmtBig(then,g)}${g.unit?' '+esc(g.unit):''}</b></span><span class="mut">${signed(n-stepsOf(g))}</span></div>`;
 }
 
+let _asking=null; // the food the dialog asks about, until it is answered
 // p = {n, steps}: what adding f does to the score and the day's whole new step
 // set, as in S.push. Without it the dialog asks, and draws itself again.
 function openRelaxDialog(f, p){
+  _asking=f.id;
   cancelFewest(); // the day's own question waits until this closes
   const rows=p?Object.entries(stepChanges(p.steps)).map(([gid,n])=>{ const g=S.goals.find(x=>x.id===gid); return g?describeRelaxChange(g,n):''; }).join(''):'';
   openModal(`<h2>${esc(f.name)}${tempTag(f)}</h2>
@@ -2771,12 +2777,12 @@ function openRelaxDialog(f, p){
       <button type="button" class="btn btn-cancel">Cancel</button>
     </div>`);
   document.getElementById('btn-relax-add').addEventListener('click',()=>{
-    closeModal();
+    _asking=null; closeModal();
     S.relaxSteps={...p.steps}; // the whole set: it may hand steps back too
     forceAddServing(f.id);
   });
   document.getElementById('btn-track-add').addEventListener('click',()=>{
-    closeModal();
+    _asking=null; closeModal();
     enterTrackingMode();
     forceAddServing(f.id);
   });
@@ -2825,6 +2831,7 @@ function forceAddServing(id){
 // fits asks like any other. render() calls nextTap().
 let _waiting=[];
 function nextTap(){
+  while(_waiting.length&&!allFoods().some(f=>f.id===_waiting[0])) _waiting.shift(); // deleted or archived meanwhile
   if(!_waiting.length||_incComputing||!document.getElementById('overlay').classList.contains('h')) return;
   if(_fewest&&S.incFeas?.canFinish===false) return; // settleSteps() is at it, and renders when done
   tapFood(_waiting.shift());
@@ -2921,7 +2928,11 @@ function openModal(html, onSubmit){
   box.querySelector('.btn-cancel')?.addEventListener('click',closeModal);
 }
 // settleSteps() holds still while a dialog is open: the render lets it go on
-function closeModal(){document.getElementById('overlay').classList.add('h');cancelFewest();setTimeout(render);}
+function closeModal(){
+  document.getElementById('overlay').classList.add('h');
+  if(_asking){ _waiting=_waiting.filter(id=>id!==_asking); _asking=null; } // no to a food is no to its other taps too
+  cancelFewest(); setTimeout(render);
+}
 document.getElementById('overlay').addEventListener('click',ev=>{
   if(ev.target===document.getElementById('overlay')) closeModal();
 });
