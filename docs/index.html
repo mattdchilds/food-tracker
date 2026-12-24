@@ -2635,7 +2635,9 @@ function foodTone(f, g, ranges){
     const [lo,hi]=ranges[g.id], x=getMetric(f,g)/f.cal;
     if(hi>lo) s=isCap(g)?1-x/hi:(x-lo)/(hi-lo);
   }
-  return s>=.8?'c-ok':s<=.08?'c-bad':s<=(isAvg(g)?.45:.22)?'c-warn':'';
+  // An average is on its own scale of 0 to 1: up to .2 is the candy of the health anchors (aiHealthNote)
+  const [bad,warn]=isAvg(g)?[.2,.45]:[.08,.22];
+  return s>=.8?'c-ok':s<=bad?'c-bad':s<=warn?'c-warn':'';
 }
 function foodVal(f, g){ return fmtBig(getMetric(f,g),g); }
 

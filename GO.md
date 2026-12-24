@@ -26,12 +26,18 @@ Candidate free-time work, one line each.
 
 - Read, not tried: only tracking, with steps held for a goal that is then deleted: the notice would count its steps and name no goal.
 - Proposal: Save in Weight says nothing when it is done: the dialog stays open and, with nothing changed, looks exactly the same (2026-12-24, `press-check` seed 31). Close it like the other dialogs, or a mark on the button.
+- Read, not tried: `foodTone` colours an average with a ceiling (`avg_max`) as if high were good. He has no such goal.
 - Seen 2026-12-24: `search()` and `pushSweep`'s `walk()` are the same tree, one with hard limits, one with a price; now that both start from `setUp()`, one could serve both (some 100 lines).
   Only if the main check and the edges stay as quick: measure processor time first.
 
 ## Done and dead ends
 
 Newest first: date, item, what came of it.
+
+- **2026-12-24, to-do 9acd: low health scores are red.** The colour of a card's number shared one line for red with the other goals, .08, which no health score ever reaches. For an average it is .20 now: the candy tier
+  of the scoring anchors, and the same distance from the end as green (.80). Amber stays up to .45. Cards, the food sheet and Compare all use it.
+  Proof: headless Chromium at his phone's size with his foods: .15, .18 and .20 red, .25 to .45 amber, .80 and up green; 6 of 35 foods are red for health, as for protein, fiber and sodium (5 to 8 for each goal). Cards and sheet looked at.
+  `names-check`, `body-sim`, `solver-check` OK; `press-check` seeds 61 and 62 clean. `CACHE_VERSION` v59. Not seen on his phone.
 
 - **2026-12-24, free time: the assistant never fails without a word, and late answers no longer save an old copy.** From reading the assistant, saving and the dialogs; each made to happen on the build before.
   (1) No signal, or a wrong key: the message was gone, and "again" told the assistant nothing. It is back in the field now, also after a visit to Setup, and "Failed to fetch" reads "No connection".
