@@ -6,7 +6,8 @@
 // every plate that can still come of it. The amounts are counted in whole
 // thousandths, so nothing here hangs on how a computer adds 0.1 and 0.2. Then:
 // which foods still fit, whether the day can finish, what each food rules out,
-// the +N of each food that does not fit, and whether a plate is done must all
+// the +N of each food that does not fit, the fewest steps the day itself can do
+// with (what a stuck day is loosened by), and whether a plate is done must all
 // be what the list says, and the rough estimate may not turn down what fits. It knows each goal type by itself (short(), below), so
 // a new type or step rule needs a line there too.
 'use strict';
@@ -38,7 +39,7 @@ const app = new Function(`
   ${cut('function slugTag(', '\nconst DEF_VARIETY')}
   ${cut('function varietyWorkerCtx(', '// ═══')}
   ${cut('function baseThr(', 'function perText(')}
-  ${cut('function niceStep(', '// Applies a {goalId')}
+  ${cut('function niceStep(', '// The day\'s score is')}
   // the week and today, as _varietyCounts(true) adds them up
   function varietyStats() {
     const n = {...trail.tagServings}; let total = trail.total;
@@ -165,21 +166,22 @@ function check(at) {
   const [feas] = ask(base);
   same('the day can finish', feas.canFinish, ok.length > 0, at);
   foods.forEach((f, i) => same('a food still fits', feas.feasMap[f.id], fits[i], at));
-  foods.forEach((f, i) => same('one more, asked alone', ask({ ...base, mode: 'finish', pinId: f.id })[0].canFinish, fits[i], at));
   const rough = app.rough(); // the cards while the worker is at it: may let in too much, never too little
   foods.forEach((f, i) => { if (fits[i]) same('what fits passes the rough estimate', rough[f.id], true, at); });
   const [bars] = ask({ ...base, mode: 'restrict' });
   if (fits.some(Boolean)) foods.forEach((f, i) => { if (fits[i])
     same('what a food rules out', bars.restrict?.[f.id], foods.filter((_, j) => j !== i && fits[j] && !ok.some(p => adds(i)(p) && adds(j)(p))).length, at); });
   const ids = foods.filter((f, i) => !fits[i] && !S.excluded[f.id] && eaten[i] < (f.maxServings || 2)).map(f => f.id);
-  const push = ask({ ...base, mode: 'push', ids, variety: app.varietyWorkerCtx(goals),
-    goals: S.goals.map(g => ({ ...g, base: g.type === 'range' ? g.range : app.baseThr(g), step: app.relaxStep(g) })) });
+  const sweep = { ...base, mode: 'push', goals: S.goals.map(g => ({ ...g, base: g.type === 'range' ? g.range : app.baseThr(g), step: app.relaxStep(g) })) };
   const rungs = S.goals.map(g => Object.assign([], { g }));
-  for (const id of ids) {
-    const m = push.filter(x => x.id === id).pop(), i = foods.findIndex(f => f.id === id);
-    same('the +N of a food', m?.total, plates.filter(adds(i)).reduce((t, p) => Math.min(t, stepsFor(rungs, ams.get(p))), Infinity), at);
-    if (m?.steps) { const g = app.goalsWithSteps(m.steps); same('its steps let it in', plates.some(p => adds(i)(p) && met(g, ams.get(p))), true, at); }
-  }
+  // The answer m for the days that end on one of these plates' amounts
+  const fewest = (what, m, days) => {
+    same(what, m?.total, days.reduce((t, am) => Math.min(t, stepsFor(rungs, am)), Infinity), at);
+    if (m?.steps) { const g = app.goalsWithSteps(m.steps); same('those steps are enough', days.some(am => met(g, am)), true, at); }
+  };
+  const push = ask({ ...sweep, ids });
+  for (const id of ids) fewest('the +N of a food', push.filter(x => x.id === id).pop(), plates.filter(adds(foods.findIndex(f => f.id === id))).map(p => ams.get(p)));
+  fewest('the fewest steps of the day', ask({ ...sweep, ids: [null], budgetMs: Infinity })[0], [...ams.values()]);
 }
 
 const cases = +process.argv[2] || 1500, first = +process.argv[3] || 1;

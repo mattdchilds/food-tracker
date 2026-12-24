@@ -77,8 +77,7 @@ is what Goals shows. The weight is `S.body.wt`, settled when the day starts, lik
 goal dialog writes one, so his own choice stays.
 
 `enabled === false` means off — `effGoals()` drops those, which removes them
-from the workers, the DP fallback, the relax estimator, and `precompHash()` in
-one place. `undefined` means on (back-compat).
+from the workers, the DP fallback, and `precompHash()` in one place. `undefined` means on (back-compat).
 
 **Per-food metrics** live in `f.extras[goalId]`; `getMetric(f,g)` falls back to
 `g.default`. Adding a goal automatically adds a field to the food forms and a
@@ -91,7 +90,7 @@ parking unused goals (below) matters.
 added; it answers for the day as soon as `dayStarted()`: food eaten, a food
 skipped, or a step held), `startRestrictCompute` (`mode:'restrict'`, below),
 `ensurePushCosts` (`mode:'push'`, the +N on cards, below),
-and `exactFeasWithGoals` (`mode:'finish'`, one yes or no for the relax search). It never counts plans:
+and `askFewest` (that same mode with one question, for a day that is stuck or loosened, below). It never counts plans:
 `coverage()` asks whether one exists (The card colour bar, below), so `canFinish` is certain, and `truncated`
 (the sweep over the foods ran out of its 6 s) puts the cards on the estimate. Results are
 cached against `precompHash()` / `incFeasHash()` — if you add anything that
@@ -105,8 +104,8 @@ that throws is not restarted for the same hash (`_precompFailed`); the estimate 
 `spawnWorker` terminates each worker once it has answered, because Chrome never collects
 a finished one (about 9 MB each, two or three per tap). It takes a message without an `id`
 as the last one, so a run that sends several must put an `id` on all but its last, as
-`pushSweep` does. The relax searches keep one worker for all their questions (each answer has an `id`, and it is
-stopped after a second without one): starting a worker costs 50 times what the answer does.
+`pushSweep` does. Starting a worker costs many times what most answers do:
+ask one good question, not thirty small ones.
 
 The page itself must stay quick too: a tap draws the cards from `computeFeasibilityDP` before any worker answers.
 `allFoods()` and `getFoodById()` build the whole library at every call, so neither belongs inside a loop over foods;
@@ -133,7 +132,7 @@ and `render()` only fills the boxes around it, so a solver answer never takes a 
 
 `goalInfo(g, st)` is a goal against the day, in numbers, words and tone; use it wherever a goal is shown. A button names its
 action in `data-act` and one listener looks it up in `ACT`; a card is `data-food`. **Nothing may live in a hover text alone:**
-a phone has none. `autoRelax()`/`autoUnrelax()` wait while a dialog is open, so `closeModal()` ends with a `render()`.
+a phone has none. `settleSteps()` waits while a dialog is open, so `closeModal()` ends with a `render()`.
 A tap made while the exact check runs is kept in `_waiting`, named in the banner, and taken as a fresh tap when the check is done (`nextTap`).
 
 **Dialogs** all go through `openModal`, which keeps the scroll place when the same title is drawn again: so a list redraws itself by
@@ -190,7 +189,7 @@ A goal is never relaxed by a bespoke number. Every goal has a **fixed step**
   `totalSteps(S.relaxSteps)`; there is no separate score field. **A few steps is a
   normal day**: the goals are the strict guideline numbers on purpose and the
   user expects to go up a few (to-do e0eb), so don't loosen a goal to bring the
-  score down, and don't draw up to `FEW_STEPS` (3) as a warning. Try a food, back it out, and once `autoUnrelax()` or "Restore"
+  score down, and don't draw up to `FEW_STEPS` (3) as a warning. Try a food, back it out, and once `settleSteps()` or "Restore"
   gives the rung back the score drops with it (the user's ask, to-do 5108; it was
   a high-water mark until 2026-12-14). `saveDayState()` writes the held total as
   `relaxScore` so `HIST` keeps what the day ended on.
@@ -201,49 +200,32 @@ A goal is never relaxed by a bespoke number. Every goal has a **fixed step**
   green / amber / red ladder (0–3 / 4–6 / 7+) for those boxes, today's score
   and its notice; a card's +N is coloured by the day it would make (held + N).
 
-Two paths produce a relaxation, both returning `{goalId: totalSteps}`:
-
-1. `relaxNeededFor(f)` — fast per-goal estimate using optimistic bounds. Its
-   `bump(gid, slack)` converts the raw slack a goal is short by into whole
-   rungs via `stepsForSlack`. Can under-relax; the exact solver re-runs after.
-2. `searchJointRelax(f, tok)` — when goals conflict only in combination.
-   Probes the exact solver with uniform rungs from `RELAX_LADDER` (1, 2, 3, 5, 8,
-   … 233) across **every** enabled goal, calories included and tried first for
-   removal, then drops goals that weren't needed and steps survivors back a rung.
-   One question to the worker per probe. Calories were once left out, so a plate already over
-   the window had no fix and showed the dead-end message (to-do b417); the top
-   rungs are loose enough that the plate eaten is itself a finished day.
+**One question answers every loosening: the fewest steps, over all goals together, that a finished day
+can do with** (the worker's `pushSweep`). It raises a price ceiling one step at a time until a plan
+exists, so the first hit is the minimum. Asked with a food in the day it is the card's +N; asked of the day as it
+stands (`askFewest(null)`) it is what a stuck day is loosened by, and what a loosened day may hand back. Until
+2026-12-24 a rough estimate and two step-by-step searches did the last two and could stop a few steps too high:
+don't bring back a search that tries goals one by one.
 
 **The +N on a card that doesn't fit** is what adding it does to the day's score
-(`S.push`, `ensurePushCosts`, `fillPush`). It is exact, not path 1's estimate:
-the worker's `pushSweep` finds the fewest total steps a finished day holding that
-food can do with, by raising a price ceiling one step at a time, and N is that
+(`S.push`, `ensurePushCosts`, `fillPush`): N is the fewest steps with that food in the day, that
 total less the steps held now. It is counted from the unrelaxed goals because a
-food can make a held step unnecessary, and `autoUnrelax()` would hand it back;
+food can make a held step unnecessary, and `settleSteps()` would hand it back;
 so N can be +0 or negative. The dialog swaps in the same whole step set
-(`info.exact`), so the card, the button and the resulting score agree: keep that.
+(`p.steps`), so the card, the button and the resulting score agree: keep that.
 A search that runs out of time shows `≥N`, never a guess. While the number is
-still unknown the badge is hidden and a tap falls back to the two paths above.
+still unknown the badge is hidden, and a tap opens the dialog, which asks for that one food itself.
 `pushSweep` repeats `applySteps`' arithmetic and `search()`'s goal tests, so a
 new goal type or step rule has to be added there too, and to `tools/solver-check.js`,
 which compares them.
 
-**Relaxation is symmetric.** `autoUnrelax()` is the mirror of `autoRelax()`:
-when the exact solver reports the day *can* finish (`incFeas.canFinish`, certain even
-if truncated) and any goal is relaxed, it
-steps each relaxed goal down one rung at a time with `exactFeasWithGoals`
-probes until a rung is actually needed, then applies the result. Keyed to
-`incFeasHash()` plus the steps so it runs once per state; it shares
-`_relaxSearchTok` with the other searches and bails out (and re-renders) if the
-plate changes mid-probe.
-
-**The day is never allowed to dead-end.** When the exact solver reports zero
-valid completions, `renderBanner` calls `autoRelax()`, which runs the joint
-search and *applies* the smallest fix automatically — no button, no warning.
-Only a genuinely unfixable state (even full relaxation can't finish the day)
-shows a message. `_autoRelaxHash` keys the attempt to `incFeasHash()` so it runs
-once per state; `cancelRelaxSearch()` resets it so a cancelled search retries, and so does a
-search that worked, because "Restore" brings the same state back.
+**The day always holds the fewest steps it can finish with**, and it is never allowed to dead-end. `renderBanner`
+calls `settleSteps()` in two cases: the exact check found no finished day from here (`incFeas.canFinish` false), then the
+fewest steps are taken by themselves, no button, no warning; or the day can finish with steps held, then it takes the
+new set only if that is fewer (a food taken off, a goal changed), so a tie never swaps one goal for another. `_settled` is the state
+(`stepsKey()`) last answered for, written after the new steps are in: "Restore" brings back a state that is
+not that one, so it is asked again. A question dropped by a dialog leaves `_settled` alone and the render after it asks anew.
+Only a state that is stuck and answered shows a message.
 
 ## Automatic calorie goal  (Weight)
 
@@ -418,7 +400,7 @@ Archived foods are not in it, and a name that fits two foods changes neither: it
 `node tools/body-sim.js` checks the weight/maintenance estimator (see Automatic
 calorie goal). `node tools/solver-check.js` checks the planner: on 1,500 made-up days
 (about 8 s; a count and a first seed can follow) it lists every plate that can still come
-of the day and compares what fits, whether the day can finish, the bars, the +N and "all goals
+of the day and compares what fits, whether the day can finish, the bars, the +N, the fewest steps of the day and "all goals
 met". Run it after any change to the worker, a goal type, a step rule or the rough estimate.
 It cuts functions out of the HTML by name, so a renamed one stops it with "not found".
 Everything else:

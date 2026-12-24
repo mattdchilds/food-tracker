@@ -1,6 +1,6 @@
 'use strict';
 // Bump CACHE_VERSION on deploys that change cached assets.
-const CACHE_VERSION = 'v49';
+const CACHE_VERSION = 'v50';
 const CACHE_NAME = 'meal-planner-' + CACHE_VERSION;
 const WAIT_MS = 1500; // how long opening the app waits for the network before the kept one opens
 const SHELL = [

@@ -379,7 +379,7 @@ const WORKER_CODE = `
 'use strict';
 self.onmessage = function(e) {
   const {foods, goals, exCals = 0, currentServings = {}, excludedIds = [], variety = null,
-         mode = 'feas', budgetMs = 6000, pinId = null} = e.data;
+         mode = 'feas', budgetMs = 6000} = e.data;
   if (mode === 'push') { pushSweep(e.data); return; }
 
   // Locate goals by type
@@ -677,12 +677,6 @@ self.onmessage = function(e) {
     return {bits, any: true, complete: true};
   }
 
-  // One question for the relax searches: can the day finish, with one more of pinId if given?
-  if (mode === 'finish') {
-    self.postMessage({id: 'more', canFinish: pinId === null ? probe(Infinity, -1, -1) : probe(Infinity, foodIdxMap[pinId], -1)});
-    return;
-  }
-
   if (mode === 'restrict') {
     // How much does each food close the day down? Compare what's reachable now
     // against what's still reachable once that food is locked in.
@@ -719,19 +713,21 @@ self.onmessage = function(e) {
 };
 
 // Push mode: for each food in ids, the FEWEST relaxation steps, over all goals
-// together, that a finished day holding one more serving of it can do with.
+// together, that a finished day holding one more serving of it can do with. An
+// id of null asks it of the day as it stands.
 // Counted from the unrelaxed goals, not from today's steps: a new food can make
-// a step already taken unnecessary, and autoUnrelax() would then hand it back.
+// a step already taken unnecessary, and settleSteps() would then hand it back.
 // Goals arrive with their rungs: base (the limit at 0 steps) and step. This is
 // the same tree as search() with a price ceiling T in place of hard limits: no
 // plan at T means try T+1, and the first hit is the minimum.
 // One message per food: {id, total, steps} when exact, {id, atLeast} when the
-// time ran out with every total below atLeast already ruled out.
+// time ran out with every total below atLeast already ruled out. A budget of
+// Infinity does not give up.
 function pushSweep(d) {
   const {goals, exCals = 0, currentServings = {}, excludedIds = [], variety = null,
          ids = [], budgetMs = 20000} = d;
   const foods = d.foods.slice().sort((a, b) => b.cal - a.cal);
-  const n = foods.length, MAXT = 400;
+  const n = foods.length, MAXT = 5000;
   const gs = goals, K = gs.length;
   const ci = gs.findIndex(g => g.id === 'cal');
   const target = gs[ci].goal + exCals;
@@ -855,17 +851,17 @@ function pushSweep(d) {
   const lastRow = (n + 1) * K; // spare all-zero row: the root's parent
   const floor = {};            // id -> totals below this are ruled out
   const end = Date.now() + budgetMs;
-  let todo = ids.filter(id => foods.some(f => f.id === id));
+  let todo = ids.filter(id => id === null || foods.some(f => f.id === id));
   // Short turns first, so one hard food can't keep the easy ones waiting
-  for (const slice of [150, 1000, 5000]) {
+  for (const slice of budgetMs === Infinity ? [Infinity] : [150, 1000, 5000]) {
     const left = [];
     for (const id of todo) {
       pin = foods.findIndex(f => f.id === id);
       if (cap[pin] < 1) continue;
       deadline = Math.min(end, Date.now() + slice);
       timedOut = false; best = null;
-      for (T = floor[id] || 1; T <= MAXT; T++) {
-        for (let k = 0; k < K; k++) sums[k] = start[k] + M[k][pin];
+      for (T = floor[id] || 0; T <= MAXT; T++) {
+        for (let k = 0; k < K; k++) sums[k] = start[k] + (pin < 0 ? 0 : M[k][pin]);
         srv.fill(0);
         if (price(0, 0, lastRow) <= T && walk(0)) break;
         floor[id] = T + 1;
@@ -876,7 +872,7 @@ function pushSweep(d) {
         for (let k = 0; k < K; k++) if (best[k]) { steps[gs[k].id] = best[k]; total += best[k]; }
         self.postMessage({id, total, steps});
       } else {
-        self.postMessage({id, atLeast: floor[id] || 1});
+        self.postMessage({id, atLeast: floor[id] || 0});
         if (timedOut) left.push(id);
       }
     }
@@ -1385,8 +1381,8 @@ function rolloverIfNeeded(){
   const behind=isBehind();
   if(!behind && S.dayDate===todayStr()) return false;
   if(!behind) saveDayState();     // old day, under its own key
-  cancelIncFeas(); cancelRelaxSearch();
-  S.incFeas=null; _autoRelaxHash=null; _autoUnrelaxHash=null;
+  cancelIncFeas(); cancelFewest();
+  S.incFeas=null; _settled=null;
   if(behind){ loadState(); document.getElementById('sort-sel').value=S.sort||'name'; }
   else { _waiting=[]; loadDayState(); _histDay=null; ensureHistory(); }   // folds the finished day into HIST
   document.getElementById('ex-input').value=S.exCals||'';
@@ -1476,7 +1472,7 @@ function toggleCategory(catId){
 
 function hasEaten(){return Object.values(S.servings).some(s=>s>0);}
 // False while precompute answers for the day. A skipped food is outside it, and
-// autoUnrelax() needs the exact check to give back a step held on an empty plate.
+// settleSteps() needs the exact check to give back a step held on an empty plate.
 function dayStarted(){return hasEaten()||Object.keys(S.excluded).length>0||totalSteps(S.relaxSteps)>0;}
 function cancelPrecomp(){if(_worker){_worker.terminate();_worker=null;_computing=false;}}
 function cancelIncFeas(){if(_incWorker){_incWorker.terminate();_incWorker=null;_incComputing=false;}}
@@ -2252,8 +2248,7 @@ function loadPrecomp(){
 // The worker is stopped as soon as it has answered: Chrome never collects a
 // finished one, and each holds a thread and about 9 MB until it is told to stop.
 // Every run is one message, except push: one per food (they carry an id), then
-// {finished}. The relax searches' worker stays for more questions, so its answers
-// carry an id too and exactFeasWithGoals() stops it.
+// {finished}.
 let _workerUrl = null; // one address for all of them
 function spawnWorker(onMessage, onError){
   _workerUrl = _workerUrl || URL.createObjectURL(new Blob([WORKER_CODE],{type:'application/javascript'}));
@@ -2375,7 +2370,7 @@ function restrictInfo(f){
 // ═══════════════════════════════════════════════
 //  PUSH COST  (steps a food that doesn't fit would add to the day's score)
 // ═══════════════════════════════════════════════
-// Exact, not relaxNeededFor's estimate: the worker finds the fewest steps the
+// Exact, not an estimate: the worker finds the fewest steps the
 // whole day could hold with one more serving in it, and n is that less the steps
 // held now (so it can be 0 or below when the food frees up a step). `steps` is
 // the day's whole new step set; the relax dialog swaps it in as is, so the
@@ -2383,11 +2378,8 @@ function restrictInfo(f){
 function cancelPush(){ if(_pushWorker){_pushWorker.terminate();_pushWorker=null;} }
 function ensurePushCosts(feas){
   if(S.trackingMode||_computing||_incComputing){ cancelPush(); S.push=null; return; }
-  const goals=S.goals.filter(g=>g.enabled!==false)
-    .map(g=>({...g, base:g.type==='range'?g.range:baseThr(g), step:relaxStep(g)}));
-  const held=totalSteps(S.relaxSteps);
-  const foods=allFoods();
-  const ids=foods.filter(f=>feas[f.id]===false&&!isExcluded(f.id)).map(f=>f.id);
+  const goals=goalsWithRungs(), held=totalSteps(S.relaxSteps);
+  const ids=allFoods().filter(f=>feas[f.id]===false&&!isExcluded(f.id)).map(f=>f.id);
   const key=incFeasHash()+'|'+goals.map(g=>`${g.base}:${g.step}:${stepsOf(g)}`).join(',')+'|'+ids.join(',');
   if(S.push&&S.push.key===key) return; // done or on its way
   cancelPush();
@@ -2405,14 +2397,21 @@ function ensurePushCosts(feas){
     },
     err=>{ console.error('Push worker error:',err); if(_pushWorker===w) _pushWorker=null; }
   );
-  w.postMessage({
+  w.postMessage(pushQuestion(ids, goals));
+}
+// The goals as pushSweep() wants them: unrelaxed, with the size of their steps
+function goalsWithRungs(){
+  return S.goals.filter(g=>g.enabled!==false).map(g=>({...g, base:g.type==='range'?g.range:baseThr(g), step:relaxStep(g)}));
+}
+function pushQuestion(ids, goals){
+  return {
     mode:'push', ids, goals,
-    foods: foods.map(f=>({...f,_cat:getFoodCategory(f),_vt:vtagsOf(f)})),
+    foods: allFoods().map(f=>({...f,_cat:getFoodCategory(f),_vt:vtagsOf(f)})),
     exCals: S.exCals,
     currentServings: S.servings,
     excludedIds: Object.keys(S.excluded),
     variety: varietyWorkerCtx(effGoals())
-  });
+  };
 }
 function fillPush(el){
   const p=S.push&&S.push.map[el.dataset.push];
@@ -2626,176 +2625,6 @@ function computeFeasibilityDP(foods, feasMap){
 }
 
 // ═══════════════════════════════════════════════
-//  DEGREES OF FAILURE (goal relaxation estimate)
-// ═══════════════════════════════════════════════
-// Estimates the smallest per-goal relaxation that would let ONE serving of f
-// into a plan, using the same optimistic bounds as computeFeasibilityDP.
-// Returns {changes:{goalId:newValue}} — `changes` is empty when only joint
-// constraints bind (each goal passes its own bound but no combination works).
-// Optimistic bounds mean the estimate can under-relax; the exact worker re-runs
-// afterward and the existing "no valid plan" banner catches the rare miss.
-function relaxNeededFor(f){
-  const goals=effGoals();
-  const foods=allFoods().filter(x=>!isExcluded(x.id));
-  const calGoal=goals.find(g=>g.id==='cal');
-  if(!calGoal) return {changes:{}};
-  const calMinRaw=calGoal.goal-calGoal.range+S.exCals;
-  const calMaxRaw=calGoal.goal+calGoal.range+S.exCals;
-
-  let rawCalNow=0;
-  const sumsNow={}, hwNow={};
-  for(const g of goals){ sumsNow[g.id]=0; hwNow[g.id]=0; }
-  for(const x of allFoods()){ // a food skipped after a first serving was still eaten
-    const s=servingsOf(x.id); if(!s) continue;
-    rawCalNow+=x.cal*s;
-    for(const g of goals){
-      if(g.id==='cal') continue;
-      if(g.type==='count_min'){ sumsNow[g.id]+=foodCountsForGoal(x,g)*s; continue; }
-      const m=getMetric(x,g);
-      sumsNow[g.id]+=m*s;
-      if(g.type==='avg_min'||g.type==='avg_max') hwNow[g.id]+=m*x.cal*s;
-    }
-  }
-  let totRemCal=0;
-  const totRemCount={};
-  for(const g of goals) if(g.type==='count_min') totRemCount[g.id]=0;
-  for(const x of foods){
-    const availX=maxServingsOf(x)-servingsOf(x.id); if(availX<=0) continue;
-    totRemCal+=x.cal*availX;
-    for(const g of goals){
-      if(g.type==='count_min') totRemCount[g.id]=(totRemCount[g.id]||0)+(foodCountsForGoal(x,g)*availX);
-    }
-  }
-
-  const avail=maxServingsOf(f)-servingsOf(f.id);
-  const sx=1;
-  const newRawCal=rawCalNow+f.cal*sx;
-  const remCal=totRemCal-f.cal*avail+f.cal*(avail-sx);
-  // Headroom under the (possibly already blown) calorie ceiling — floor at 0 so
-  // afford counts below stay sane when f itself overshoots calories.
-  const remCalHeadroom=Math.max(0,calMaxRaw-newRawCal);
-
-  // changes maps goalId → TOTAL relaxation steps needed (today's already-taken
-  // steps included), never a bespoke threshold: bump() converts the raw slack a
-  // goal is short by into whole rungs of that goal's fixed step.
-  const changes={};
-  const bump=(gid,slack)=>{
-    const raw=S.goals.find(x=>x.id===gid); if(!raw) return;
-    changes[gid]=stepsForSlack(raw, stepsOf(raw), slack);
-  };
-
-  if(newRawCal>calMaxRaw){
-    const delta=newRawCal-calMaxRaw;
-    bump('cal', delta);
-  } else if(newRawCal+remCal<calMinRaw){
-    const delta=calMinRaw-(newRawCal+remCal);
-    bump('cal', delta);
-  }
-
-  for(const g of goals){
-    if(g.id==='cal') continue;
-
-    if(g.type==='count_min'){
-      const fc=foodCountsForGoal(f,g);
-      const newM=sumsNow[g.id]+fc*sx;
-      const remM=(totRemCount[g.id]||0)-fc*avail+fc*(avail-sx);
-      const attain=newM+remM;
-      if(attain<g.threshold) bump(g.id, g.threshold-attain);
-
-    } else if(g.type==='min'){
-      const m=getMetric(f,g);
-      const newSum=sumsNow[g.id]+m*sx;
-      const fOwnAfford=f.cal>0?Math.min(avail-sx,Math.floor(remCalHeadroom/f.cal)):avail-sx;
-      let calAwareRem=m*fOwnAfford;
-      for(const j of foods){
-        if(j.id===f.id) continue;
-        const availJ=maxServingsOf(j)-servingsOf(j.id); if(availJ<=0) continue;
-        const afford=j.cal>0?Math.min(availJ,Math.floor(remCalHeadroom/j.cal)):availJ;
-        calAwareRem+=getMetric(j,g)*afford;
-      }
-      const attain=newSum+calAwareRem;
-      if(attain<g.threshold-1e-9) bump(g.id, g.threshold-attain);
-
-    } else if(g.type==='max'){
-      const m=getMetric(f,g);
-      const newSum=sumsNow[g.id]+m*sx;
-      if(newSum>g.threshold+1e-9) bump(g.id, newSum-g.threshold);
-
-    } else if(g.type==='avg_min'&&newRawCal>0){
-      const m=getMetric(f,g);
-      const newHW=hwNow[g.id]+m*f.cal*sx;
-      const fOwnAfford=f.cal>0?Math.min(avail-sx,Math.floor(remCalHeadroom/f.cal)):avail-sx;
-      let calAwareRemHS=Math.max(0,(m-g.threshold)*f.cal*fOwnAfford);
-      for(const j of foods){
-        if(j.id===f.id) continue;
-        const availJ=maxServingsOf(j)-servingsOf(j.id); if(availJ<=0) continue;
-        const surJ=(getMetric(j,g)-g.threshold)*j.cal;
-        if(surJ>0){
-          const afford=j.cal>0?Math.min(availJ,Math.floor(remCalHeadroom/j.cal)):availJ;
-          calAwareRemHS+=surJ*afford;
-        }
-      }
-      if(newHW-g.threshold*newRawCal+calAwareRemHS<-1e-6){
-        const thr2=Math.max(0,Math.floor((newHW+calAwareRemHS)/newRawCal*100)/100);
-        bump(g.id, g.threshold-thr2);
-      }
-
-    } else if(g.type==='avg_max'&&newRawCal>0){
-      const m=getMetric(f,g);
-      const newHW=hwNow[g.id]+m*f.cal*sx;
-      const fOwnAfford=f.cal>0?Math.min(avail-sx,Math.floor(remCalHeadroom/f.cal)):avail-sx;
-      let calAwareRemHD=Math.max(0,(g.threshold-m)*f.cal*fOwnAfford);
-      for(const j of foods){
-        if(j.id===f.id) continue;
-        const availJ=maxServingsOf(j)-servingsOf(j.id); if(availJ<=0) continue;
-        const recJ=(g.threshold-getMetric(j,g))*j.cal;
-        if(recJ>0){
-          const afford=j.cal>0?Math.min(availJ,Math.floor(remCalHeadroom/j.cal)):availJ;
-          calAwareRemHD+=recJ*afford;
-        }
-      }
-      if(g.threshold*newRawCal-newHW+calAwareRemHD<-1e-6){
-        const thr2=Math.ceil((newHW-calAwareRemHD)/newRawCal*100)/100;
-        bump(g.id, thr2-g.threshold);
-      }
-    }
-  }
-
-  // Variety goals — same optimistic dilution/attainability bounds as the DP.
-  const vdG=goals.find(g=>g.type==='variety_min'), vrG=goals.find(g=>g.type==='variety_max');
-  if(vdG||vrG){
-    const {tagServings:vBase, total:vBaseTotal}=varietyStats(); // the week, today's food included
-    let vTotalAvail=0;
-    const vAvailByTag={};
-    for(const x of foods){
-      const a=maxServingsOf(x)-servingsOf(x.id);
-      if(a>0){ vTotalAvail+=a; for(const t of vtagsOf(x)) vAvailByTag[t]=(vAvailByTag[t]||0)+a; }
-    }
-    if(vrG){
-      let needPct=0;
-      for(const t of vtagsOf(f)){
-        const c=(vBase[t]||0)+sx;
-        if(c<REPEAT_FLOOR) continue;
-        const maxTot=vBaseTotal+sx+(vTotalAvail-(vAvailByTag[t]||0));
-        if(c>vrG.threshold/100*maxTot+1e-9) needPct=Math.max(needPct,Math.ceil(c/maxTot*100));
-      }
-      if(needPct>0) bump(vrG.id, needPct-vrG.threshold);
-    }
-    if(vdG){
-      const have=new Set(Object.keys(vBase));
-      for(const t of Object.keys(vAvailByTag)) have.add(t);
-      if(have.size<vdG.threshold) bump(vdG.id, vdG.threshold-have.size);
-    }
-  }
-
-  // Empty when every goal passes its own bound but the exact solver says no: the goals conflict jointly
-  return {changes};
-}
-
-function getCategoryName(catId){
-  return S.categories.find(c=>c.id===catId)?.name || catId;
-}
-// ═══════════════════════════════════════════════
 //  RENDER
 // ═══════════════════════════════════════════════
 // The page is one screen (index.html's skeleton): #top stays in view, #day is
@@ -2974,17 +2803,23 @@ function renderBanner(st){
     banner.textContent=f?`Checking what still fits, then adding ${f.name}${_waiting.length>1?` and ${_waiting.length-1} more`:''}…`:'Checking what still fits…';
     return;
   }
-  // No valid completion exists from here → relax the goals automatically
-  if(hasEaten() && S.incFeas && S.incFeas.hash===incFeasHash() && !S.incFeas.canFinish){
-    if(!allGoalsMet(st.sums,st.avgs)){
-      autoRelax(banner);
+  // No finished day can come of this → the goals are loosened, no question asked.
+  // One can, with steps held → see whether fewer would do. canFinish is certain
+  // even when the sweep over the foods was cut short.
+  if(S.incFeas && S.incFeas.hash===incFeasHash()){
+    const stuck=hasEaten()&&!S.incFeas.canFinish&&!allGoalsMet(st.sums,st.avgs);
+    if(stuck||(S.incFeas.canFinish&&totalSteps(S.relaxSteps)>0)) settleSteps(stuck);
+    if(stuck&&_settled===stepsKey()){
+      banner.className=''; // warning style (yellow)
+      banner.innerHTML='⚠️ Today cannot finish from here, even with every goal loosened. Take a food off, reset the day, or <button type="button" class="btn btn-sm" id="btn-state-free">Only track today</button>';
+      document.getElementById('btn-state-free').addEventListener('click',()=>{enterTrackingMode();render();});
       return;
     }
-  }
-  // The day CAN finish and some goals are relaxed → quietly try to tighten them
-  // back. canFinish is certain even when the sweep over the foods was cut short.
-  if(S.incFeas && S.incFeas.hash===incFeasHash() && S.incFeas.canFinish && totalSteps(S.relaxSteps)>0){
-    autoUnrelax();
+    if(stuck){
+      banner.className='computing';
+      banner.textContent='Loosening goals so today can still finish…';
+      return;
+    }
   }
   banner.className='hidden';
   banner.textContent='';
@@ -3045,10 +2880,6 @@ function relaxStep(g){
   return Math.max(g.unit==='$'?.5:1, niceStep(Math.abs(restThr(g))*.1));
 }
 function stepsOf(g){ return (S.relaxSteps&&S.relaxSteps[g.id])||0; }
-// Total steps that would buy `slack` more room on g beyond the `from` it already has.
-function stepsForSlack(g, from, slack){
-  return from + Math.max(1, Math.ceil((slack-1e-9)/relaxStep(g)));
-}
 // g with n relaxation steps applied. Range goals widen symmetrically (the
 // target never moves); every other type slides its threshold slack-ward.
 // Step size always comes from the RAW goal, so rungs stay the same size no
@@ -3069,25 +2900,16 @@ function effGoalCal(g){ return g.goal; } // calorie relaxation widens the window
 // Goals with a given relaxation applied — feed these to the solver so
 // feasibility honors relaxed values (raw S.goals stay untouched in settings).
 // Disabled goals (enabled===false; undefined = enabled for back-compat) are
-// dropped here, which removes them from the workers, DP fallback, relax
-// estimator, and precompHash in one place. 'cal' can never be disabled: the
+// dropped here, which removes them from the workers, DP fallback, and
+// precompHash in one place. 'cal' can never be disabled: the
 // solver enumerates plans inside the calorie window.
 function goalsWithSteps(steps){
   return S.goals.filter(g=>g.enabled!==false).map(g=>applySteps(g, steps[g.id]||0));
 }
 function effGoals(){ return goalsWithSteps(S.relaxSteps||{}); }
 
-// Applies a {goalId: totalSteps} relaxation. Steps never decrease here —
-// autoUnrelax() / "Restore goals" take them back. The day's score is simply the
-// steps held RIGHT NOW (totalSteps(S.relaxSteps)): try a food, back it out, and
-// once the rung is given back the score drops with it.
-function applyRelaxSteps(steps){
-  const next={...(S.relaxSteps||{})};
-  for(const [gid,n] of Object.entries(steps)){
-    if(n>(next[gid]||0)) next[gid]=n;
-  }
-  S.relaxSteps=next;
-}
+// The day's score is simply the steps held RIGHT NOW: try a food, back it out,
+// and once settleSteps() has handed the step back the score drops with it.
 function totalSteps(steps){ return Object.values(steps||{}).reduce((a,b)=>a+(b||0),0); }
 
 // ── Plate and foods ───────────────────────────
@@ -3154,8 +2976,8 @@ function tapFood(id){
   const f=getFoodById(id); if(!f) return;
   if(isExcluded(id)){ openFoodSheet(id); return; }
   if(S.trackingMode||computeFeasibility()[id]!==false){ addServing(id); return; }
-  const p=S.push&&S.push.map[id]; // exact steps when known, so the dialog agrees with the card
-  openRelaxDialog(f, p&&p.steps ? {changes:stepChanges(p.steps), exact:p} : relaxNeededFor(f));
+  const p=S.push&&S.push.map[id];
+  openRelaxDialog(f, p&&p.steps?p:null); // the card's own number, or it works it out
 }
 
 // ── The sheet behind ⋯ (or a long press): all about one food ──
@@ -3230,252 +3052,85 @@ function enterTrackingMode(){
   saveState();
 }
 
-// ── Joint-conflict relax search ───────────────
-// When no single per-goal bound fails (relaxNeededFor returns empty changes)
-// the exact solver still says the food doesn't fit: the goals conflict in
-// combination. Rather than punting to free tracking, probe the exact solver
-// with progressively larger uniform relaxations of every goal, calories
-// included, until the food becomes feasible, then shrink the winning set: restore goals that
-// weren't needed, and step the survivors back one rung. Each probe is one
-// question to the worker, so the whole search finishes while the dialog is open.
-// Rungs are step COUNTS, so whatever the search lands on is a value the user
-// could have dialed in by hand — no bespoke thresholds.
-// It climbs far: loose enough, the plate already eaten is itself a finished
-// day, so the top rungs exist to make "can't finish today" not happen.
-const RELAX_LADDER=[1,2,3,5,8,13,21,34,55,89,144,233];
-let _relaxWorker=null, _relaxIdle=null, _relaxResolve=null, _relaxSearchTok=null;
-let _autoRelaxHash=null, _autoRelaxFailed=false; // see autoRelax()
-let _autoUnrelaxHash=null; // see autoUnrelax()
-
-function cancelRelaxSearch(){
-  _relaxSearchTok=null;
-  _autoRelaxHash=null; _autoUnrelaxHash=null; // a cancelled auto-relax/unrelax should retry on the next render
-  stopRelaxWorker();
-  answerRelax(null);
-}
-function stopRelaxWorker(){ clearTimeout(_relaxIdle); if(_relaxWorker){_relaxWorker.terminate();_relaxWorker=null;} }
-function answerRelax(v){ const r=_relaxResolve; _relaxResolve=null; if(r) r(v); }
-
-// Exact feasibility under a candidate goal set, via a dedicated worker
-// (doesn't disturb the precomp/incremental ones). With a foodId: can one
-// more serving of it be added? With null: does the current state have any
-// valid completion at all (the stuck-banner case)?
-// A search asks this 10 to 40 times, one after the other, and starting a worker
-// takes far longer than the answer: so one worker is kept until a second has
-// passed without a question, or the search is cancelled.
-function exactFeasWithGoals(goals, foodId){
-  return new Promise(resolve=>{
-    _relaxResolve=resolve;
-    clearTimeout(_relaxIdle);
-    if(!_relaxWorker){
-      const w=_relaxWorker=spawnWorker(
-        ev=>{ if(w!==_relaxWorker) return; _relaxIdle=setTimeout(stopRelaxWorker,1000); answerRelax(ev.data.canFinish); },
-        err=>{ if(w!==_relaxWorker) return; console.error('Relax search worker error:',err); _relaxWorker=null; answerRelax(null); }
-      );
-    }
-    _relaxWorker.postMessage({
-      mode: 'finish', pinId: foodId||null,
-      foods: allFoods().map(f=>({...f,_cat:getFoodCategory(f),_vt:vtagsOf(f)})),
-      goals,
-      exCals: S.exCals,
-      currentServings: S.servings,
-      excludedIds: Object.keys(S.excluded),
-      variety: varietyWorkerCtx(goals)
-    });
-  });
+// ── The fewest steps ──────────────────────────
+// One question to a worker of its own: what is the least the whole day must be
+// loosened by to finish, with one more serving of food id in it (null: the day
+// as it stands)? then() gets {total, steps}, a whole step set counted from the
+// unrelaxed goals, or null when there is none. A newer question drops the one before.
+let _fewest=null;
+function cancelFewest(){ if(_fewest){_fewest.terminate();_fewest=null;} }
+function askFewest(id, then){
+  cancelFewest();
+  let m=null;
+  const done=()=>{ if(_fewest===w){ _fewest=null; then(m); } };
+  const w=_fewest=spawnWorker(
+    ev=>{ if(ev.data.finished) done(); else if(ev.data.steps) m=ev.data; },
+    err=>{ console.error('Fewest steps worker error:',err); done(); }
+  );
+  w.postMessage({...pushQuestion([id], goalsWithRungs()), budgetMs:Infinity});
 }
 
-// Returns {changes} like relaxNeededFor, or null if even the top rung on
-// every goal doesn't make the food fit (or the search was
-// cancelled). tok must stay === _relaxSearchTok for the search to continue.
-// f=null searches for the relaxation that unsticks the CURRENT state instead
-// of one that admits an extra serving of f.
-async function searchJointRelax(f, tok, onTick){
-  const cur=S.relaxSteps||{};
-  // Calories first, so phase 2 tries to hand the calorie window back before
-  // any other goal: a day stuck over its window is fixed by widening it.
-  const cands=S.goals.filter(g=>g.enabled!==false).sort((a,b)=>(b.id==='cal')-(a.id==='cal'));
-  if(!cands.length) return null;
-  let runs=0;
-  const feas=async ch=>{
-    runs++; if(onTick) onTick(runs);
-    const ok=await exactFeasWithGoals(goalsWithSteps({...cur,...ch}), f&&f.id);
-    return _relaxSearchTok===tok ? ok : null;
-  };
-
-  // Phase 1: smallest uniform rung (added to whatever each goal already has)
-  // that makes f feasible
-  let rungIdx=-1, changes=null;
-  for(let i=0;i<RELAX_LADDER.length;i++){
-    const ch={};
-    for(const g of cands) ch[g.id]=(cur[g.id]||0)+RELAX_LADDER[i];
-    const ok=await feas(ch);
-    if(ok===null) return null;
-    if(ok){ rungIdx=i; changes=ch; break; }
-  }
-  if(!changes) return null;
-
-  // Phase 2: restore goals that weren't actually needed
-  for(const gid of Object.keys(changes)){
-    if(Object.keys(changes).length<=1) break;
-    const trial={...changes}; delete trial[gid];
-    const ok=await feas(trial);
-    if(ok===null) return null;
-    if(ok) changes=trial;
-  }
-
-  // Phase 3: step each surviving goal back one rung if it stays feasible
-  if(rungIdx>0){
-    for(const gid of Object.keys(changes)){
-      const n=(cur[gid]||0)+RELAX_LADDER[rungIdx-1];
-      if(n>=changes[gid]) continue;
-      const trial={...changes,[gid]:n};
-      const ok=await feas(trial);
-      if(ok===null) return null;
-      if(ok) changes=trial;
-    }
-  }
-
-  return {changes};
-}
-
-// ── Degrees-of-failure dialog ─────────────────
+// ── The dialog for a food that does not fit ───
 // n is a TOTAL step count for g; the row shows where the goal stands now, where
 // it would land, and how many rungs that costs on the day's score.
 function describeRelaxChange(g, n){
   const range=g.type==='range', now=range?effRange(g):effThr(g), then=range?applySteps(g,n).range:applySteps(g,n).threshold, pm=range?'± ':'';
   return `<div class="sh-row lo"><span>${esc(g.name)}</span><span>${pm}${fmtBig(now,g)} → <b>${pm}${fmtBig(then,g)}${g.unit?' '+esc(g.unit):''}</b></span><span class="mut">${signed(n-stepsOf(g))}</span></div>`;
 }
-// Total added rungs a change set would cost — the number the score goes up by.
-function relaxCost(changes){
-  let n=0;
-  for(const [gid,v] of Object.entries(changes)){
-    const g=S.goals.find(x=>x.id===gid); if(!g) continue;
-    n+=Math.max(0, v-stepsOf(g));
-  }
-  return n;
-}
 
-function openRelaxDialog(f, info){
-  const rowsFor=ch=>{
-    const rows=Object.entries(ch).map(([gid,n])=>{ const g=S.goals.find(x=>x.id===gid); return g?describeRelaxChange(g,n):''; }).join('');
-    return rows&&`<div class="sh-row lo h"><span></span><span>Limit, today only</span><span>Steps</span></div>${rows}`;
-  };
-  const rows=rowsFor(info.changes);
+// p = {n, steps}: what adding f does to the score and the day's whole new step
+// set, as in S.push. Without it the dialog asks, and draws itself again.
+function openRelaxDialog(f, p){
+  cancelFewest(); // the day's own question waits until this closes
+  const rows=p?Object.entries(stepChanges(p.steps)).map(([gid,n])=>{ const g=S.goals.find(x=>x.id===gid); return g?describeRelaxChange(g,n):''; }).join(''):'';
   openModal(`<h2>${esc(f.name)}${tempTag(f)}</h2>
-    <p class="mut" style="font-size:13.5px;line-height:1.5;margin-bottom:10px">Does not fit today. ${rows?'It does with these goals loosened:':'No one goal is in the way: together they leave no room for it.'}</p>
-    ${rows||'<p id="relax-joint" class="say">Looking for the fewest goals to loosen…</p>'}
-    <div class="mactions" id="relax-actions">
-      ${rows?`<button type="button" class="btn pri wide" id="btn-relax-add">Loosen and add (${info.exact?signed(info.exact.n):'+'+relaxCost(info.changes)})</button>`:''}
+    <p class="mut" style="font-size:13.5px;line-height:1.5;margin-bottom:10px">Does not fit today.${p?' It does with these goals loosened:':''}</p>
+    ${p?`<div class="sh-row lo h"><span></span><span>Limit, today only</span><span>Steps</span></div>${rows}`:'<p id="relax-wait" class="say">Looking for the fewest goals to loosen…</p>'}
+    <div class="mactions">
+      <button type="button" class="btn pri wide" id="btn-relax-add"${p?'':' disabled'}>Loosen and add${p?` (${signed(p.n)})`:''}</button>
       <button type="button" class="btn" id="btn-track-add">Only track today</button>
       <button type="button" class="btn btn-cancel">Cancel</button>
     </div>`);
-  const applyRelax=changes=>{
+  document.getElementById('btn-relax-add').addEventListener('click',()=>{
     closeModal();
-    if(info.exact) S.relaxSteps={...info.exact.steps}; // a whole set: may hand steps back too
-    else applyRelaxSteps(changes);
+    S.relaxSteps={...p.steps}; // the whole set: it may hand steps back too
     forceAddServing(f.id);
-  };
-  document.getElementById('btn-relax-add')?.addEventListener('click',()=>applyRelax(info.changes));
+  });
   document.getElementById('btn-track-add').addEventListener('click',()=>{
     closeModal();
     enterTrackingMode();
     forceAddServing(f.id);
   });
-  if(!rows){
-    cancelRelaxSearch();
-    const tok={}; _relaxSearchTok=tok;
-    searchJointRelax(f, tok, n=>{
-      const p=document.getElementById('relax-joint');
-      if(p&&_relaxSearchTok===tok) p.textContent=`Looking for the fewest goals to loosen… ${n} tried`;
-    }).then(res=>{
-      if(_relaxSearchTok!==tok) return;
-      _relaxSearchTok=null;
-      const p=document.getElementById('relax-joint');
-      if(!p) return; // dialog replaced/closed meanwhile
-      if(!res||!Object.keys(res.changes).length){
-        p.textContent='It does not fit even with every goal loosened. “Only track today” adds it and stops planning for today.';
-        return;
-      }
-      p.outerHTML=rowsFor(res.changes);
-      const btn=document.createElement('button');
-      btn.type='button'; btn.className='btn pri wide'; btn.id='btn-relax-add';
-      btn.textContent=`Loosen and add (+${relaxCost(res.changes)})`;
-      btn.addEventListener('click',()=>applyRelax(res.changes));
-      const acts=document.getElementById('relax-actions');
-      acts.insertBefore(btn,acts.firstChild);
-    });
-  }
+  if(!p) askFewest(f.id, m=>{
+    const el=document.getElementById('relax-wait'); if(!el) return; // another dialog took its place
+    if(m) openRelaxDialog(f, {n:m.total-totalSteps(S.relaxSteps), steps:m.steps});
+    else document.getElementById('btn-relax-add').remove(), el.textContent='It does not fit even with every goal loosened. “Only track today” adds it and stops planning for today.';
+  });
 }
 
-// The day is stuck: the exact solver found zero valid completions from the
-// current state (usually after several servings of one food squeezed the
-// remaining calorie room). A dead-end warning is never the right answer — the
-// planner just takes the smallest ladder relaxation that unsticks the day and
-// charges the score for it. The notice and the score at the top keep that visible;
-// "Restore goals" undoes it. Only the genuinely unfixable case shows a message.
-function autoRelax(banner){
-  const h=incFeasHash();
-  const overlayOpen=!document.getElementById('overlay').classList.contains('h');
-  // One search at a time, and never while a relax dialog is driving its own.
-  if(_autoRelaxHash!==h && !overlayOpen && _relaxSearchTok===null){
-    _autoRelaxHash=h; _autoRelaxFailed=false;
-    const tok={}; _relaxSearchTok=tok;
-    searchJointRelax(null, tok).then(res=>{
-      if(_relaxSearchTok!==tok) return;
-      _relaxSearchTok=null;
-      if(!res||!Object.keys(res.changes).length){ _autoRelaxFailed=true; render(); return; }
-      applyRelaxSteps(res.changes);
-      _autoRelaxHash=null; // Restore brings this very state back: it must be loosened again
+// The day always holds the fewest steps it can finish with. Stuck (the exact
+// check found no finished day from here): they are taken by themselves, a
+// dead-end warning is never the right answer. Steps held and the day can finish:
+// a food taken off or a goal changed may have made some needless, so ask again;
+// as many as before stay as they are. The notice and the score keep it visible,
+// "Restore" undoes it. _settled is the state last answered for; one that is stuck
+// AND settled has no answer (renderBanner says so).
+let _settled=null;
+function stepsKey(){ return incFeasHash()+'|'+JSON.stringify(S.relaxSteps||{}); }
+function settleSteps(stuck){
+  const key=stepsKey();
+  // One question at a time, and never while a dialog is open: it may ask its own
+  if(_settled===key||_fewest||!document.getElementById('overlay').classList.contains('h')) return;
+  askFewest(null, m=>{
+    if(stepsKey()!==key){ render(); return; } // the day changed under it: asked again
+    if(m&&(stuck||m.total<totalSteps(S.relaxSteps))){
+      S.relaxSteps={...m.steps};
       startIncFeasCompute();
-      saveState(); render();
-    });
-  }
-  if(_autoRelaxFailed && _autoRelaxHash===h){
-    banner.className=''; // warning style (yellow)
-    banner.innerHTML='⚠️ Today cannot finish from here, even with every goal loosened. Take a food off, reset the day, or <button type="button" class="btn btn-sm" id="btn-state-free">Only track today</button>';
-    document.getElementById('btn-state-free').addEventListener('click',()=>{enterTrackingMode();render();});
-  } else {
-    banner.className='computing';
-    banner.textContent='Loosening goals so today can still finish…';
-  }
-}
-
-// The mirror of autoRelax: once the exact solver says the day is feasible under
-// the current relaxed goals, give back every rung that is no longer needed (a
-// food was removed, a mis-tap undone, or the earlier estimate over-relaxed).
-// Each relaxed goal is stepped down one rung at a time while a valid completion
-// still exists — one worker probe per rung tried. Keyed to the state+steps so it
-// runs once per state; the score is the steps held, so it drops with them.
-function autoUnrelax(){
-  const h=incFeasHash()+'|'+JSON.stringify(S.relaxSteps||{});
-  const overlayOpen=!document.getElementById('overlay').classList.contains('h');
-  if(_autoUnrelaxHash===h || overlayOpen || _relaxSearchTok!==null) return;
-  _autoUnrelaxHash=h;
-  const tok={}; _relaxSearchTok=tok;
-  const h0=incFeasHash();
-  (async()=>{
-    const cur={...(S.relaxSteps||{})};
-    let changed=false;
-    for(const gid of Object.keys(cur)){
-      while((cur[gid]||0)>0){
-        const trial={...cur,[gid]:cur[gid]-1};
-        const ok=await exactFeasWithGoals(goalsWithSteps(trial), null);
-        if(_relaxSearchTok!==tok) return;      // cancelled: a dialog took over
-        if(incFeasHash()!==h0){                // the plate changed under us: drop the stale answer
-          _relaxSearchTok=null; _autoUnrelaxHash=null; render(); return;
-        }
-        if(ok!==true) break;
-        cur[gid]=trial[gid]; if(!cur[gid]) delete cur[gid];
-        changed=true;
-      }
+      saveState();
     }
-    _relaxSearchTok=null;
-    if(!changed) return;
-    S.relaxSteps=cur;
-    startIncFeasCompute();
-    saveState(); render();
-  })();
+    _settled=stepsKey();
+    render();
+  });
 }
 
 // Bypasses addServing's _incComputing guard: the user explicitly confirmed this
@@ -3492,7 +3147,7 @@ function forceAddServing(id){
 let _waiting=[];
 function nextTap(){
   if(!_waiting.length||_incComputing||!document.getElementById('overlay').classList.contains('h')) return;
-  if(_relaxSearchTok&&S.incFeas?.canFinish===false) return; // autoRelax() is at it, and renders when done
+  if(_fewest&&S.incFeas?.canFinish===false) return; // settleSteps() is at it, and renders when done
   tapFood(_waiting.shift());
 }
 function addServing(id){
@@ -3530,7 +3185,7 @@ function deleteTempFood(id){
     S.temp.splice(i,0,food);
     if(n) S.servings[id]=n;
     if(skip) S.excluded[id]=true;
-    applyRelaxSteps(steps||{}); // autoUnrelax() may have given some back meanwhile
+    S.relaxSteps={...steps}; // settleSteps() may have given some back meanwhile
     startIncFeasCompute();
     saveState(); render();
   });
@@ -3586,8 +3241,8 @@ function openModal(html, onSubmit){
   }
   box.querySelector('.btn-cancel')?.addEventListener('click',closeModal);
 }
-// autoRelax() and autoUnrelax() hold still while a dialog is open: the render lets them go on
-function closeModal(){document.getElementById('overlay').classList.add('h');cancelRelaxSearch();setTimeout(render);}
+// settleSteps() holds still while a dialog is open: the render lets it go on
+function closeModal(){document.getElementById('overlay').classList.add('h');cancelFewest();setTimeout(render);}
 document.getElementById('overlay').addEventListener('click',ev=>{
   if(ev.target===document.getElementById('overlay')) closeModal();
 });

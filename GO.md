@@ -22,13 +22,21 @@ Candidate free-time work, one line each.
 - Proposal: Restore on a day that cannot finish on the plain goals loosens them again at once, as it should, so the button seems to do nothing. A word saying so, or no button then.
 - A chart or line in ⚖ Weight for calories logged per day against the target, from `body.days`: the data is already kept.
 - The estimator ignores today's food until the day finalizes; a weigh-in taken the morning after a big untracked day reads as scale noise. Fine so far, worth a second look once real data exists.
-
-- Read, not tried: when a day is stuck, `searchJointRelax` loosens every goal alike and then takes back what it can, goal by goal, so the score may end higher than the fewest
-  steps that would do. `pushSweep` finds the fewest for a food; without a pinned food it could do so for the day. `tools/solver-check.js` can measure how often it differs.
+- Seen 2026-12-24: when two sets of goals cost equally few steps, the app takes the first it finds. Which goals he would rather loosen (sodium or protein, say) is his to say: a proposal.
 
 ## Done and dead ends
 
 Newest first: date, item, what came of it.
+
+- **2026-12-24, free time: a loosened day holds the fewest steps, not nearly the fewest** (the Menu's "read, not tried"; it was real, and wider). The +N on a card was exact, but a stuck day,
+  and the handing back of steps after a food was taken off, went goal by goal and could stop too high. Measured on the build before, 120 made-up days with his library: 58 of 849 loosened
+  states held more steps than needed; after taking a food off 8 of 77, by 1 to 4 (10 held where 6 would do). The same five taps in headless Chrome (four foods on, one
+  off again): score 5 on the build before, 3 now. One exact question (`askFewest`, the search behind the +N, asked of the day itself) replaces the two searches and the rough estimate
+  behind the dialog; 345 lines fewer in the app. A food tapped before its number is known now shows the dialog with a dimmed button until it is, instead of a guess.
+  Proof: `node tools/solver-check.js` now also checks the fewest steps of the day against every possible day (1,500 days, nothing wrong) and that the steps given are enough. Headless Chrome with his
+  library: far too much eaten, Restore three times quickly, a reload, food off, exercise, 14 skips, a temporary food deleted and undone, a dialog cancelled, three taps at once: every day settled, no errors.
+  `node tools/body-sim.js` OK. Speed of the one question, 1,600 made-up plates tried: usually 1 to 2 ms, 0.13 s at the most, 0.4 with a calorie window of 5. Not measured on his phone.
+  A dead end on the way: one serving past a food's own limit never comes to the dialog (it goes straight in), so nothing is needed for it there.
 
 - **2026-12-24, Check, speed: a tap, a day that is stuck, opening the app.** Measured in headless Chrome with his library, the page slowed 4 times to stand in for a phone, on a busy PC.
   (1) Every tap held the page for 0.6 to 0.9 s before anything showed, now about 0.05: the rough estimate behind the cards rebuilt the food list some 3,300 times.
