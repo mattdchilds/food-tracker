@@ -65,6 +65,7 @@ input[type=checkbox]:checked::after{left:21px}
 .row>span:first-child{flex:1;min-width:0;font-size:15px;font-weight:650;line-height:1.3;overflow-wrap:anywhere}
 .row small{display:block;font-size:12.5px;font-weight:500;color:var(--muted);margin-top:2px;line-height:1.35}
 .row.off>span:first-child{opacity:.55}
+.row .bought{min-width:92px}
 .row>label{display:grid;place-items:center;min-height:44px;padding:0 4px;cursor:pointer}
 label.row{cursor:pointer}
 .picks{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin:12px 0}
@@ -156,6 +157,7 @@ body:has(#undo) #recompute-banner{bottom:calc(74px + env(safe-area-inset-bottom)
 .sec{display:flex;align-items:center;min-height:32px;font-size:15px;font-weight:750;margin:12px 14px 4px}
 #app .sec button{flex:1;height:32px;font-weight:750}
 .sec i{font-style:normal;color:var(--muted);font-size:12px;margin-left:4px}
+#app #btn-buy{flex:none;margin:0 -2px 0 auto;padding:0 12px;border-radius:11px;background:var(--surface);font-size:13px;font-weight:650}
 #plate{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:0 12px}
 #plate::-webkit-scrollbar{display:none}
 #plate p{padding:0 2px;font-size:13.5px;color:var(--muted)}
@@ -245,7 +247,7 @@ body:has(#undo) #recompute-banner{bottom:calc(74px + env(safe-area-inset-bottom)
   <div id="lib-banner" class="hidden"></div>
   <div id="notices"></div>
 
-  <div class="sec">Eaten today</div>
+  <div class="sec">Eaten today<button id="btn-buy" class="hidden" data-act="tobuy"></button></div>
   <div id="plate"></div>
   <main id="foods-wrap">
     <select id="sort-sel" aria-label="Sort foods">
@@ -1290,14 +1292,18 @@ function saveDayState(){
 // ═══════════════════════════════════════════════
 //  FOOD UTILITIES
 // ═══════════════════════════════════════════════
+// f.archived: true = archived, 'shop' = to buy. Both are out of the lists and the plans, but a
+// food to buy that was eaten today still counts: it stays among the foods, skipped (archiveFood).
+function toBuy(f){ return f.archived==='shop'; }
 function allFoods({includeArchived=false}={}){
+  const here = f => includeArchived || !f.archived || (toBuy(f) && servingsOf(f.id)>0);
   const base = BASE_FOODS.map(f => {
     const ov = S.overrides[f.id];
     if(!ov) return {...f, isBase:true};
     return {...f, ...ov, id:f.id, isBase:true, extras:{...f.extras, ...(ov.extras||{})}};
-  }).filter(f => includeArchived || !f.archived);
+  }).filter(here);
   const cust = S.custom
-    .filter(f => includeArchived || !f.archived)
+    .filter(here)
     .map(f=>({...f, isBase:false, isPerm:true}));
   const tmp  = S.temp.map(f=>({...f, isBase:false, isPerm:false}));
   return [...base, ...cust, ...tmp];
@@ -2605,6 +2611,9 @@ function renderPlate(){
   document.getElementById('plate').innerHTML=ate.map(f=>
     `<div class="plate"><button class="pn" data-act="sheet" data-id="${esc(f.id)}">${esc(f.name)}</button>${tempTag(f)}${stepper(f,servingsOf(f.id))}</div>`).join('')
     || '<p>Nothing yet. Tap a food to add it.</p>';
+  const n=allFoods({includeArchived:true}).filter(toBuy).length, buy=document.getElementById('btn-buy');
+  buy.classList.toggle('hidden',!n);
+  buy.textContent=`To buy ${n}`;
 }
 
 // {goalId:[low, high]}, the 10th and 90th percentile per calorie over the library:
@@ -2644,7 +2653,7 @@ function cardHtml(f, feas, goals, ranges){
 }
 
 function renderFoods(feas){
-  const foods=sortFoods(allFoods()), goals=goalsOn().filter(g=>g.type!=='range'), ranges=perCalRanges(foods,goals);
+  const foods=sortFoods(allFoods().filter(f=>!f.archived)), goals=goalsOn().filter(g=>g.type!=='range'), ranges=perCalRanges(foods,goals);
   const known=new Set(S.categories.map(c=>c.id));
   // Foods left behind by a deleted group have a place of their own
   const groups=[...S.categories.map(c=>[c,foods.filter(f=>getFoodCategory(f)===c.id)]),[{id:'',name:'Other'},foods.filter(f=>!known.has(getFoodCategory(f)))]];
@@ -2678,8 +2687,8 @@ function openFoodSheet(id){
       isTemp(f)?' Temporary: gone tomorrow.':''}${
       often?` You eat this often: ${esc(often)} is ${varietyCfg().topPct}% or more of this week’s servings.`:''}</p>
     <div class="sh-row h"><span></span><span>One serving</span><span>Day with one more</span></div>${rows}
-    <div class="mactions">${skip?'':btn('add',s?'Add one more':'Add to today','pri')}${s?btn('less','Take one off'):''}${
-      btn('skip',skip?'Stop skipping':'Skip today')}${btn('edit','Edit food')}${isTemp(f)?btn('del','Delete','dng'):''}
+    <div class="mactions">${toBuy(f)?btn('bought','Bought','pri'):skip?'':btn('add',s?'Add one more':'Add to today','pri')}${s?btn('less','Take one off'):''}${
+      toBuy(f)?'':btn('skip',skip?'Stop skipping':'Skip today')}${btn('edit','Edit food')}${isTemp(f)?btn('del','Delete','dng'):toBuy(f)?'':btn('buy','Need to buy')}
       <button type="button" class="btn btn-cancel">Close</button></div>`);
   fillSheetSay();
 }
@@ -2688,7 +2697,8 @@ function openFoodSheet(id){
 function fillSheetSay(){
   const el=document.getElementById('sheet-say'), f=el&&getFoodById(el.dataset.id); if(!f) return;
   const p=S.push&&S.push.map[f.id];
-  el.textContent = isExcluded(f.id) ? 'Skipped: left out of today’s plans.'
+  el.textContent = toBuy(f) ? 'To buy: left out of the plans.'
+    : isExcluded(f.id) ? 'Skipped: left out of today’s plans.'
     : S.trackingMode ? 'Only tracking: any food can be added.'
     : computeFeasibility()[f.id]!==false ? edgeSay(f)
     : p&&p.steps ? `Does not fit today. Adding it moves today’s score by ${signed(p.n)}: ${Object.entries(stepChanges(p.steps)).map(([gid,v])=>{
@@ -2831,7 +2841,7 @@ function forceAddServing(id){
 // fits asks like any other. render() calls nextTap().
 let _waiting=[];
 function nextTap(){
-  while(_waiting.length&&!allFoods().some(f=>f.id===_waiting[0])) _waiting.shift(); // deleted or archived meanwhile
+  while(_waiting.length&&!allFoods().some(f=>f.id===_waiting[0]&&!f.archived)) _waiting.shift(); // deleted or put away meanwhile
   if(!_waiting.length||_incComputing||!document.getElementById('overlay').classList.contains('h')) return;
   if(_fewest&&S.incFeas?.canFinish===false) return; // settleSteps() is at it, and renders when done
   tapFood(_waiting.shift());
@@ -2888,15 +2898,16 @@ function showUndo(text, undo){
   _undoTimer=setTimeout(()=>bar.remove(),8000);
 }
 
-function archiveFood(id){
+function archiveFood(id, how=true){
   if(BASE_FOODS.find(f=>f.id===id)){
-    S.overrides[id]={...(S.overrides[id]||{}),archived:true};
+    S.overrides[id]={...(S.overrides[id]||{}),archived:how};
   } else {
     const ci=S.custom.findIndex(x=>x.id===id);
-    if(ci>=0) S.custom[ci]={...S.custom[ci],archived:true};
+    if(ci>=0) S.custom[ci]={...S.custom[ci],archived:how};
   }
-  delete S.servings[id];
-  delete S.excluded[id];
+  // The last of a food is eaten and it goes on the list: today keeps what was eaten
+  if(how==='shop'&&servingsOf(id)) S.excluded[id]=true;
+  else { delete S.servings[id]; delete S.excluded[id]; }
   saveState();
 }
 
@@ -2908,7 +2919,44 @@ function restoreFood(id){
     const ci=S.custom.findIndex(x=>x.id===id);
     if(ci>=0) delete S.custom[ci].archived;
   }
+  delete S.excluded[id];
   saveState();
+}
+
+// ── To buy ────────────────────────────────────
+function setToBuy(ids, on){
+  for(const id of ids) if(on) archiveFood(id,'shop'); else restoreFood(id);
+  startIncFeasCompute();
+  render();
+}
+function needToBuy(id){
+  const skip=isExcluded(id), day=S.dayDate;
+  setToBuy([id],true);
+  showUndo(`To buy: ${getFoodById(id).name}`,()=>{
+    setToBuy([id],false);
+    if(skip&&S.dayDate===day) toggleExclude(id);
+  });
+}
+// A food bought keeps its place in the list until this closes: no row moves under a finger
+function openToBuy(){
+  const foods=allFoods({includeArchived:true}).filter(toBuy).sort((a,b)=>a.name.localeCompare(b.name));
+  openModal(`<h2>To buy</h2>
+    ${foods.map(f=>`<div class="row"><span>${esc(f.name)}</span><button type="button" class="btn btn-sm bought" data-bought="${esc(f.id)}" aria-pressed="false" aria-label="Bought: ${esc(f.name)}">Bought</button></div>`).join('')}
+    <div class="mactions">${foods.length>1?'<button type="button" class="btn" id="btn-buy-all">All bought</button>':''}<button type="button" class="btn btn-cancel">Close</button></div>`);
+  const all=document.getElementById('btn-buy-all'), btns=[...document.querySelectorAll('[data-bought]')];
+  const got=b=>b.getAttribute('aria-pressed')==='true';
+  const mark=(list,on)=>{
+    for(const b of list){
+      b.setAttribute('aria-pressed',on);
+      b.textContent=on?'✓ Bought':'Bought';
+      b.classList.toggle('pri',on);
+      b.closest('.row').classList.toggle('off',on);
+    }
+    if(all) all.disabled=btns.every(got);
+    setToBuy(list.map(b=>b.dataset.bought),!on);
+  };
+  btns.forEach(b=>b.addEventListener('click',()=>mark([b],!got(b))));
+  all?.addEventListener('click',()=>mark(btns.filter(b=>!got(b)),true));
 }
 
 // ═══════════════════════════════════════════════
@@ -3177,7 +3225,8 @@ function openEditModal(id){
     });
   document.getElementById('btn-rfood')?.addEventListener('click',()=>{
     if(!confirm(`Put "${f.name}" back to the numbers it came with?`)) return;
-    delete S.overrides[id]; saveState(); closeModal(); render();
+    if(f.archived) S.overrides[id]={archived:f.archived}; else delete S.overrides[id];
+    saveState(); closeModal(); render();
   });
   document.getElementById('btn-dfood')?.addEventListener('click',()=>{
     if(isTemp(f)){ closeModal(); deleteTempFood(id); return; }
@@ -3194,10 +3243,10 @@ function openEditModal(id){
 // ── Library modal ────────────────────────────
 function openLibraryModal(){
   const allF=allFoods({includeArchived:true});
-  const active=allF.filter(f=>!f.archived&&(f.isBase||f.isPerm)).sort((a,b)=>a.name.localeCompare(b.name));
-  const archived=allF.filter(f=>f.archived).sort((a,b)=>a.name.localeCompare(b.name));
+  const active=allF.filter(f=>(!f.archived||toBuy(f))&&(f.isBase||f.isPerm)).sort((a,b)=>a.name.localeCompare(b.name));
+  const archived=allF.filter(f=>f.archived&&!toBuy(f)).sort((a,b)=>a.name.localeCompare(b.name));
 
-  const row=(f,cls,btns)=>`<div class="row${cls}"><span>${esc(f.name)}<small>${num(f.cal)} cal, ${esc(getCategoryName(getFoodCategory(f)))}</small></span>${btns}</div>`;
+  const row=(f,cls,btns)=>`<div class="row${cls}"><span>${esc(f.name)}<small>${num(f.cal)} cal, ${esc(getCategoryName(getFoodCategory(f)))}${toBuy(f)?', to buy':''}</small></span>${btns}</div>`;
   const btn=(attr,id,text)=>`<button type="button" class="btn btn-sm" ${attr}="${esc(id)}">${text}</button>`;
   const activeRows=active.map(f=>row(f,'',btn('data-edit-f',f.id,'Edit')+btn('data-arch-f',f.id,'Archive'))).join('');
   const archRows=archived.map(f=>row(f,' off',btn('data-restore-f',f.id,'Restore'))).join('');
@@ -3843,6 +3892,7 @@ function openAIModal(){
 // data-act; a tap on a card itself (data-food) adds the food.
 const ACT={
   add:tapFood, less:removeServing, skip:toggleExclude, edit:openEditModal, del:deleteTempFood, sheet:openFoodSheet,
+  buy:needToBuy, bought:id=>setToBuy([id],false), tobuy:openToBuy,
   fold:toggleCategory, day:()=>{ _dayOpen=!_dayOpen; render(); if(_dayOpen) scrollTo(0,0); },
   presets:showPresetPicker, sleep:toggleSleepSnack, variety:openVarietyModal,
   plan:()=>{ S.trackingMode=false; saveState(); render(); },

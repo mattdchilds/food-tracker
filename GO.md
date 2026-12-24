@@ -32,6 +32,13 @@ Candidate free-time work, one line each.
 
 Newest first: date, item, what came of it.
 
+- **2026-12-24, to-do e88a: a To buy list beside Archive.** ⋯ on a food, "Need to buy": it leaves the cards, the plans, Compare and the assistant, with Undo. "To buy N" stands beside Eaten today
+  while there is something on it, and opens the list: Bought on each food (a second press puts it back), All bought. Rows stay where they are until it closes. Library keeps such foods among his foods, "to buy" under the name.
+  Unlike Archive, a food eaten today keeps its calories when it goes on the list: that is when he runs out of it.
+  Proof: headless Chromium at his phone's size with his foods, 24 checks, all right: eaten calories and plate kept, undo (a skip too), reload, plans, Compare, the list, all bought, undo all edits, archive, the next day and its history.
+  `names-check`, `body-sim`, `solver-check` OK; `press-check` seed 41 clean. Seed 42 said "never settles" with five taps waiting: played again on purpose, each tap on a food that does not fit asks its own
+  question and all are answered; the check said no to the first only. It now says no to each, and seed 42 is clean. `CACHE_VERSION` v57. Not seen on his phone.
+
 - **2026-12-24, free time: a weigh-in without a date, and taps that wait** (the Menu's two "read, not tried"; both real, and a third beside them). (1) Weight, a weigh-in typed with the date cleared: Save and Enter dropped the
   number without a word, Log only jumped to the wrong field. The date is a required field now, so the browser says what is missing and the number stays. A weight out of range now gets the browser's words from Log too.
   (2) A food tapped twice while the check runs, that no longer fits when its turn comes: Cancel, and the dialog came straight back for the second tap. No to a food now drops its other taps; "Loosen and add" still takes both,

@@ -143,6 +143,12 @@ a phone has none. `settleSteps()` waits while a dialog is open, so `closeModal()
 A tap made while the exact check runs is kept in `_waiting`, named in the banner, and taken as a fresh tap when the check is done (`nextTap`);
 Cancel in the loosen dialog (`_asking`) drops that food's other waiting taps, and a food deleted or archived meanwhile is passed over.
 
+**To buy** (to-do e88a) is a second kind of put away, beside Archive: `f.archived` is `'shop'` (`toBuy(f)`), `true` for archived, so whatever
+hides an archived food hides it too. "Need to buy" in the food sheet puts it there; the button beside Eaten today, there only when the list
+holds something, opens it (`openToBuy`), and a food bought keeps its row until that closes. He marks a food when he has just eaten the last of it,
+so what was eaten stays: `allFoods()` still gives such a food, `archiveFood` marks it skipped for the day, and only the cards leave it out. Archive still
+takes a food off today's plate.
+
 **Dialogs** all go through `openModal`, which keeps the scroll place when the same title is drawn again: so a list redraws itself by
 opening itself, without `closeModal()` first. The parts: `fg()` for a field (the label holds its control), `.row` for a line of a list,
 `.picks` for a grid of choices, a checkbox is a switch, `.mactions` last, with what saves or closes (it stays in view while the rest scrolls).

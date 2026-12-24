@@ -34,7 +34,10 @@ window.__rnd = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = 
 window.__kcal = () => allFoods().reduce((n, f) => n + f.cal * servingsOf(f.id), 0);
 window.__hist = d => { const r = HIST[d]; return r ? plateOf(r).reduce((n, [f, s]) => n + f.cal * s, 0) : 0; };
 window.__state = () => JSON.stringify([S.goals, S.overrides, S.custom, S.exercisePresets, S.categories, S.sort, S.body, S.servings, S.exCals, S.excluded, S.trackingMode, S.relaxSteps, S.temp, S.dayDate]);
-window.__idle = () => !_computing && !_incComputing && !_restrictWorker && !_pushWorker && !_fewest && !_waiting.length;
+window.__idle = () => {
+  if (_waiting.length && !document.getElementById('overlay').classList.contains('h')) closeModal();   // each tap that waits may ask something: no to all
+  return !_computing && !_incComputing && !_restrictWorker && !_pushWorker && !_fewest && !_waiting.length;
+};
 window.__faults = () => {
   const out = [], text = document.body.innerText;
   const odd = text.match(/.{0,40}(NaN|undefined|\bnull\b|Infinity|\[object).{0,30}/); if (odd) out.push('odd words: ' + odd[0]);
