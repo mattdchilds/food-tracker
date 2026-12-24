@@ -23,11 +23,21 @@ Candidate free-time work, one line each.
 - A chart or line in ⚖ Weight for calories logged per day against the target, from `body.days`: the data is already kept.
 - The estimator ignores today's food until the day finalizes; a weigh-in taken the morning after a big untracked day reads as scale noise. Fine so far, worth a second look once real data exists.
 - Seen 2026-12-24: when two sets of goals cost equally few steps, the app takes the first it finds. Which goals he would rather loosen (sodium or protein, say) is his to say: a proposal.
-- Seen 2026-12-24: Delete on a kept food that is skipped today leaves its skip behind until tomorrow (`btn-dfood` clears the servings only). Nothing shows it; read, not tried.
+- Seen 2026-12-24: the planner's first question has no time limit (`coverage`, `firstDl` Infinity), and nothing in the search cuts off a variety goal out of reach. Asked for 13 or more new food
+  families in one day (a goal of 90 a week) it gave no answer in 4 s, on an empty plate not in 40: "Working out the plans…" stays, and after the first food further taps wait for good. Both dialogs now
+  stop at 50 a week, so only a full week of few families could still get there. Variety is switched off on his phone. A limit on what the calories left can still bring in would end it.
 
 ## Done and dead ends
 
 Newest first: date, item, what came of it.
+
+- **2026-12-24, free time: everything pressed at random, five small faults mended.** New: `python tools/press-check.py SEED`, a hidden browser that presses, types, lets days go by and reloads, and checks after
+  each press for errors, odd words, a dialog too wide, anything not saved, a finished day that lost calories, and that the steps held are the fewest. About 5,000 presses with his foods and the
+  built-in ones: saving, days, steps and reloads held up every time. Mended, all but the first two by trying odd combinations by hand after reading: (1) Add a goal: the unit typed after the kind was changed ran into
+  an error (nothing lost). (2) Edit goal took any number of food families a week; 180 kept the planner busy for good (Menu). (3) Edit food saved a name of only spaces, a card without a name; the browser now asks for one, also for goals and
+  groups, where Save did nothing. (4) A group that a goal counts could be deleted: the goal then read "At least 1 from cat-1798…" and no day could meet it. It says now which goal to change first. (5) Deleting a
+  skipped food left its skip behind. Proof: each of (3) to (5) and a goal renamed to spaces made to happen on the build before, gone now; the seeds of (1) and (2) played again; `solver-check`, `body-sim` and `names-check` OK.
+  Not a fault: an import without a food eaten today drops its calories from the plate (the servings stay, and count again if the food comes back). The assistant was a stand-in; files, export and the PC copy are not pressed. Not seen on his phone.
 
 - **2026-12-24, free time: Goals, Library and the assistant were dead, and two forms changed what was not touched.** (1) The go before this one (63cc018) deleted `getCategoryName()`
   along with the old step searches; three places still called it. On the live app a press on Goals or Library and backup did nothing, and every message to the assistant failed. Its tests never opened those

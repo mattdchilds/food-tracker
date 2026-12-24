@@ -406,6 +406,9 @@ calorie goal). `node tools/solver-check.js` checks the planner: on 1,500 made-up
 of the day and compares what fits, whether the day can finish, the bars, the +N, the fewest steps of the day and "all goals
 met". Run it after any change to the worker, a goal type, a step rule or the rough estimate.
 It cuts functions out of the HTML by name, so a renamed one stops it with "not found".
+`python tools/press-check.py SEED` (a minute, hidden Chrome, his foods from the PC copy when they are there) presses everything
+at random and checks after each press that nothing broke, all is saved and a reload gives the same day. Run it after a change to a
+screen or to saving, with two seeds; a new button or dialog is in it by itself.
 Everything else:
 
 No harness exists, but headless Chrome is a good one. The pattern used so far:

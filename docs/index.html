@@ -3252,6 +3252,8 @@ document.getElementById('overlay').addEventListener('click',ev=>{
 function esc(s){
   return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
+// What a name field asks for: spaces alone are no name, and the browser says so
+const NAMED='required pattern=".*\\S.*"';
 // A form field: the label holds its control, so a tap on the words lands in it
 function fg(label, control, after=''){ return `<label class="fg"><span>${label}</span>${control}${after}</label>`; }
 
@@ -3311,7 +3313,7 @@ function openGoalEditModal(idx){
   openModal(`<h2>${isNew?'Add a goal':'Edit goal'}</h2>
     <form>
       <div class="two">
-        ${fg('Name',`<input type="text" name="name" required value="${esc(g.name)}" placeholder="Potassium">`)}
+        ${fg('Name',`<input type="text" name="name" ${NAMED} value="${esc(g.name)}" placeholder="Potassium">`)}
         ${fg('Unit <small>optional</small>',`<input type="text" name="unit" value="${esc(g.unit||'')}" placeholder="mg">`)}
       </div>
       ${g.builtin?'':fg('Kind of goal',`<select name="type">${typeOpts}</select>`)}
@@ -3355,7 +3357,8 @@ function openGoalEditModal(idx){
   });
 
   function renderParams(type){
-    const el=document.getElementById('gparams');
+    const el=document.getElementById('gparams'), uin=el.closest('form').elements.unit;
+    uin.oninput=null; // the kind of goal before this one no longer has its line
     if(type==='range'){
       const auto=g.id==='cal'&&S.body.on;
       el.innerHTML=`<div class="two">
@@ -3372,12 +3375,13 @@ function openGoalEditModal(idx){
         ?`At most, a week <small>the rolling seven days share it</small>`
         :(TYPE_LABELS[type]||{variety_min:'Different food families a week, at least',variety_max:'One family, at most <small>% of the week’s servings</small>'}[type]);
       const canFollow=(type==='min'||type==='max')&&!g.weekly;
+      const most={variety_min:' max="50"',variety_max:' max="100"'}[type]||''; // as in Variety: far more families than a day can hold, and the planner never ends
       el.innerHTML=(canFollow?fg('Goes by',`<select name="per">${
           [['','One number, every day'],['weight','My body weight'],['cal',"The day's calories"]].map(([v,t])=>`<option value="${v}"${(g.per||'')===v?' selected':''}>${t}</option>`).join('')}</select>`):'')
-        +fg(lbl,`<input type="number" name="gparam1" value="${g.per&&canFollow?g.rate:restThr(g)??0}" min="0" step="any" required>`,'<p class="say" id="gfollow"></p>');
+        +fg(lbl,`<input type="number" name="gparam1" value="${g.per&&canFollow?g.rate:restThr(g)??0}" min="0"${most} step="any" required>`,'<p class="say" id="gfollow"></p>');
       if(!canFollow) return;
       const per=el.querySelector('select'), inp=el.querySelector('input'), lab=inp.previousElementSibling;
-      const uin=el.closest('form').elements.unit, today=x=>followThr({per:per.value, rate:x, threshold:0}, dayCal(0));
+      const today=x=>followThr({per:per.value, rate:x, threshold:0}, dayCal(0));
       const show=()=>{
         const p=per.value, t=today(parseFloat(inp.value)||0), u=uin.value.trim(), tu=u?' '+u:'';
         lab.innerHTML=lbl+(p==='weight'?` <small>${esc(u)} per kg of body weight</small>`:p==='cal'?` <small>${esc(u)} per 1,000 cal</small>`:'');
@@ -3391,7 +3395,7 @@ function openGoalEditModal(idx){
         inp.value = !p ? now : g.per===p ? g.rate : one>0 ? Math.round(now/one*100)/100 : 1.5;
         show();
       });
-      inp.addEventListener('input',show); uin.addEventListener('input',show);
+      inp.addEventListener('input',show); uin.oninput=show;
       show();
     }
   }
@@ -3406,7 +3410,7 @@ function foodFields(f){
   const goals=S.goals.filter(g=>g.enabled!==false&&g.id!=='cal'&&g.type!=='count_min'&&!isVarietyGoal(g));
   const slides=g=>isAvg(g)&&g.threshold<=1&&g.threshold>=0;
   const val=g=>+(f.extras?.[g.id]??g.default??0);
-  return `${fg('Name',`<input type="text" name="name" value="${esc(f.name||'')}" required>`)}
+  return `${fg('Name',`<input type="text" name="name" value="${esc(f.name||'')}" ${NAMED}>`)}
     <div class="two">
       ${fg('Food group',`<select name="category">${S.categories.map(c=>`<option value="${esc(c.id)}"${c.id===getFoodCategory(f)?' selected':''}>${esc(c.name)}</option>`).join('')}</select>`)}
       ${fg('Most servings a day',`<input type="number" name="maxServings" value="${f.maxServings||2}" min="1" max="10" step="1" inputmode="numeric">`)}
@@ -3491,7 +3495,7 @@ function openEditModal(id){
     if(isTemp(f)){ closeModal(); deleteTempFood(id); return; }
     if(!confirm(`Delete "${f.name}" for good? Archive keeps it in the library.`)) return;
     S.custom=S.custom.filter(x=>x.id!==id);
-    delete S.servings[id];
+    delete S.servings[id]; delete S.excluded[id];
     saveState(); closeModal(); render();
   });
   document.getElementById('btn-archfood')?.addEventListener('click',()=>{
@@ -3680,11 +3684,13 @@ function openCategoriesModal(){
 
 function openCategoryModal(idx){
   const cat=S.categories[idx], n=cat?allFoods().filter(f=>getFoodCategory(f)===cat.id).length:0;
+  const goal=cat&&S.goals.find(g=>g.type==='count_min'&&g.targetCategory===cat.id); // without its group no day could meet it
   const back=()=>{ saveState(); render(); openCategoriesModal(); };
   openModal(`<h2>${cat?'Edit group':'Add a group'}</h2>
     <form>
-      ${fg('Name',`<input type="text" name="name" value="${esc(cat?.name||'')}" required>`)}
+      ${fg('Name',`<input type="text" name="name" value="${esc(cat?.name||'')}" ${NAMED}>`)}
       ${!cat||S.categories.length<2?'':n?`<p class="say">To delete this group, first move its ${n===1?'food':`${n} foods`} to another one, in Edit food.</p>`
+        :goal?`<p class="say">To delete this group, first change the goal that counts it: ${esc(goal.name)}.</p>`
         :'<button type="button" class="btn dng" id="btn-del-cat" style="width:100%">Delete group</button>'}
       <div class="mactions"><button type="submit" class="btn pri">${cat?'Save':'Add'}</button><button type="button" class="btn" id="btn-cat-back">Back</button></div>
     </form>`,

@@ -1,0 +1,220 @@
+"""Presses everything in the app at random, in a hidden browser, and watches for faults.
+
+    python tools/press-check.py [SEED] [--seconds 50] [--page docs/index.html] [--lib FILE]
+
+A press, a number or name typed, a day that goes by, a reload; the assistant is a stand-in. After each: no error, what
+is on the screen reads as words and numbers and fits the phone, what is in memory is saved, a finished day keeps its
+calories, a reload brings back the same day, and the steps held are the fewest that will do. What it reports is a lead, with the
+presses before it: on a full PC "never settles" may only be slow. Two seeds at a time, each a process of its own.
+"""
+import argparse
+import json
+import os
+import random
+import re
+import sys
+import time
+from collections import Counter
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+COPY = os.path.join(HERE, 'pc-copy', 'data', 'food-library-copy.json')     # his foods as the phone last sent them; not in git
+URL = 'https://meals.test/'      # no such place: the page is handed over below, nothing leaves the PC
+
+INIT = r"""
+(() => {
+  const R = Date, off = () => +(localStorage.getItem('__off') || 0);
+  window.Date = class extends R { constructor(...a) { a.length ? super(...a) : super(R.now() + off()); } static now() { return R.now() + off(); } };
+  window.__asked = 0;
+  window.confirm = () => { window.__asked++; return (window.__r || Math.random)() < .7; };
+})();
+"""
+
+PAGE = r"""
+window.__rnd = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+window.__kcal = () => allFoods().reduce((n, f) => n + f.cal * servingsOf(f.id), 0);
+window.__hist = d => { const r = HIST[d]; if (!r) return 0; const m = histFoodMap(r.temp); return Object.entries(r.servings).reduce((n, [id, s]) => n + (m[id] ? m[id].cal * s : 0), 0); };
+window.__state = () => JSON.stringify([S.goals, S.overrides, S.custom, S.exercisePresets, S.categories, S.sort, S.body, S.servings, S.exCals, S.excluded, S.trackingMode, S.relaxSteps, S.temp, S.dayDate]);
+window.__idle = () => !_computing && !_incComputing && !_restrictWorker && !_pushWorker && !_fewest && !_waiting.length;
+window.__faults = () => {
+  const out = [], text = document.body.innerText;
+  const odd = text.match(/.{0,40}(NaN|undefined|\bnull\b|Infinity|\[object).{0,30}/); if (odd) out.push('odd words: ' + odd[0]);
+  if (document.documentElement.scrollWidth > innerWidth) out.push('page wider than the phone');
+  const box = document.getElementById('mbox'), open = !document.getElementById('overlay').classList.contains('h');
+  if (open && box.scrollWidth > box.clientWidth + 1) out.push('dialog wider than the phone: ' + box.querySelector('h2')?.textContent);
+  const keep = {goals: S.goals, overrides: S.overrides, custom: S.custom, exPresets: S.exercisePresets, categories: S.categories, sort: S.sort, body: S.body};
+  for (const [k, v] of Object.entries(keep)) { const was = localStorage.getItem(lk(k)); if (was !== null && was !== JSON.stringify(v)) out.push('not saved: ' + k); }
+  const day = LS.get(dayKeyFor(S.dayDate), null);
+  if (day) for (const k of ['servings', 'exCals', 'excluded', 'trackingMode', 'relaxSteps', 'temp'])
+    if (JSON.stringify(day[k]) !== JSON.stringify(S[k])) out.push('not saved: today, ' + k);
+  const all = new Set(allFoods().map(f => f.id)), any = new Set(allFoods({includeArchived: true}).map(f => f.id));
+  for (const [id, n] of Object.entries(S.servings)) if (!(Number.isInteger(n) && n > 0)) out.push('servings of ' + id + ': ' + n); else if (!all.has(id)) out.push('eaten, but not among the foods');
+  for (const id in S.excluded) if (!any.has(id)) out.push('skipped, but not among the foods');
+  for (const [id, n] of Object.entries(S.relaxSteps)) if (!(Number.isInteger(n) && n > 0)) out.push('steps of ' + id + ': ' + n);
+  for (const f of allFoods()) if (!(f.cal >= 0) || !f.name) out.push('a food without calories or name: ' + JSON.stringify(f).slice(0, 120));
+  const big = document.querySelector('#top-cal .big')?.textContent; if (big !== num(__kcal())) out.push(`the top says ${big}, eaten is ${num(__kcal())}`);
+  return out;
+};
+window.__step = async (rnd) => {
+  const pick = a => a[Math.floor(rnd() * a.length)], wait = () => new Promise(r => setTimeout(r, 0));
+  const over = document.getElementById('overlay'), open = !over.classList.contains('h');
+  const before = __state(), dom = document.body.innerHTML, day = S.dayDate, ate = __kcal(), asked = __asked, at = document.activeElement, old = __hist(day);
+  const title0 = open ? document.querySelector('#mbox h2')?.textContent.slice(0, 22) || '?' : 'main page';
+  let said, press = false;
+  if (!open && rnd() < .04) {                                            // time goes by
+    const h = pick([5, 24, 24, 24, 72]); localStorage.setItem('__off', +(localStorage.getItem('__off') || 0) + h * 36e5);
+    said = `${h} hours later`; window.dispatchEvent(new Event('focus'));
+  } else if (!open && rnd() < .14) {                                     // straight to what is behind the menu
+    const act = pick(['goals', 'goals', 'weight', 'weight', 'tabs', 'library', 'compare', 'presets', 'variety', 'sleep', 'day', 'endday', 'resetday', 'resetweek']);
+    said = 'menu, ' + act; ACT[act]();
+  } else if (open && rnd() < .06) { said = 'beside the dialog'; over.click(); }
+  else {
+    const skip = '#lbtn-open2,#lbtn-new2,#lbtn-import,#lbtn-export,#lbtn-reauth2,#lbtn-unlink2,#pc-copy,#lib-banner *';
+    const seen = [...(open ? document.getElementById('mbox') : document.body).querySelectorAll('button,input,select,textarea,[data-food]')]
+      .filter(e => !e.disabled && !e.readOnly && !e.matches(skip) && e.getClientRects().length && (open || !e.closest('#overlay')));
+    const cards = seen.filter(e => e.matches('.fc')), dots = seen.filter(e => e.closest('.fc') && !e.matches('.fc')), rest = seen.filter(e => !e.closest('.fc'));
+    const r = rnd(), from = open ? seen : r < .35 && cards.length ? cards : r < .5 && dots.length ? dots : rest;
+    const fields = open ? seen.filter(e => e.matches('input,select')) : [], e = fields.length && rnd() < .45 ? pick(fields) : pick(from);
+    const title = open ? document.querySelector('#mbox h2')?.textContent + ': ' : '';
+    const label = (e.getAttribute('aria-label') || e.closest('label')?.innerText || e.innerText || e.id || e.name || e.tagName).replace(/\s+/g, ' ').slice(0, 45);
+    const set = v => { e.value = v; e.dispatchEvent(new Event('input', {bubbles: true})); e.dispatchEvent(new Event('change', {bubbles: true})); said = `${title}${label} = ${v}`; };
+    if (e.matches('select')) set(pick([...e.options]).value);
+    else if (e.matches('input') && e.type !== 'checkbox') set(
+      e.type === 'number' ? pick(['', '0', '1', '2', '7.5', '180', '250', '600', '-5', '99999', String(+e.value * 1.1), e.value])
+      : e.type === 'range' ? pick(['0', '.35', '.6', '1']) : e.type === 'date' ? pick(['', addDays(todayStr(), -3), addDays(todayStr(), -1), todayStr(), addDays(todayStr(), 2)])
+      : pick(['', '  ', 'Chili', 'A "b" <i>c</i> & \'d\'', 'Peanut butter, crunchy, no added sugar, from the big jar', 'Zoete', e.value]));
+    else { press = e.type !== 'checkbox' && !(e.type === 'submit' && e.form && !e.form.checkValidity()); said = title + (e.matches('.fc') ? 'card ' : '') + label; e.click(); }
+  }
+  const form = open && !press && document.querySelector('#mbox form'), send = form && form.querySelector('[type=submit]');
+  if (send && !send.disabled && rnd() < .3 && form.checkValidity()) { said += ', ' + send.innerText; send.click(); }
+  await wait(); await wait(); await wait();
+  const out = __faults();
+  if (S.dayDate !== day && ate + old > 0 && Math.abs(__hist(day) - ate - old) > 1e-6) out.push(`day ${day}: ${ate} eaten (${old} before) but the week holds ${__hist(day)}`);
+  if (press && !/^(Ask the assistant: (New chat|Send)|Weight: Log)$/.test(said) && asked === __asked && at === document.activeElement && before === __state() && dom === document.body.innerHTML) out.push('press does nothing: ' + said);
+  return {said, out, where: title0 + (said.endsWith(send && ', ' + send.innerText || '\0') ? ' (sent)' : '')};
+};
+window.__rest = () => new Promise(done => {                                  // the day has come to rest: is it right?
+  const out = [];
+  if (S.trackingMode) return done(out);
+  const started = dayStarted(), h = incFeasHash(), held = totalSteps(S.relaxSteps);
+  if (started ? !S.incFeas || S.incFeas.hash !== h : !precompIsValid()) out.push('the cards answer for another day');
+  if (barMode() === 'restrict' && S.restrict && S.restrict.hash !== h) out.push('the edges answer for another day');
+  for (const id in S.relaxSteps) if (!S.goals.some(g => g.id === id && g.enabled !== false)) out.push('steps held for a goal that is off or gone');
+  if (!started) return done(out);
+  let m = null;
+  const w = spawnWorker(ev => {
+    if (!ev.data.finished) { if (ev.data.steps) m = ev.data; return; }
+    w.terminate();
+    if (m && m.total !== held) out.push(`${held} steps held, ${m.total} would do`);
+    if (!m && hasEaten() && !document.getElementById('recompute-banner').textContent.includes('cannot finish')) out.push('no way to finish, and no word of it');
+    done(out);
+  }, () => done(['the planner failed']));
+  w.postMessage({...pushQuestion([null], goalsWithRungs()), budgetMs: Infinity});
+});
+window.__looks = () => { const h = id => { const c = document.getElementById(id).cloneNode(true); c.querySelectorAll('.edge').forEach(e => e.remove());
+  c.querySelectorAll('.push').forEach(e => { if (/^≥|^$/.test(e.textContent)) e.remove(); }); return c.innerHTML; };
+  const sorted = (k, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort()) : v;
+  return {state: JSON.stringify(JSON.parse(__state()), sorted), top: h('top-cal') + h('top-goals'), plate: h('plate'), foods: h('foods'), notices: h('notices'), banner: document.getElementById('recompute-banner').textContent}; };
+"""
+
+
+def assistant(rng):
+    """Stands in for the assistant's server: a tool to use first, then a few words."""
+    def answer(route):
+        body = json.loads(route.request.post_data or '{}')
+        done = any(i.get('type') == 'function_call_output' for i in body.get('input', []))
+        names = re.findall(r'^- (.+?): \d+ cal,', body.get('instructions', ''), re.M) or ['Chili']
+        call = rng.choice([
+            ('add_food', {'name': rng.choice(['Chili', 'Taco <b>', names[0]]), 'cal': rng.choice([250, 611.4]), 'extras': {'pro': 12.5}, 'permanent': rng.random() < .4}),
+            ('update_foods', {'updates': [{'food': rng.choice(names), 'cal': 320, 'extras': {'pro': 9, 'health': .5}}, {'food': 'No such food', 'cal': 3}]}),
+            ('add_food', {'name': '', 'cal': 'x', 'extras': None})])
+        out = [{'type': 'message', 'content': [{'type': 'output_text', 'text': 'Done.'}]}] if done else \
+              [{'type': 'function_call', 'name': call[0], 'call_id': 'c1', 'arguments': json.dumps(call[1])}]
+        route.fulfill(json={'id': 'r%d' % rng.randrange(10**6), 'output': out}, headers={'Access-Control-Allow-Origin': '*'})
+    return answer
+
+
+def main():
+    a = argparse.ArgumentParser()
+    a.add_argument('seed', nargs='?', type=int, default=1)
+    a.add_argument('--seconds', type=float, default=50)
+    a.add_argument('--page', default=os.path.join(HERE, '..', 'docs', 'index.html'))
+    a.add_argument('--lib', default=COPY if os.path.exists(COPY) else '')
+    a = a.parse_args()
+    sys.stdout.reconfigure(encoding='utf-8')
+    html = open(a.page, encoding='utf-8').read()
+
+    from playwright.sync_api import sync_playwright
+    rng, trail, found, been = random.Random(a.seed), [], {}, Counter()
+
+    def fault(what):
+        if what not in found:
+            found[what] = list(trail[-7:])
+
+    with sync_playwright() as p:
+        b = p.chromium.launch()
+        ctx = b.new_context(viewport={'width': 412, 'height': 840}, service_workers='block')
+        ctx.route('**/*', lambda r: r.fulfill(body=html, content_type='text/html; charset=utf-8') if r.request.url == URL else r.abort())
+        ctx.route('https://api.openai.com/**', assistant(rng))
+        ctx.add_init_script(INIT)
+        pg = ctx.new_page()
+        pg.on('pageerror', lambda e: fault('error: ' + str(e)[:200]))
+        pg.on('console', lambda m: m.type == 'error' and 'Failed to load' not in m.text and fault('console: ' + m.text[:200]))
+
+        def settle():
+            try:
+                pg.wait_for_function('__idle()', timeout=40000, polling=50)
+                return True
+            except Exception:
+                fault('never settles: ' + pg.evaluate("JSON.stringify({_computing,_incComputing,r:!!_restrictWorker,p:!!_pushWorker,f:!!_fewest,w:_waiting.length,b:document.getElementById('recompute-banner').textContent})") + ' ' + goals())
+                return False
+
+        def goals():
+            return 'goals ' + pg.evaluate("JSON.stringify([S.servings, S.exCals, S.relaxSteps, S.goals.filter(g => g.enabled !== false).map(g => [g.id, g.type, g.goal ?? g.threshold, g.range, g.per, g.rate])])")
+
+        def load(seed):
+            pg.goto(URL)
+            pg.evaluate(PAGE)
+            pg.evaluate('s => { window.__r = __rnd(s) }', seed)
+
+        load(a.seed)
+        lib = json.load(open(a.lib, encoding='utf-8')) if a.lib else None
+        pg.evaluate("d => { LS.set(lk('ai_key'), 'none'); if (d) { applyLibrary(d); saveState(); } render(); }", lib)
+        start, n, reloads = time.time(), 0, 0
+        while time.time() - start < a.seconds:
+            r = pg.evaluate('() => __step(__r)')
+            n += 1
+            trail.append(r['said'])
+            been[r['where']] += 1
+            for what in r['out']:
+                fault(what)
+            if rng.random() < .3:
+                pg.wait_for_timeout(rng.choice([20, 100, 400]))
+            if n % 25 == 0:
+                pg.evaluate("() => { if (!document.getElementById('overlay').classList.contains('h')) closeModal(); }")
+                pg.wait_for_timeout(30)     # a tap that waits is taken once the dialog is gone, and may open one
+                if not settle():
+                    continue
+                for what in pg.evaluate('__rest()'):
+                    fault(what)
+                was = pg.evaluate('__looks()')
+                load(a.seed * 1000 + n)
+                trail.append('reload')
+                reloads += 1
+                if settle():
+                    now = pg.evaluate('__looks()')
+                    for k in was:
+                        if was[k] != now[k]:
+                            i = next((i for i, (x, y) in enumerate(zip(was[k], now[k])) if x != y), min(len(was[k]), len(now[k])))
+                            fault('after a reload %s differs' % k)
+                            found['after a reload %s differs' % k] += ['was  ' + was[k][max(0, i-80):i+80], 'now  ' + now[k][max(0, i-80):i+80]]
+        print('seed %d: %d presses, %d reloads, %d faults' % (a.seed, n, reloads, len(found)))
+        print('  ' + ', '.join('%s %d' % x for x in been.most_common(26)))
+        for what, how in found.items():
+            print('\n* ' + what)
+            for h in how:
+                print('    ' + h)
+        sys.stdout.flush()
+        os._exit(1 if found else 0)      # closing the browser can take 15 s
+
+
+main()
