@@ -184,8 +184,21 @@ function check(at) {
   fewest('the fewest steps of the day', ask({ ...sweep, ids: [null], budgetMs: Infinity })[0], [...ams.values()]);
 }
 
+// A full list of foods and more families asked for than the calories can hold. Until
+// 2026-12-24 the planner tried every plate there is and never came back. The 12
+// smallest foods, 1,860 calories, are the most families that fit: two steps from 14.
+function outOfReach() {
+  const foods = Array.from({ length: 40 }, (_, i) => ({ id: 'f' + i, cal: 100 + 10 * i, extras: {}, _cat: '', _vt: ['t' + i] }));
+  const goals = [{ id: 'cal', type: 'range', goal: 1900, range: 50 }, { id: 'vd', type: 'variety_min', threshold: 14 }];
+  const day = { foods, goals, variety: { needDistinct: 14, trailCounts: {}, trailTotal: 0 } }, what = 'families out of reach';
+  const [m] = ask({ ...day, mode: 'push', ids: [null], budgetMs: 5000, goals: goals.map(g => ({ ...g, base: g.range || g.threshold, step: g.range || 1 })) });
+  same(what, m.total, 2, 'none');
+  if (m.steps) same(what, ask(day)[0].canFinish, false, 'none'); // this one has no time limit
+}
+
 const cases = +process.argv[2] || 1500, first = +process.argv[3] || 1;
 for (let i = first; i < first + cases; i++) check(i);
+outOfReach();
 for (const w in tally) console.log(`${w}: ${tally[w]} checked, ${wrong[w] || 0} wrong`);
 const bad = Object.keys(wrong).length;
 console.log(bad ? 'FAILED' : 'OK');

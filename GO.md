@@ -23,13 +23,18 @@ Candidate free-time work, one line each.
 - A chart or line in ⚖ Weight for calories logged per day against the target, from `body.days`: the data is already kept.
 - The estimator ignores today's food until the day finalizes; a weigh-in taken the morning after a big untracked day reads as scale noise. Fine so far, worth a second look once real data exists.
 - Seen 2026-12-24: when two sets of goals cost equally few steps, the app takes the first it finds. Which goals he would rather loosen (sodium or protein, say) is his to say: a proposal.
-- Seen 2026-12-24: the planner's first question has no time limit (`coverage`, `firstDl` Infinity), and nothing in the search cuts off a variety goal out of reach. Asked for 13 or more new food
-  families in one day (a goal of 90 a week) it gave no answer in 4 s, on an empty plate not in 40: "Working out the plans…" stays, and after the first food further taps wait for good. Both dialogs now
-  stop at 50 a week, so only a full week of few families could still get there. Variety is switched off on his phone. A limit on what the calories left can still bring in would end it.
 
 ## Done and dead ends
 
 Newest first: date, item, what came of it.
+
+- **2026-12-24, free time: the planner no longer thinks for ever about a variety goal out of reach** (the Menu's item; real, and wider than it said). With variety on, the
+  planner only looked at the food families of a finished plate, so when the goal could not be met it tried every plate there is. Both goals did it, "Different families" and "One family at most",
+  and also the question for the fewest steps. It now sees at each food whether the calories left can still bring in enough families, or water down the one that is over its share.
+  Variety is off on his phone, so he will not have met it; with it off the planner does what it did.
+  Proof: node, his foods, made-up weeks with variety on: 24 of 203 days had a question over 3 s on the build before, none of 2,100 now (2.2 s of processor time for the
+  slowest whole check, of a share of 10%, otherwise under 0.4); 347 answers both could give are the same. The real app in headless Chrome, 20 families asked for in a day: an empty plate still
+  thinking after 12 s and each tap 4 to 9 s before, 0.2 to 0.5 now. `solver-check` has such a day in it now and fails on the build before; it, `body-sim`, `names-check` and `press-check` (two seeds) OK.
 
 - **2026-12-24, free time: everything pressed at random, five small faults mended.** New: `python tools/press-check.py SEED`, a hidden browser that presses, types, lets days go by and reloads, and checks after
   each press for errors, odd words, a dialog too wide, anything not saved, a finished day that lost calories, and that the steps held are the fewest. About 5,000 presses with his foods and the

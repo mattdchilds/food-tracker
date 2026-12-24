@@ -493,32 +493,10 @@ self.onmessage = function(e) {
     }
   }
 
-  // Weekly variety: family-tag serving counts across the trailing window plus
-  // today's already-eaten servings. Checked only at complete plans — repetition
-  // is not monotone (adding other families dilutes a share), so no mid-tree
-  // pruning is sound.
-  let vTagCount = null, vTagsByFood = null, vNumTags = 0, vTotal = 0;
-  let vNeed = 0, vTopFrac = 1, vFloor = 3;
-  if (variety) {
-    const tagId = new Map();
-    const idOf = t => { let v = tagId.get(t); if (v === undefined) { v = vNumTags++; tagId.set(t, v); } return v; };
-    vTagsByFood = foods.map(f => (f._vt || []).map(idOf));
-    const trail = variety.trailCounts || {};
-    for (const t of Object.keys(trail)) idOf(t);
-    vTagCount = new Float64Array(vNumTags);
-    for (const t of Object.keys(trail)) vTagCount[tagId.get(t)] += trail[t];
-    vTotal = variety.trailTotal || 0;
-    for (const [foodId, servings] of Object.entries(currentServings)) {
-      if (!servings) continue;
-      const fi = foodIdxMap[foodId];
-      if (fi === undefined) continue;
-      vTotal += servings;
-      for (const t of vTagsByFood[fi]) vTagCount[t] += servings;
-    }
-    vNeed = variety.needDistinct || 0;
-    vTopFrac = variety.topFrac != null ? variety.topFrac : 1;
-    vFloor = variety.repeatFloor || 3;
-  }
+  // Weekly variety: the week's families, which the search keeps up to date
+  const week = variety && weekOfFamilies(foods, maxAdd, currentServings, variety);
+  const vNeed = variety ? variety.needDistinct || 0 : 0;
+  const vTopFrac = variety && variety.topFrac != null ? variety.topFrac : 1;
 
   // Mutable search state — saved/restored via pre-allocated stack
   const srv      = new Uint8Array(n);
@@ -542,6 +520,7 @@ self.onmessage = function(e) {
     // Deadline lives here rather than at plan completion: a search that proves
     // *no* plan exists never completes one, and must still be interruptible.
     if ((++nodeCount & 4095) === 0 && Date.now() > deadline) { done = true; timedOut = true; return; }
+    if (week && (week.most(i, calMax - calNow) < vNeed || week.tooMuch(i, calMax - calNow, vTopFrac))) return;
     if (i === n) {
       if (calNow < calMin || calNow > calMax) return;
       for (let k = 0; k < minGoals.length; k++)
@@ -555,19 +534,6 @@ self.onmessage = function(e) {
       for (let k = 0; k < avgMaxGoals.length; k++) {
         const gi = avgMaxIdx[k];
         if (calNow > 0 && avgHW[gi] / calNow > avgMaxGoals[k].threshold) return;
-      }
-      if (vTagCount) {
-        let addTot = 0;
-        for (let j = 0; j < n; j++) { const sj = srv[j]; if (!sj) continue; addTot += sj; for (const t of vTagsByFood[j]) vTagCount[t] += sj; }
-        const tot = vTotal + addTot;
-        let distinct = 0, vOk = true;
-        for (let t = 0; t < vNumTags; t++) {
-          const c = vTagCount[t];
-          if (c > 0) distinct++;
-          if (c >= vFloor && c > vTopFrac * tot + 1e-9) vOk = false;
-        }
-        for (let j = 0; j < n; j++) { const sj = srv[j]; if (!sj) continue; for (const t of vTagsByFood[j]) vTagCount[t] -= sj; }
-        if (!vOk || distinct < vNeed) return;
       }
       for (let j = 0; j < n; j++) if (srv[j] > 0) planBits[j] = 1;
       found = done = true;
@@ -636,7 +602,9 @@ self.onmessage = function(e) {
       calNow = newCal;
       srv[i] = s;
 
+      if (week) week.add(i, s);
       search(i + 1);
+      if (week) week.add(i, -s);
     }
 
     calNow = prevCal;
@@ -775,16 +743,9 @@ function pushSweep(d) {
   const avgTable = (k, r) => avgGain[k][r] || (avgGain[k][r] = gainTable(
     foods.map((f, i) => gs[k].type === 'avg_min' ? M[k][i] - thr(gs[k], r) * f.cal : thr(gs[k], r) * f.cal - M[k][i])));
 
-  let trail = null, tagsOf = null;
-  if (variety) {
-    trail = Object.assign({}, variety.trailCounts || {});
-    tagsOf = foods.map(f => f._vt || []);
-    for (let i = 0; i < n; i++) for (const t of (eaten[i] ? tagsOf[i] : [])) trail[t] = (trail[t] || 0) + eaten[i];
-  }
-  const trailTotal = variety ? (variety.trailTotal || 0) + eaten.reduce((a, b) => a + b, 0) : 0;
+  const week = variety && weekOfFamilies(foods, cap, currentServings, variety);
 
   const sums = new Float64Array((n + 2) * K), rungs = new Int32Array((n + 2) * K);
-  const srv = new Uint8Array(n);
   let T = 0, pin = -1, nodes = 0, deadline = 0, timedOut = false, best = null;
 
   // Cheapest total rungs per goal for a day standing at sums[at..] with foods
@@ -816,19 +777,12 @@ function pushSweep(d) {
           if (ok) break;
           if (climb(k)) return T + 1;
         }
-      }
-    }
-    if (leaf && variety) {
-      const c = Object.assign({}, trail);
-      let tot = trailTotal, distinct = 0, top = 0;
-      for (let j = 0; j < n; j++) {
-        const s = srv[j] + (j === pin ? 1 : 0);
-        if (s) { tot += s; for (const t of tagsOf[j]) c[t] = (c[t] || 0) + s; }
-      }
-      for (const t in c) if (c[t] > 0) { distinct++; if (c[t] >= (variety.repeatFloor || 3)) top = Math.max(top, c[t]); }
-      for (let k = 0; k < K; k++) {
-        if (gs[k].type === 'variety_min') while (distinct < thr(gs[k], rungs[at + k])) if (climb(k)) return T + 1;
-        if (gs[k].type === 'variety_max') while (top > thr(gs[k], rungs[at + k]) / 100 * tot + 1e-9) if (climb(k)) return T + 1;
+      } else if (isVar[k]) {
+        const room = target + calRange(rungs[at + ci] + T - cost) - cal;
+        if (g.type === 'variety_min') {
+          const most = week.most(i, room);
+          while (most < thr(g, rungs[at + k])) if (climb(k)) return T + 1;
+        } else while (week.tooMuch(i, room, thr(g, rungs[at + k]) / 100)) if (climb(k)) return T + 1;
       }
     }
     return cost;
@@ -841,10 +795,11 @@ function pushSweep(d) {
     const most = cap[i] - (i === pin ? 1 : 0); // the pinned serving is already in the sums
     for (let s = 0; s <= most; s++) {
       for (let k = 0; k < K; k++) sums[nx + k] = sums[at + k] + M[k][i] * s;
-      srv[i] = s;
-      if (price(nx, i + 1, at) <= T && walk(i + 1)) return true;
+      if (week) week.add(i, s);
+      const hit = price(nx, i + 1, at) <= T && walk(i + 1);
+      if (week) week.add(i, -s);
+      if (hit) return true;
     }
-    srv[i] = 0;
     return false;
   }
 
@@ -860,12 +815,13 @@ function pushSweep(d) {
       if (cap[pin] < 1) continue;
       deadline = Math.min(end, Date.now() + slice);
       timedOut = false; best = null;
+      if (week && pin >= 0) week.add(pin, 1);
       for (T = floor[id] || 0; T <= MAXT; T++) {
         for (let k = 0; k < K; k++) sums[k] = start[k] + (pin < 0 ? 0 : M[k][pin]);
-        srv.fill(0);
         if (price(0, 0, lastRow) <= T && walk(0)) break;
         floor[id] = T + 1;
       }
+      if (week && pin >= 0) week.add(pin, -1);
       if (best) {
         const steps = {};
         let total = 0;
@@ -880,6 +836,66 @@ function pushSweep(d) {
     if (!todo.length || Date.now() >= end) break;
   }
   self.postMessage({finished: true});
+}
+
+// The food families of the week for the two variety goals: servings per family,
+// what is eaten included, kept up to date by add() as a search goes down its tree.
+// most() and tooMuch() look ahead: the best that foods i.. can still make of it within
+// h calories, never too little, so a branch that cannot get there is left at once.
+// At i = n nothing is left to add and they say how the day stands.
+// foods run from most calories to fewest; room = servings of each that may be added.
+function weekOfFamilies(foods, room, currentServings, variety) {
+  const n = foods.length, ids = new Map(), count = [];
+  const idOf = t => { if (!ids.has(t)) { ids.set(t, count.length); count.push(0); } return ids.get(t); };
+  const tags = foods.map(f => (f._vt || []).map(idOf));
+  const floor = variety.repeatFloor || 3;
+  let total = variety.trailTotal || 0, distinct = 0;
+  for (const [t, c] of Object.entries(variety.trailCounts || {})) if (c > 0) { count[idOf(t)] = c; distinct++; }
+  function add(j, s) {
+    if (!s) return;
+    total += s;
+    for (const t of tags[j]) {
+      const had = count[t] > 0;
+      count[t] += s;
+      if (count[t] > 0 !== had) distinct += had ? -1 : 1;
+    }
+  }
+  foods.forEach((f, j) => add(j, currentServings[f.id] || 0));
+
+  // ahead[i]: the families foods i.. can bring and the calories each takes at
+  // least, cheapest first. A food's calories are shared out over its new families,
+  // so a food that brings two is paid for once.
+  const ahead = [[]], least = new Map();
+  for (let i = n - 1; i >= 0; i--) {
+    const fresh = room[i] ? [...new Set(tags[i])].filter(t => !count[t]) : [];
+    for (const t of fresh) least.set(t, Math.min(least.has(t) ? least.get(t) : Infinity, foods[i].cal / fresh.length));
+    ahead.unshift([...least].sort((a, b) => a[1] - b[1]));
+  }
+  function most(i, h) {
+    let d = distinct;
+    for (const [t, c] of ahead[i]) {
+      if (count[t] > 0) continue;
+      if ((h -= c) < -1e-6) break;
+      d++;
+    }
+    return d;
+  }
+  // Does a family stay over its share of the servings, whatever else is added?
+  function tooMuch(i, h, share) {
+    for (let t = 0; t < count.length; t++) {
+      const over = tot => count[t] > share * tot + 1e-9;
+      if (count[t] < floor || !over(total)) continue;
+      let tot = total, left = h + 1e-6;
+      for (let j = n - 1; j >= i && over(tot); j--) {
+        if (!room[j] || tags[j].includes(t)) continue;
+        const s = foods[j].cal > 0 ? Math.min(room[j], Math.max(0, Math.floor(left / foods[j].cal))) : room[j];
+        tot += s; left -= s * foods[j].cal;
+      }
+      if (over(tot)) return true;
+    }
+    return false;
+  }
+  return {add, most, tooMuch};
 }
 `;
 
@@ -3375,7 +3391,7 @@ function openGoalEditModal(idx){
         ?`At most, a week <small>the rolling seven days share it</small>`
         :(TYPE_LABELS[type]||{variety_min:'Different food families a week, at least',variety_max:'One family, at most <small>% of the week’s servings</small>'}[type]);
       const canFollow=(type==='min'||type==='max')&&!g.weekly;
-      const most={variety_min:' max="50"',variety_max:' max="100"'}[type]||''; // as in Variety: far more families than a day can hold, and the planner never ends
+      const most={variety_min:' max="50"',variety_max:' max="100"'}[type]||''; // as in Variety: far more families than a day can hold
       el.innerHTML=(canFollow?fg('Goes by',`<select name="per">${
           [['','One number, every day'],['weight','My body weight'],['cal',"The day's calories"]].map(([v,t])=>`<option value="${v}"${(g.per||'')===v?' selected':''}>${t}</option>`).join('')}</select>`):'')
         +fg(lbl,`<input type="number" name="gparam1" value="${g.per&&canFollow?g.rate:restThr(g)??0}" min="0"${most} step="any" required>`,'<p class="say" id="gfollow"></p>');

@@ -111,6 +111,11 @@ The page itself must stay quick too: a tap draws the cards from `computeFeasibil
 `allFoods()` and `getFoodById()` build the whole library at every call, so neither belongs inside a loop over foods;
 `maxServingsOf(f)` takes the food for that reason.
 
+The two variety goals can go wrong only on a whole plate, so the search has to look ahead for them or it tries every
+plate there is (until 2026-12-24 it did, and an unreachable one never ended): `weekOfFamilies()` keeps the week's families
+for `search()` and `pushSweep` both, and `most()` / `tooMuch()` say the best that the calories left can still make of it. A bound
+there may be too hopeful, never too strict. The question whether the day can finish has no time limit, so a new goal type needs such a bound too.
+
 Decimals add up a hair off in floating point, so a plate exactly at a limit is **within** it: the worker, `allGoalsMet`,
 `goalInfo` and the rough estimates all allow 1e-9. A new comparison with a limit needs the same, or the screen says done
 and the planner says no.
