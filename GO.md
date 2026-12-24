@@ -12,7 +12,7 @@ Nothing here.
 
 Candidate free-time work, one line each.
 
-- Proposal: the phone's Back button closes an open dialog. Today it leaves the app, whatever is open (`openModal` pushing a history entry, `popstate` closing).
+- Proposal: the phone's Back button closes an open dialog. Today it leaves the app, whatever is open (`openModal` pushing a history entry, `popstate` closing; look first at Chrome's `CloseWatcher`, made for this).
 - Proposal: Edit opened from Library and backup goes back to that list on Save, not to the food page, for going through many foods.
 - Proposal: a Keep button in ✎ Edit of a temporary food, to make it permanent. Today it has to be typed in again.
 - Proposal: a launch without the permission for the linked library file (PC) says so only in Library and backup, also when foods change after it. A banner at the first
@@ -24,6 +24,7 @@ Candidate free-time work, one line each.
 - The estimator ignores today's food until the day finalizes; a weigh-in taken the morning after a big untracked day reads as scale noise. Fine so far, worth a second look once real data exists.
 - Seen 2026-12-24: when two sets of goals cost equally few steps, the app takes the first it finds. Which goals he would rather loosen (sodium or protein, say) is his to say: a proposal.
 
+- Read, not tried: only tracking, with steps held for a goal that is then deleted: the notice would count its steps and name no goal.
 - Proposal: Save in Weight says nothing when it is done: the dialog stays open and, with nothing changed, looks exactly the same (2026-12-24, `press-check` seed 31). Close it like the other dialogs, or a mark on the button.
 - Seen 2026-12-24: `search()` and `pushSweep`'s `walk()` are the same tree, one with hard limits, one with a price; now that both start from `setUp()`, one could serve both (some 100 lines).
   Only if the main check and the edges stay as quick: measure processor time first.
@@ -31,6 +32,14 @@ Candidate free-time work, one line each.
 ## Done and dead ends
 
 Newest first: date, item, what came of it.
+
+- **2026-12-24, free time: the assistant never fails without a word, and late answers no longer save an old copy.** From reading the assistant, saving and the dialogs; each made to happen on the build before.
+  (1) No signal, or a wrong key: the message was gone, and "again" told the assistant nothing. It is back in the field now, also after a visit to Setup, and "Failed to fetch" reads "No connection".
+  (2) An answer without words (refused, cut short, failed, or six rounds of tools without an end) showed nothing at all; now one line says so. (3) With the app open in two windows, what came back late in the one left
+  behind (the assistant's food, the plans of an empty plate, loosened goals) saved that window's old copy over a food and a weigh-in the other had just saved. A temporary food the assistant added just after midnight went to the day before.
+  (4) Compare, opened while the check still runs, can end on a food that does not fit: Add to today loosened the goals without asking. It asks now, like a card.
+  Proof: headless Chromium with his foods, 17 checks, 12 wrong on the build before, 0 now, no page errors; the chat looked at at his phone's size. The assistant was a stand-in, not the real one.
+  `names-check`, `solver-check`, `body-sim` OK; `press-check` seed 51 clean, seed 52 one false alarm (a press on the choice already made; the check passes over it now), played again on a full PC, 133 presses, clean. `CACHE_VERSION` v58. Not seen on his phone.
 
 - **2026-12-24, to-do e88a: a To buy list beside Archive.** ⋯ on a food, "Need to buy": it leaves the cards, the plans, Compare and the assistant, with Undo. "To buy N" stands beside Eaten today
   while there is something on it, and opens the list: Bought on each food (a second press puts it back), All bought. Rows stay where they are until it closes. Library keeps such foods among his foods, "to buy" under the name.

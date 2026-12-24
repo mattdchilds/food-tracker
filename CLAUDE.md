@@ -357,6 +357,8 @@ edit instead of dropping it. A slider stops at every .05, so it counts only once
   So every change of a key in `MARKED` leaves a new `mark`, and a window that finds a mark it does not know
   (`isBehind`) loads before it does anything else: `rolloverIfNeeded()`, on a return to the app, each minute, each
   `render()`, and 100 ms after the other's save. A new key that holds data belongs in `MARKED`; write through `LS.set`.
+  A window in the background does not hear the other's save, so what comes back late (a worker's answer, the assistant's) must not
+  `saveState()` before `isBehind()` or `rolloverIfNeeded()` was asked: it would put the old copy over the new.
 - **A save can fail** (no room: all of the user's Pages apps share one 5 MB). `LS.set` returns false, drops the cached
   plans to make room, and what still fails is in `_unsaved`, which puts "Not saved" in the notices. Delete an old
   copy only after `LS.set` of the new one said true.
@@ -408,6 +410,7 @@ edit instead of dropping it. A slider stops at every .05, so it counts only once
 
 OpenAI Responses API, key + model in localStorage, `prevId` chains turns. `AI.owed` holds tool results the server
 has not had yet (a connection cut off halfway): it refuses every message until they come, so they go with the next.
+A message that never got there goes back into the field (`AI.unsent`), and every ask ends in words, a tool's result or a ⚠ line.
 Tools: `web_search`, `add_food`, `update_foods`, and `set_food_tags` (only when
 variety is on). The system prompt embeds the enabled goals, the whole library,
 and what's been eaten. The assistant names the food it changes, so `aiFoods()` gives every food it sees

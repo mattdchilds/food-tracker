@@ -2125,7 +2125,7 @@ function storePrecomp(data, hash){
   S.precomp = {feasMap,truncated,hash};
   _precompFailed = null;
   LS.set(lk('precomp'), {v:4,hash,truncated,fm:feasMap});
-  saveState(); render();
+  render(); // no saveState(): nothing of his changed, and this window may be behind another
 }
 
 // ═══════════════════════════════════════════════
@@ -2817,7 +2817,7 @@ function settleSteps(stuck){
   // One question at a time, and never while a dialog is open: it may ask its own
   if(_settled===key||_fewest||!document.getElementById('overlay').classList.contains('h')) return;
   askFewest(null, m=>{
-    if(stepsKey()!==key){ render(); return; } // the day changed under it: asked again
+    if(isBehind()||stepsKey()!==key){ render(); return; } // the day changed under it, here or in another window: asked again
     if(m&&(stuck||m.total<totalSteps(S.relaxSteps))){
       S.relaxSteps={...m.steps};
       startIncFeasCompute();
@@ -3391,7 +3391,7 @@ function renderCompare(){
     <div class="mactions">${!one?'':`${servingsOf(q[0].id)<maxServingsOf(q[0])?'<button type="button" class="btn pri" id="btn-cmp-eat">Add to today</button>':''}<button type="button" class="btn" id="btn-cmp-again">Start again</button>`}<button type="button" class="btn btn-cancel">Close</button></div>`);
   if(one){
     document.getElementById('btn-cmp-again').addEventListener('click',openCompare);
-    document.getElementById('btn-cmp-eat')?.addEventListener('click',()=>{ closeModal(); addServing(q[0].id); });
+    document.getElementById('btn-cmp-eat')?.addEventListener('click',()=>{ closeModal(); tapFood(q[0].id); });
     return;
   }
   document.querySelectorAll('[data-cid]').forEach(card=>card.addEventListener('click',()=>{
@@ -3476,6 +3476,7 @@ const AI = {
   msgs: [],     // display transcript only; the server keeps context via previous_response_id
   prevId: null, // last response id — chains rounds & turns in the Responses API
   owed: [],     // tool results the server has not had yet: it refuses every message until it gets them
+  unsent: '',   // a message that never reached the server: back in the field, to send again
   busy: false,
 };
 function aiForget(){ AI.prevId=null; AI.owed=[]; } // the next message starts a new thread on the server
@@ -3670,6 +3671,7 @@ function aiTools(){
 }
 
 function aiExecTool(name,args){
+  rolloverIfNeeded(); // an answer can take a while: midnight, or a save in another window, may have come first
   if(name==='set_food_tags') return aiSetFoodTags(args);
   if(name==='update_foods') return aiUpdateFoods(args);
   if(name!=='add_food') return {ok:false,error:'Unknown tool: '+name};
@@ -3760,8 +3762,10 @@ function aiUpdateFoods(args){
 }
 
 async function aiSend(text){
-  AI.msgs.push({role:'user',content:text});
-  AI.busy=true; renderChatLog();
+  const mine={role:'user',content:text};
+  AI.msgs.push(mine);
+  AI.busy=true; AI.unsent=''; renderChatLog();
+  let arrived=false, said=false, outs=[];
   try{
     // Responses API: server threads the conversation via previous_response_id,
     // so each round only sends the new items (user msg, then tool outputs).
@@ -3781,12 +3785,12 @@ async function aiSend(text){
         throw new Error(em);
       }
       const data=await res.json();
-      AI.prevId=data.id; AI.owed=[];
-      const outs=[];
+      if(data.status==='failed') throw new Error(data.error?.message||'The assistant could not answer.');
+      AI.prevId=data.id; AI.owed=[]; arrived=true; outs=[];
       for(const item of data.output||[]){
         if(item.type==='message'){
-          const t=(item.content||[]).filter(c=>c.type==='output_text').map(c=>c.text).join('');
-          if(t) AI.msgs.push({role:'assistant',content:t});
+          const t=(item.content||[]).map(c=>(c.type==='output_text'?c.text:c.refusal)||'').join('');
+          if(t){ AI.msgs.push({role:'assistant',content:t}); said=true; }
         }
         else if(item.type==='web_search_call'){
           AI.msgs.push({role:'tool',content:JSON.stringify({ok:true,searched:item.action?.query||''})});
@@ -3797,14 +3801,18 @@ async function aiSend(text){
           catch(e){ result={ok:false,error:String(e.message||e)}; }
           AI.msgs.push({role:'tool',content:JSON.stringify(result)});
           outs.push({type:'function_call_output',call_id:item.call_id,output:JSON.stringify(result)});
+          said=true;
         }
       }
       renderChatLog();
       if(!outs.length) break;
       input=AI.owed=outs; // let the model see tool results and respond
     }
+    if(outs.length) throw new Error('Not finished yet. Send “go on”.');
+    if(!said) throw new Error('No answer came back. Ask again.');
   }catch(e){
-    const em=String(e.message||e);
+    if(!arrived){ AI.msgs.splice(AI.msgs.indexOf(mine),1); AI.unsent=text; }
+    const em=e.message==='Failed to fetch'?'No connection.':String(e.message||e);
     const hint=/model/i.test(em)?' — change the model in Setup (see platform.openai.com/docs/models).':'';
     AI.msgs.push({role:'_sys',content:'⚠ '+em+hint});
   }
@@ -3840,8 +3848,9 @@ function renderChatLog(){
   if(AI.busy) html+=`<div class="chat-msg ai" style="color:var(--muted)">…</div>`;
   el.innerHTML=html;
   el.scrollTop=el.scrollHeight;
-  const send=document.getElementById('chat-send');
-  if(send) send.disabled=AI.busy;
+  document.getElementById('chat-send').disabled=AI.busy;
+  const inp=document.getElementById('chat-inp');
+  if(!inp.value) inp.value=AI.unsent;
 }
 
 function openAISettingsModal(){
@@ -3879,7 +3888,7 @@ function openAIModal(){
       inp.value='';
       aiSend(text);
     });
-  document.getElementById('btn-ai-new').addEventListener('click',()=>{if(!AI.busy){AI.msgs=[];aiForget();renderChatLog();}});
+  document.getElementById('btn-ai-new').addEventListener('click',()=>{if(!AI.busy){AI.msgs=[];AI.unsent='';aiForget();renderChatLog();}});
   document.getElementById('btn-ai-cfg').addEventListener('click',openAISettingsModal);
   renderChatLog();
   document.getElementById('chat-inp').focus();
