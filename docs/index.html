@@ -379,7 +379,7 @@ const WORKER_CODE = `
 'use strict';
 self.onmessage = function(e) {
   const {foods, goals, exCals = 0, currentServings = {}, excludedIds = [], variety = null,
-         mode = 'feas', budgetMs = 6000} = e.data;
+         mode = 'feas', budgetMs = 6000, pinId = null} = e.data;
   if (mode === 'push') { pushSweep(e.data); return; }
 
   // Locate goals by type
@@ -413,12 +413,10 @@ self.onmessage = function(e) {
   // Per-food remaining capacity: 2 minus already eaten, 0 for excluded
   const excludedSet = new Set(excludedIds);
   const maxAdd = new Uint8Array(n);
-  let numAddable = 0;
   for (let i = 0; i < n; i++) {
     if (excludedSet.has(foods[i].id)) { maxAdd[i] = 0; continue; }
     const eaten = currentServings[foods[i].id] || 0;
     maxAdd[i] = Math.max(0, (foods[i].maxServings || 2) - eaten);
-    if (maxAdd[i] > 0) numAddable++;
   }
 
   // Extract metrics[goalIdx][foodIdx] as typed arrays
@@ -526,21 +524,16 @@ self.onmessage = function(e) {
   const stSums   = new Float64Array(n * numGoals);
   const stAvgHW  = new Float64Array(n * numGoals);
 
-  // feasBits[i] = 1 once food i appears in any valid completion with >0 additional servings
-  const feasBits = new Uint8Array(n);
-  let feasCount  = 0;
-  let planCount  = 0;
+  // search() answers one question: is there a finished day at all? It stops at the
+  // first one it finds, and planBits[i] = 1 for each food that day adds. pinned[i]=1
+  // forces food i in; deadline caps a single run so one pathological probe can't
+  // stall the sweep.
+  const planBits = new Uint8Array(n);
+  let found      = false;
   let done       = false;
-  const COUNT_CAP = 1_000_000;
-
-  // Restrictiveness mode pins foods to >=1 serving and asks whether a valid plan
-  // still exists. pinned[i]=1 forces food i in; firstOnly stops at the first
-  // valid plan (all we need for an existence question); deadline caps a single
-  // run so one pathological probe can't stall the sweep.
-  const pinned  = new Uint8Array(n);
-  let firstOnly = false;
-  let deadline  = Infinity;
-  let timedOut  = false;
+  const pinned   = new Uint8Array(n);
+  let deadline   = Infinity;
+  let timedOut   = false;
   let nodeCount = 0;
 
   function search(i) {
@@ -576,11 +569,8 @@ self.onmessage = function(e) {
         for (let j = 0; j < n; j++) { const sj = srv[j]; if (!sj) continue; for (const t of vTagsByFood[j]) vTagCount[t] -= sj; }
         if (!vOk || distinct < vNeed) return;
       }
-      for (let j = 0; j < n; j++) {
-        if (srv[j] > 0 && !feasBits[j]) { feasBits[j] = 1; feasCount++; }
-      }
-      planCount++;
-      if (firstOnly || feasCount >= numAddable || planCount >= COUNT_CAP) done = true;
+      for (let j = 0; j < n; j++) if (srv[j] > 0) planBits[j] = 1;
+      found = done = true;
       return;
     }
 
@@ -661,42 +651,42 @@ self.onmessage = function(e) {
     srv[i] = 0;
   }
 
-  function runProbe(dl, firstPlanOnly) {
-    feasBits.fill(0); feasCount = 0; planCount = 0; done = false; timedOut = false;
-    deadline = dl; firstOnly = firstPlanOnly;
+  // Is there a finished day with one more of each of these foods (-1: none) in it?
+  function probe(dl, a, b) {
+    pinned.fill(0);
+    if (a >= 0) pinned[a] = 1;
+    if (b >= 0) pinned[b] = 1;
+    planBits.fill(0); found = done = timedOut = false; deadline = dl;
+    search(0);
+    return found;
   }
 
-  // Which foods can share a valid plan with pin (-1 for none)? Enumerating
-  // plans to find out is hopeless on a loose day — the tree holds astronomically
-  // many plans over the same handful of foods, so coverage crawls. Instead ask
-  // existence questions: find one plan, then for each food still unaccounted for
+  // Which foods can share a valid plan with pin (-1 for none)? Counting plans to
+  // find out is hopeless on a loose day — the tree holds astronomically many over
+  // the same handful of foods. Instead ask existence questions: find one plan, then for each food still unaccounted for
   // pin it too and look for one plan containing both. Every probe either marks
   // at least one more food or proves that food can't join, so this terminates in
   // at most one probe per food, and each probe stops at its first hit.
-  // Returns {bits, complete} — complete:false means the deadline cut it short.
-  function coverage(pin, candidates, dl) {
+  // Returns {bits, any, complete}: any = a plan exists at all (it may add nothing),
+  // complete:false = the deadline cut it short. firstDl is the first question's own.
+  function coverage(pin, candidates, dl, firstDl = dl) {
     const bits = new Uint8Array(n);
-    pinned.fill(0);
-    if (pin >= 0) pinned[pin] = 1;
-    runProbe(dl, true);
-    search(0);
-    if (timedOut) return {bits, complete: false};
-    if (!planCount) return {bits, complete: true}; // nothing works at all
-    for (let j = 0; j < n; j++) if (feasBits[j]) bits[j] = 1;
-
+    const mark = () => { for (let k = 0; k < n; k++) if (planBits[k]) bits[k] = 1; };
+    if (!probe(firstDl, pin, -1)) return {bits, any: false, complete: !timedOut};
+    mark();
     for (let j = 0; j < n; j++) {
       if (bits[j] || maxAdd[j] === 0 || (candidates && !candidates[j])) continue;
-      pinned.fill(0);
-      if (pin >= 0) pinned[pin] = 1;
-      pinned[j] = 1;
-      runProbe(dl, true);
-      search(0);
-      if (timedOut) return {bits, complete: false};
-      if (planCount) { for (let k = 0; k < n; k++) if (feasBits[k]) bits[k] = 1; }
+      if (probe(dl, pin, j)) mark();
+      else if (timedOut) return {bits, any: true, complete: false};
       // else: no plan holds both pin and j — j stays unmarked, which is the answer
     }
-    pinned.fill(0);
-    return {bits, complete: true};
+    return {bits, any: true, complete: true};
+  }
+
+  // One question for the relax searches: can the day finish, with one more of pinId if given?
+  if (mode === 'finish') {
+    self.postMessage({canFinish: pinId === null ? probe(Infinity, -1, -1) : probe(Infinity, foodIdxMap[pinId], -1)});
+    return;
   }
 
   if (mode === 'restrict') {
@@ -726,12 +716,12 @@ self.onmessage = function(e) {
     return;
   }
 
-  search(0);
-
+  // Which foods still fit. Whether the day can finish at all has no deadline: the
+  // app must know it, to loosen the goals when it can't.
+  const fit = coverage(-1, null, Date.now() + budgetMs, Infinity);
   const feasMap = {};
-  for (let i = 0; i < n; i++) feasMap[foods[i].id] = maxAdd[i] > 0 && feasBits[i] > 0;
-
-  self.postMessage({feasMap, count: planCount, truncated: done, foodIds: foods.map(f => f.id), n});
+  for (let i = 0; i < n; i++) feasMap[foods[i].id] = fit.bits[i] > 0;
+  self.postMessage({feasMap, canFinish: fit.any, truncated: !fit.complete});
 };
 
 // Push mode: for each food in ids, the FEWEST relaxation steps, over all goals
@@ -2252,20 +2242,15 @@ function precompIsValid(){
 
 function savePrecomp(){
   if(!S.precomp) return;
-  const {feasMap,foodIds,n,hash,count,truncated} = S.precomp;
-  const toStore = {v:2,hash,n,count,truncated,ids:foodIds.join(','),fm:feasMap};
-  try{ LS.set(lk('precomp'), toStore); }catch{}
+  const {feasMap,hash,truncated} = S.precomp;
+  LS.set(lk('precomp'), {v:3,hash,truncated,fm:feasMap});
 }
 
 function loadPrecomp(){
   const raw = LS.get(lk('precomp'), null);
   if(!raw||typeof raw!=='object') return;
-  if(raw.v !== 2) return; // discard old format; triggers clean recompute
-  try{
-    const {hash,n,count,truncated,ids,fm} = raw;
-    if(!hash||!n||count===undefined||!ids) return;
-    S.precomp = {feasMap:fm||{},count,truncated:!!truncated,foodIds:ids.split(','),n,hash};
-  }catch{ S.precomp=null; }
+  if(raw.v !== 3||!raw.hash||!raw.fm) return; // an older format: worked out anew
+  S.precomp = {feasMap:raw.fm,truncated:!!raw.truncated,hash:raw.hash};
 }
 
 // The worker is stopped as soon as it has answered: Chrome never collects a
@@ -2300,8 +2285,7 @@ function startPrecompute(){
 }
 
 function storePrecomp(data, hash){
-  const {feasMap,count,truncated,foodIds,n} = data;
-  S.precomp = {feasMap,count,truncated,foodIds,n,hash};
+  S.precomp = {feasMap:data.feasMap,truncated:data.truncated,hash};
   _precompFailed = null;
   savePrecomp(); saveState(); render();
 }
@@ -2328,7 +2312,7 @@ function startIncFeasCompute(){
     ev  => {
       _incWorker=null; _incComputing=false;
       if(incFeasHash() !== hash){ startIncFeasCompute(); return; } // state changed: restart
-      S.incFeas = {feasMap:ev.data.feasMap, count:ev.data.count, truncated:ev.data.truncated, hash};
+      S.incFeas = {...ev.data, hash}; // {feasMap, canFinish, truncated}
       render();
     },
     err => { console.error('IncFeas worker error:',err); _incWorker=null; _incComputing=false; render(); }
@@ -3001,16 +2985,15 @@ function renderBanner(st){
     return;
   }
   // No valid completion exists from here → relax the goals automatically
-  if(hasEaten() && S.incFeas && S.incFeas.hash===incFeasHash() && S.incFeas.count===0 && !S.incFeas.truncated){
+  if(hasEaten() && S.incFeas && S.incFeas.hash===incFeasHash() && !S.incFeas.canFinish){
     if(!allGoalsMet(st.sums,st.avgs)){
       autoRelax(banner);
       return;
     }
   }
   // The day CAN finish and some goals are relaxed → quietly try to tighten them
-  // back. A truncated result with count>0 still proves feasibility (a found plan
-  // is a found plan), so truncation doesn't gate this the way it gates the DP.
-  if(S.incFeas && S.incFeas.hash===incFeasHash() && S.incFeas.count>0 && totalSteps(S.relaxSteps)>0){
+  // back. canFinish is certain even when the sweep over the foods was cut short.
+  if(S.incFeas && S.incFeas.hash===incFeasHash() && S.incFeas.canFinish && totalSteps(S.relaxSteps)>0){
     autoUnrelax();
   }
   banner.className='hidden';
@@ -3290,10 +3273,11 @@ function exactFeasWithGoals(goals, foodId){
   return new Promise(resolve=>{
     _relaxResolve=resolve;
     _relaxWorker=spawnWorker(
-      ev=>{ _relaxWorker=null; if(_relaxResolve===resolve){_relaxResolve=null; resolve(foodId ? ev.data.feasMap[foodId]!==false : ev.data.count>0);} },
+      ev=>{ _relaxWorker=null; if(_relaxResolve===resolve){_relaxResolve=null; resolve(ev.data.canFinish);} },
       err=>{ console.error('Relax search worker error:',err); _relaxWorker=null; if(_relaxResolve===resolve){_relaxResolve=null; resolve(null);} }
     );
     _relaxWorker.postMessage({
+      mode: 'finish', pinId: foodId||null,
       foods: allFoods().map(f=>({...f,_cat:getFoodCategory(f),_vt:vtagsOf(f)})),
       goals,
       exCals: S.exCals,
@@ -3510,7 +3494,7 @@ function forceAddServing(id){
 let _waiting=[];
 function nextTap(){
   if(!_waiting.length||_incComputing||!document.getElementById('overlay').classList.contains('h')) return;
-  if(_relaxSearchTok&&S.incFeas?.count===0) return; // autoRelax() is at it, and renders when done
+  if(_relaxSearchTok&&S.incFeas?.canFinish===false) return; // autoRelax() is at it, and renders when done
   tapFood(_waiting.shift());
 }
 function addServing(id){

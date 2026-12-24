@@ -21,11 +21,25 @@ Candidate free-time work, one line each.
 - Neither the export nor the PC copy holds `HIST` (the past days behind the week strip) or today's plate, so a reinstall starts the week empty. `libraryData()` is the one place to add it.
 - Launch starts the bars' sweep twice: INIT calls `startIncFeasCompute()` directly and again after `initLibFile()`, which cancels the first run. Harmless, a little wasted work; the second is only needed when the file changed something.
 - A chart or line in ⚖ Weight for calories logged per day against the target, from `body.days`: the data is already kept.
+- Read, not tried: asked to change a food, the assistant's `aiUpdateFoods` looks through archived foods too and takes the first of that name, so with an archived food of
+  the same name it could change that one, and say it was done. `aiSetFoodTags` looks the same way.
+- Read, not tried: `sw.js` copies a file for the cache (`res.clone()`) after the page may have begun to read it, so a file that is not in the cache yet may never get there. Everything in SHELL is.
 - The estimator ignores today's food until the day finalizes; a weigh-in taken the morning after a big untracked day reads as scale noise. Fine so far, worth a second look once real data exists.
 
 ## Done and dead ends
 
 Newest first: date, item, what came of it.
+
+- **2026-12-24, free time: what still fits is asked, not counted.** The check behind the cards counted plans up to a million and, when it hit that, put the cards on the rough
+  estimate. It now asks for each food whether one finished day holds it (`coverage()`, which the bars already used), and the relax searches ask one yes or no.
+  **On his real days the cards were already right:** 116 days as the app settles them, his library of 2026-12-23, never hit the million. It took random steps held to get
+  there: 2 of 159 such days had one card wrong. With the 27 built-in foods 30 of 47 settled days ended on the estimate, no card wrong.
+  Speed, node on a busy PC, his library, 354 settled days: 43 ms a check on average against 82, the slowest tenth from about 250 to 80, the middle one the same (12 ms against 12); the
+  loosening search 22 ms against 50. In the browser the wait after a tap is about as long as before (the bars' sweep and starting the workers are most of it). Not measured on his phone.
+  Counting the first 2,000 or 20,000 plans and then asking was tried: no better, more code.
+  Proof: 98 random days (steps, skips, plates too full) against the old count without its limit, no answer different on the 96 it could finish in 6 s; headless Chrome with his library, the old
+  build beside the new, 11 states (taps, loosened, taken off, both ways to the dialog, far too much, skips, exercise, reload): the same cards, bars, steps and buttons, no errors; a cut-off
+  answer saved by the old build is worked out anew. `node tools/body-sim.js` OK. Leads to: the bars' sweep is now the longest wait, up to 6 s on a hard day.
 
 - **2026-12-23, free time: `node tools/body-sim.js` takes 7 s, not 95** (the Menu's item; both timed on a busy PC, one run each). Nearly all of the time went to
   working out the same dates again, millions of times; the simulator remembers them now. No worker threads: not needed any more. Only the

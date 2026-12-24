@@ -84,13 +84,15 @@ one place. `undefined` means on (back-compat).
 property to the AI's tool schema — that coupling is the point, and it's why
 parking unused goals (below) matters.
 
-**The solver** is a branch-and-bound enumerator whose source is the
+**The solver** is a branch-and-bound search whose source is the
 `WORKER_CODE` string, spawned via blob URL. Five call sites: `precompute`
 (which foods can start a plan), `startIncFeasCompute` (which foods can still be
 added; it answers for the day as soon as `dayStarted()`: food eaten, a food
 skipped, or a step held), `startRestrictCompute` (`mode:'restrict'`, below),
 `ensurePushCosts` (`mode:'push'`, the +N on cards, below),
-and `exactFeasWithGoals` (one-off probes for the relax search). Results are
+and `exactFeasWithGoals` (`mode:'finish'`, one yes or no for the relax search). It never counts plans:
+`coverage()` asks whether one exists (The card colour bar, below), so `canFinish` is certain, and `truncated`
+(the sweep over the foods ran out of its 6 s) puts the cards on the estimate. Results are
 cached against `precompHash()` / `incFeasHash()` — if you add anything that
 changes feasibility, fold it into those hashes or you'll serve stale plans.
 A worker's answer is filed under the hash taken when it **started**; if the state
@@ -143,14 +145,14 @@ in Goals and stored in `LS lk('barMode')` (default `'restrict'`):
 `restrict[id]` is exact, not a heuristic, and it counts *other* foods — a food
 ruling out a second serving of itself isn't included.
 
-Computing it by enumeration doesn't work: on a loose day the tree holds
-astronomically many plans over the same handful of foods, so a 1M-plan budget
+Counting plans doesn't work, here or for which foods still fit: on a loose day the tree holds
+astronomically many over the same handful of foods, so a 1M-plan budget
 covered only 21 of 90 foods. The worker's `coverage(pin, candidates, dl)` asks
 **existence** questions instead — find one valid plan, then for each food still
 unaccounted for pin it as well and look for one plan containing both. Every
 probe either marks at least one more food or proves that food can't join, so it
 terminates in at most one probe per food and each probe stops at its first hit.
-`pinned[]` forces foods to ≥1 serving, `firstOnly` stops at the first plan, and
+`pinned[]` forces foods to ≥1 serving, `search()` stops at the first plan, and
 the deadline is checked per *node* (a probe that proves no plan exists never
 completes one, so a plan-completion check would never fire).
 
@@ -216,8 +218,8 @@ still unknown the badge is hidden and a tap falls back to the two paths above.
 new goal type or step rule has to be added there too.
 
 **Relaxation is symmetric.** `autoUnrelax()` is the mirror of `autoRelax()`:
-when the exact solver reports the day *can* finish (`incFeas.count > 0`, even
-if truncated — a found plan proves feasibility) and any goal is relaxed, it
+when the exact solver reports the day *can* finish (`incFeas.canFinish`, certain even
+if truncated) and any goal is relaxed, it
 steps each relaxed goal down one rung at a time with `exactFeasWithGoals`
 probes until a rung is actually needed, then applies the result. Keyed to
 `incFeasHash()` plus the steps so it runs once per state; it shares
