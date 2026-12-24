@@ -162,18 +162,20 @@ ruling out a second serving of itself isn't included.
 
 Counting plans doesn't work, here or for which foods still fit: on a loose day the tree holds
 astronomically many over the same handful of foods, so a 1M-plan budget
-covered only 21 of 90 foods. The worker's `coverage(pin, candidates, dl)` asks
+covered only 21 of 90 foods. The worker's `coverage()` asks
 **existence** questions instead — find one valid plan, then for each food still
-unaccounted for pin it as well and look for one plan containing both. Every
+unaccounted for look for one plan with it. Every
 probe either marks at least one more food or proves that food can't join, so it
 terminates in at most one probe per food and each probe stops at its first hit.
-`pinned[]` forces foods to ≥1 serving, `search()` stops at the first plan, and
+The bars ask the same of two foods at a time: "do A and B go together" is one question for both, and
+one plan answers it for every two foods it adds, so `pair[]` keeps the answers and none is asked twice.
+`probe()` counts the servings it asks about before `search()` starts, which stops at the first plan, and
 the deadline is checked per *node* (a probe that proves no plan exists never
 completes one, so a plan-completion check would never fire).
 
 A probe cut short by the deadline reports **nothing** for that food rather than
 an undercount — the bar stays striped (`.edge.none`) and `partial` is set.
-Keep that property: a truncated coverage set would silently overstate the damage.
+Keep that property: a count with unanswered questions in it would be silently wrong.
 
 ## Relaxation steps and the score  (the app's central idea)
 

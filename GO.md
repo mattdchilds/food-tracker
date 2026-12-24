@@ -23,10 +23,19 @@ Candidate free-time work, one line each.
 - A chart or line in ⚖ Weight for calories logged per day against the target, from `body.days`: the data is already kept.
 - The estimator ignores today's food until the day finalizes; a weigh-in taken the morning after a big untracked day reads as scale noise. Fine so far, worth a second look once real data exists.
 - Seen 2026-12-24: when two sets of goals cost equally few steps, the app takes the first it finds. Which goals he would rather loosen (sodium or protein, say) is his to say: a proposal.
+- Seen 2026-12-24, read, not tried: a card tapped twice while the check runs, that then turns out not to fit, asks to loosen a second time after Cancel (`_waiting` holds both taps).
+- Seen 2026-12-24, read, not tried: Weight, a weigh-in typed with the date cleared, then Save: the number is dropped without a word (`logWeight` says no, the dialog draws itself anew).
 
 ## Done and dead ends
 
 Newest first: date, item, what came of it.
+
+- **2026-12-24, free time: the coloured edges are there sooner, and fewer stay striped.** After each tap the planner works out what every food would rule out. It asked "do these two go together" once
+  from each side, and threw away what each plan it found said about the other foods. Now each pair is asked once, a plan answers for every two foods in it, and the servings asked about are counted before
+  the search starts, not when it comes to them (this also serves the check of what still fits).
+  Proof: node, his foods, 26 made-up days, processor time: 3.7 s before, 1.0 now, all 392 counts the same; cut short on purpose after 16 ms it left 158 counts open and gave none wrong. The real app in headless
+  Chrome, the same four taps twice on both builds, on a full PC: no count differs, but the build before ran out of time once in each run and left 10 edges striped; now none. `solver-check` (1,500 days), `body-sim`, `names-check` OK.
+  `press-check`, two seeds, only 95 presses because the PC was full: two leads, neither from this change (Menu). A try with 99 foods, three times his list, did not finish on the full PC on either build: not measured. Not measured on his phone.
 
 - **2026-12-24, free time: two faults found by gos of other apps, both true, both mended.** (1) An update of Meal Planner deleted the offline copy of every other app on the same web address (Tumble Trainer);
   it now deletes only its own old ones. Proof: headless Chromium, another app's copy and an old one of ours put there first: the build before kept neither, now the other app's stays, ours goes, and the app opens offline.

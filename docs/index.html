@@ -504,16 +504,15 @@ self.onmessage = function(e) {
   const stAvgHW  = new Float64Array(n * numGoals);
 
   // search() answers one question: is there a finished day at all? It stops at the
-  // first one it finds, and planBits[i] = 1 for each food that day adds. pinned[i]=1
-  // forces food i in; deadline caps a single run so one pathological probe can't
-  // stall the sweep.
+  // first one it finds, and planBits[i] = 1 for each food that day adds. deadline
+  // caps a single run so one pathological probe can't stall the sweep.
   const planBits = new Uint8Array(n);
   let found      = false;
   let done       = false;
-  const pinned   = new Uint8Array(n);
   let deadline   = Infinity;
   let timedOut   = false;
   let nodeCount = 0;
+  let pair = null; // the bars' sweep: which two foods go together
 
   function search(i) {
     if (done) return;
@@ -548,7 +547,7 @@ self.onmessage = function(e) {
     stSums.set(gSums, base);
     stAvgHW.set(avgHW, base);
 
-    for (let s = (pinned[i] ? 1 : 0); s <= maxAdd[i]; s++) {
+    for (let s = 0; s <= maxAdd[i]; s++) {
       const newCal = prevCal + fCal * s;
       if (newCal > calMax) break;
       if (newCal + remCal < calMin) continue;
@@ -614,67 +613,89 @@ self.onmessage = function(e) {
   }
 
   // Is there a finished day with one more of each of these foods (-1: none) in it?
+  // Their servings are counted before the search starts: what no longer goes with
+  // them is then cut off at once, not when the search comes to them.
   function probe(dl, a, b) {
-    pinned.fill(0);
-    if (a >= 0) pinned[a] = 1;
-    if (b >= 0) pinned[b] = 1;
     planBits.fill(0); found = done = timedOut = false; deadline = dl;
+    const pins = [a, b].filter((j, k, all) => j >= 0 && all.indexOf(j) === k);
+    const was = [calNow, gSums.slice(), avgHW.slice()];
+    for (const j of pins) {
+      calNow += foods[j].cal;
+      for (let gi = 0; gi < numGoals; gi++) if (gi !== calGoalIdx) gSums[gi] += metrics[gi][j];
+      for (const gi of avgMinIdx.concat(avgMaxIdx)) avgHW[gi] += metrics[gi][j] * foods[j].cal;
+      maxAdd[j]--;
+      if (week) week.add(j, 1);
+    }
     search(0);
+    for (const j of pins) {
+      planBits[j] = 1;
+      maxAdd[j]++;
+      if (week) week.add(j, -1);
+    }
+    calNow = was[0]; gSums.set(was[1]); avgHW.set(was[2]);
+    if (found && pair) for (let i = 0; i < n; i++) if (planBits[i])
+      for (let j = 0; j < n; j++) if (planBits[j]) pair[i * n + j] = 1;
     return found;
   }
 
-  // Which foods can share a valid plan with pin (-1 for none)? Counting plans to
-  // find out is hopeless on a loose day — the tree holds astronomically many over
-  // the same handful of foods. Instead ask existence questions: find one plan, then for each food still unaccounted for
-  // pin it too and look for one plan containing both. Every probe either marks
-  // at least one more food or proves that food can't join, so this terminates in
+  // Which foods can a finished day still hold? Counting plans to find out is
+  // hopeless on a loose day: the tree holds astronomically many over the same
+  // handful of foods. Instead ask existence questions: find one plan, then for
+  // each food still unaccounted for look for one plan with it. Every probe either
+  // marks at least one more food or proves that food can't join, so this ends in
   // at most one probe per food, and each probe stops at its first hit.
   // Returns {bits, any, complete}: any = a plan exists at all (it may add nothing),
   // complete:false = the deadline cut it short. firstDl is the first question's own.
-  function coverage(pin, candidates, dl, firstDl = dl) {
+  function coverage(dl, firstDl = dl) {
     const bits = new Uint8Array(n);
     const mark = () => { for (let k = 0; k < n; k++) if (planBits[k]) bits[k] = 1; };
-    if (!probe(firstDl, pin, -1)) return {bits, any: false, complete: !timedOut};
+    if (!probe(firstDl, -1, -1)) return {bits, any: false, complete: !timedOut};
     mark();
     for (let j = 0; j < n; j++) {
-      if (bits[j] || maxAdd[j] === 0 || (candidates && !candidates[j])) continue;
-      if (probe(dl, pin, j)) mark();
+      if (bits[j] || maxAdd[j] === 0) continue;
+      if (probe(dl, j, -1)) mark();
       else if (timedOut) return {bits, any: true, complete: false};
-      // else: no plan holds both pin and j — j stays unmarked, which is the answer
+      // else: no plan holds j, which stays unmarked: that is the answer
     }
     return {bits, any: true, complete: true};
   }
 
   if (mode === 'restrict') {
-    // How much does each food close the day down? Compare what's reachable now
-    // against what's still reachable once that food is locked in.
+    // How much does each food close the day down? It rules out every food that
+    // fits now but shares no finished day with it. That is one question for the
+    // two of them, and one plan answers it for every two foods it adds: pair[]
+    // keeps the answers (1 = they go together, 2 = they don't), so none is asked twice.
+    pair = new Uint8Array(n * n);
     const sweepEnd = Date.now() + budgetMs;
-    const base = coverage(-1, null, sweepEnd);
-    let baseTotal = 0;
-    for (let j = 0; j < n; j++) if (base.bits[j]) baseTotal++;
-    if (!base.complete || !baseTotal) { self.postMessage({mode: 'restrict', restrict: null}); return; }
+    const base = coverage(sweepEnd);
+    const fits = [];
+    for (let j = 0; j < n; j++) if (base.bits[j]) fits.push(j);
+    if (!base.complete || !fits.length) { self.postMessage({mode: 'restrict', restrict: null}); return; }
 
+    for (const i of fits) {
+      // Per-food slice of the budget, so one hard food can't eat the whole sweep
+      const dl = Math.min(sweepEnd, Date.now() + Math.max(200, budgetMs / 12));
+      for (const j of fits) {
+        if (pair[i * n + j]) continue;
+        if (Date.now() >= dl) break;
+        if (!probe(dl, i, j) && !timedOut) pair[i * n + j] = pair[j * n + i] = 2;
+      }
+    }
     const restrict = {};
     let partial = false;
-    for (let i = 0; i < n; i++) {
-      if (!base.bits[i]) continue;
-      if (Date.now() >= sweepEnd) { partial = true; break; }
-      // Per-food slice of the budget, so one hard food can't eat the whole sweep
-      const c = coverage(i, base.bits, Math.min(sweepEnd, Date.now() + Math.max(200, budgetMs / 12)));
-      // A probe cut short has only found *some* of what still fits alongside i,
-      // so its count would overstate the damage — leave it unknown, not wrong.
-      if (!c.complete) { partial = true; continue; }
-      let lost = 0;
-      for (let j = 0; j < n; j++) if (j !== i && base.bits[j] && !c.bits[j]) lost++;
-      restrict[foods[i].id] = lost;
+    for (const i of fits) {
+      const row = fits.map(j => pair[i * n + j]);
+      // With a question cut short, a count would be wrong: leave it unknown
+      if (row.includes(0)) partial = true;
+      else restrict[foods[i].id] = row.filter(x => x === 2).length;
     }
-    self.postMessage({mode: 'restrict', restrict, baseTotal, partial});
+    self.postMessage({mode: 'restrict', restrict, baseTotal: fits.length, partial});
     return;
   }
 
   // Which foods still fit. Whether the day can finish at all has no deadline: the
   // app must know it, to loosen the goals when it can't.
-  const fit = coverage(-1, null, Date.now() + budgetMs, Infinity);
+  const fit = coverage(Date.now() + budgetMs, Infinity);
   const feasMap = {};
   for (let i = 0; i < n; i++) feasMap[foods[i].id] = fit.bits[i] > 0;
   self.postMessage({feasMap, canFinish: fit.any, truncated: !fit.complete});
@@ -946,7 +967,6 @@ function todayStr(){
 }
 function dateStrDaysAgo(n){return addDays(todayStr(),n>0?-n:0);}
 function dayKeyFor(ds){return lk('day_'+ds);}
-function todayKey(){return dayKeyFor(todayStr());}
 
 // ═══════════════════════════════════════════════
 //  INDEXEDDB  (stores file handle across sessions)
@@ -2341,8 +2361,8 @@ function startIncFeasCompute(){
 // ═══════════════════════════════════════════════
 //  RESTRICTIVENESS  (how much each food closes the day down)
 // ═══════════════════════════════════════════════
-// One worker run sweeps every addable food, pinning it to >=1 serving and
-// re-enumerating, so `restrict[id]` is the exact number of other still-reachable
+// One worker run asks of every two addable foods whether a finished day can hold
+// both, so `restrict[id]` is the exact number of other still-reachable
 // foods that choosing it would rule out. Keyed to incFeasHash() like incFeas —
 // anything that changes feasibility invalidates it.
 function cancelRestrict(){ if(_restrictWorker){_restrictWorker.terminate();_restrictWorker=null;} }
