@@ -388,11 +388,13 @@ self.onmessage = function(e) {
   const calMax      = calGoal.goal + calGoal.range + exCals;
   const calGoalIdx  = goals.indexOf(calGoal);
 
-  const minGoals    = goals.filter(g => g.type === 'min');
+  // Decimals add up a hair off (0.1 + 0.2), so a plate right at a limit is within it
+  for (const g of goals) if (g.threshold !== undefined) g.threshold += g.type === 'max' || g.type === 'avg_max' ? 1e-9 : -1e-9;
+
+  const minGoals    = goals.filter(g => g.type === 'min' || g.type === 'count_min'); // a count is a sum of ones
   const maxGoals    = goals.filter(g => g.type === 'max');
   const avgMinGoals = goals.filter(g => g.type === 'avg_min');
   const avgMaxGoals = goals.filter(g => g.type === 'avg_max');
-  const cntGoal     = goals.find(g => g.type === 'count_min');
   const numGoals    = goals.length;
 
   // Pre-compute goal indices (avoid indexOf in hot loop)
@@ -400,7 +402,6 @@ self.onmessage = function(e) {
   const maxIdx    = maxGoals.map(g => goals.indexOf(g));
   const avgMinIdx = avgMinGoals.map(g => goals.indexOf(g));
   const avgMaxIdx = avgMaxGoals.map(g => goals.indexOf(g));
-  const cntIdx    = cntGoal ? goals.indexOf(cntGoal) : -1;
 
   // Sort by cal desc: ceiling prune fires earlier
   foods.sort((a, b) => b.cal - a.cal);
@@ -555,7 +556,6 @@ self.onmessage = function(e) {
         const gi = avgMaxIdx[k];
         if (calNow > 0 && avgHW[gi] / calNow > avgMaxGoals[k].threshold) return;
       }
-      if (cntGoal && gSums[cntIdx] < cntGoal.threshold) return;
       if (vTagCount) {
         let addTot = 0;
         for (let j = 0; j < n; j++) { const sj = srv[j]; if (!sj) continue; addTot += sj; for (const t of vTagsByFood[j]) vTagCount[t] += sj; }
@@ -589,7 +589,7 @@ self.onmessage = function(e) {
 
       let prune = false;
 
-      // min goals: floor prune
+      // min and count goals: floor prune
       for (let k = 0; k < minGoals.length && !prune; k++) {
         const gi = minIdx[k];
         if (stSums[base+gi] + metrics[gi][i]*s + sufMax[gi][i+1] < minGoals[k].threshold) prune = true;
@@ -620,12 +620,6 @@ self.onmessage = function(e) {
         if (avgMaxGoals[k].threshold*newCal - newHW + sufMaxHD[k][i+1] < -1e-6) prune = true;
       }
       if (prune) continue;
-
-      // count_min: floor prune
-      if (cntGoal) {
-        const newM = stSums[base+cntIdx] + metrics[cntIdx][i]*s;
-        if (newM + sufMax[cntIdx][i+1] < cntGoal.threshold) continue;
-      }
 
       for (let gi = 0; gi < numGoals; gi++) {
         if (gi === calGoalIdx) continue;
@@ -738,16 +732,14 @@ function pushSweep(d) {
          ids = [], budgetMs = 20000} = d;
   const foods = d.foods.slice().sort((a, b) => b.cal - a.cal);
   const n = foods.length, MAXT = 400;
-  const cntGoal = goals.find(g => g.type === 'count_min'); // search() enforces the first one only
-  const gs = goals.filter(g => g.type !== 'count_min' || g === cntGoal);
-  const K = gs.length;
+  const gs = goals, K = gs.length;
   const ci = gs.findIndex(g => g.id === 'cal');
   const target = gs[ci].goal + exCals;
   const calRange = k => gs[ci].base + k * gs[ci].step;
-  // Same arithmetic as applySteps(), so both land on identical limits
-  const thr = (g, k) => g.type === 'max' || g.type === 'avg_max' ? g.base + k * g.step
+  // Same arithmetic as applySteps(), and the same hair of room as search()
+  const thr = (g, k) => g.type === 'max' || g.type === 'avg_max' ? g.base + k * g.step + 1e-9
     : g.type === 'variety_max' ? (k ? Math.min(100, g.base + k * g.step) : g.base)
-    : k ? Math.max(0, g.base - k * g.step) : g.base;
+    : (k ? Math.max(0, g.base - k * g.step) : g.base) - 1e-9;
   const val = (f, g) => {
     if (g.type === 'count_min') return g.targetCategory ? (f._cat === g.targetCategory ? 1 : 0) : (f.meal ? 1 : 0);
     const v = f.extras && f.extras[g.id] !== undefined ? f.extras[g.id] : (g.default || 0);
@@ -1588,7 +1580,7 @@ function allGoalsMet(sums, avgs){
       const isAvg = g.type==='avg_min'||g.type==='avg_max';
       const v = isAvg ? (avgs[g.id]||0) : (sums[g.id]||0);
       const thr = effThr(g);
-      if(g.type==='max'||g.type==='avg_max' ? v>thr : v<thr) return false;
+      if(g.type==='max'||g.type==='avg_max' ? v>thr+1e-9 : v<thr-1e-9) return false; // a hair of room, as in goalInfo() and the worker
     }
   }
   return true;
@@ -2243,13 +2235,13 @@ function precompIsValid(){
 function savePrecomp(){
   if(!S.precomp) return;
   const {feasMap,hash,truncated} = S.precomp;
-  LS.set(lk('precomp'), {v:3,hash,truncated,fm:feasMap});
+  LS.set(lk('precomp'), {v:4,hash,truncated,fm:feasMap});
 }
 
 function loadPrecomp(){
   const raw = LS.get(lk('precomp'), null);
   if(!raw||typeof raw!=='object') return;
-  if(raw.v !== 3||!raw.hash||!raw.fm) return; // an older format: worked out anew
+  if(raw.v !== 4||!raw.hash||!raw.fm) return; // by an older solver: worked out anew
   S.precomp = {feasMap:raw.fm,truncated:!!raw.truncated,hash:raw.hash};
 }
 
@@ -2481,7 +2473,7 @@ function computeFeasibilityDP(foods, feasMap){
   let rawCalNow=0;
   const sumsNow={}, hwNow={};
   for(const g of goals){ sumsNow[g.id]=0; hwNow[g.id]=0; }
-  for(const f of foods){
+  for(const f of allFoods()){ // a food skipped after a first serving was still eaten
     const s=servingsOf(f.id); if(!s) continue;
     rawCalNow+=f.cal*s;
     for(const g of goals){
@@ -2512,13 +2504,9 @@ function computeFeasibilityDP(foods, feasMap){
   const vdG=goals.find(g=>g.type==='variety_min'), vrG=goals.find(g=>g.type==='variety_max');
   let vBase=null, vBaseTotal=0, vTotalAvail=0, vAvailByTag=null, vAttain=0;
   if(vdG||vrG){
-    const tv=trailVariety();
-    vBase={...tv.tagServings};
-    vBaseTotal=tv.total;
+    ({tagServings:vBase, total:vBaseTotal}=varietyStats()); // the week, today's food included
     vAvailByTag={};
     for(const x of foods){
-      const s=servingsOf(x.id);
-      if(s){ vBaseTotal+=s; for(const t of vtagsOf(x)) vBase[t]=(vBase[t]||0)+s; }
       const a=maxServingsOf(x.id)-servingsOf(x.id);
       if(a>0){ vTotalAvail+=a; for(const t of vtagsOf(x)) vAvailByTag[t]=(vAvailByTag[t]||0)+a; }
     }
@@ -2571,11 +2559,11 @@ function computeFeasibilityDP(foods, feasMap){
             const afford=j.cal>0?Math.min(availJ,Math.floor(remCalHeadroom/j.cal)):availJ;
             calAwareRem+=getMetric(j,g)*afford;
           }
-          if(newSum+calAwareRem<g.threshold) goalOk=false;
+          if(newSum+calAwareRem<g.threshold-1e-9) goalOk=false;
 
         } else if(g.type==='max'){
           const m=getMetric(f,g);
-          if(sumsNow[g.id]+m*sx>g.threshold) goalOk=false;
+          if(sumsNow[g.id]+m*sx>g.threshold+1e-9) goalOk=false;
 
         } else if(g.type==='avg_min'){
           const m=getMetric(f,g);
@@ -2652,7 +2640,7 @@ function relaxNeededFor(f){
   let rawCalNow=0;
   const sumsNow={}, hwNow={};
   for(const g of goals){ sumsNow[g.id]=0; hwNow[g.id]=0; }
-  for(const x of foods){
+  for(const x of allFoods()){ // a food skipped after a first serving was still eaten
     const s=servingsOf(x.id); if(!s) continue;
     rawCalNow+=x.cal*s;
     for(const g of goals){
@@ -2721,12 +2709,12 @@ function relaxNeededFor(f){
         calAwareRem+=getMetric(j,g)*afford;
       }
       const attain=newSum+calAwareRem;
-      if(attain<g.threshold) bump(g.id, g.threshold-attain);
+      if(attain<g.threshold-1e-9) bump(g.id, g.threshold-attain);
 
     } else if(g.type==='max'){
       const m=getMetric(f,g);
       const newSum=sumsNow[g.id]+m*sx;
-      if(newSum>g.threshold) bump(g.id, newSum-g.threshold);
+      if(newSum>g.threshold+1e-9) bump(g.id, newSum-g.threshold);
 
     } else if(g.type==='avg_min'&&newRawCal>0){
       const m=getMetric(f,g);
@@ -2771,13 +2759,10 @@ function relaxNeededFor(f){
   // Variety goals — same optimistic dilution/attainability bounds as the DP.
   const vdG=goals.find(g=>g.type==='variety_min'), vrG=goals.find(g=>g.type==='variety_max');
   if(vdG||vrG){
-    const tv=trailVariety();
-    const vBase={...tv.tagServings};
-    let vBaseTotal=tv.total, vTotalAvail=0;
+    const {tagServings:vBase, total:vBaseTotal}=varietyStats(); // the week, today's food included
+    let vTotalAvail=0;
     const vAvailByTag={};
     for(const x of foods){
-      const s=servingsOf(x.id);
-      if(s){ vBaseTotal+=s; for(const t of vtagsOf(x)) vBase[t]=(vBase[t]||0)+s; }
       const a=maxServingsOf(x.id)-servingsOf(x.id);
       if(a>0){ vTotalAvail+=a; for(const t of vtagsOf(x)) vAvailByTag[t]=(vAvailByTag[t]||0)+a; }
     }

@@ -31,7 +31,7 @@ the repo's Pages URL; the user installs it on their phone.
 - Root-level `meal-planner*.html` files were the pre-PWA prototypes; deleted
   2026-08-04. They're in git history if a v-number is ever wanted back.
 
-There is no build step, no package.json, no test suite. Edit the HTML, reload.
+There is no build step and no package.json. Edit the HTML, reload. Two checks run in node (Testing, below).
 
 The screens are HTML strings, so every name that lands in one goes through `esc()`: foods,
 goals and their units, tabs, presets, tags. The assistant names foods from web pages, and
@@ -105,6 +105,10 @@ that throws is not restarted for the same hash (`_precompFailed`); the estimate 
 a finished one (about 9 MB each, two or three per tap). It takes a message without an `id`
 as the last one, so a run that sends several must put an `id` on all but its last, as
 `pushSweep` does.
+
+Decimals add up a hair off in floating point, so a plate exactly at a limit is **within** it: the worker, `allGoalsMet`,
+`goalInfo` and the rough estimates all allow 1e-9. A new comparison with a limit needs the same, or the screen says done
+and the planner says no.
 
 Note `WORKER_CODE` is a **template literal**: a stray backtick or `${` anywhere
 inside it (a comment is enough) ends the string and the whole app fails to parse.
@@ -215,7 +219,8 @@ so N can be +0 or negative. The dialog swaps in the same whole step set
 A search that runs out of time shows `≥N`, never a guess. While the number is
 still unknown the badge is hidden and a tap falls back to the two paths above.
 `pushSweep` repeats `applySteps`' arithmetic and `search()`'s goal tests, so a
-new goal type or step rule has to be added there too.
+new goal type or step rule has to be added there too, and to `tools/solver-check.js`,
+which compares them.
 
 **Relaxation is symmetric.** `autoUnrelax()` is the mirror of `autoRelax()`:
 when the exact solver reports the day *can* finish (`incFeas.canFinish`, certain even
@@ -404,7 +409,12 @@ Archived foods are not in it, and a name that fits two foods changes neither: it
 ## Testing
 
 `node tools/body-sim.js` checks the weight/maintenance estimator (see Automatic
-calorie goal). Everything else:
+calorie goal). `node tools/solver-check.js` checks the planner: on 1,500 made-up days
+(about 8 s; a count and a first seed can follow) it lists every plate that can still come
+of the day and compares what fits, whether the day can finish, the bars, the +N and "all goals
+met". Run it after any change to the worker, a goal type, a step rule or the rough estimate.
+It cuts functions out of the HTML by name, so a renamed one stops it with "not found".
+Everything else:
 
 No harness exists, but headless Chrome is a good one. The pattern used so far:
 copy `docs/index.html` to the scratchpad, inject a `<script>` before `</body>`

@@ -23,9 +23,23 @@ Candidate free-time work, one line each.
 - A chart or line in ⚖ Weight for calories logged per day against the target, from `body.days`: the data is already kept.
 - The estimator ignores today's food until the day finalizes; a weigh-in taken the morning after a big untracked day reads as scale noise. Fine so far, worth a second look once real data exists.
 
+- Read, not tried: when a day is stuck, `searchJointRelax` loosens every goal alike and then takes back what it can, goal by goal, so the score may end higher than the fewest
+  steps that would do. `pushSweep` finds the fewest for a food; without a pinned food it could do so for the day. `tools/solver-check.js` can measure how often it differs.
+
 ## Done and dead ends
 
 Newest first: date, item, what came of it.
+
+- **2026-12-24, free time: the planner against every possible day.** New: `node tools/solver-check.js`. It makes up small days and lists every plate that can still come of
+  each, then compares the worker's answers with the list; until now they had only been compared with older builds of themselves. It found three faults, all mended:
+  (1) only the first goal of the kind "A number of foods" counted. With Meals on, a second one (4 snacks a day, say) was shown but never planned for.
+  He has only Meals today, so this never touched him. (2) A plate exactly at a limit could count as over it, because decimals add up a hair off
+  (11.6 read as 11.600000000000001): a food that fits shown as not fitting, or a +N one too high. The line on the screen already allowed for it, the planner did not. It can
+  happen with his foods, half of whose amounts have decimals; not known that it did. (3) The rough estimate, shown while the exact check runs, forgot a food eaten and then skipped.
+  Proof: 3,000 made-up days, about 13,500 foods, nothing wrong; the build before fails on the same days (of 1,500: 54 wrong on whether the day can finish, 162 wrong
+  +N of 2,929; without a second count goal still 44 and 34). Those days are aimed at the limits, so real ones are hit far less often. Headless Chrome with his library and a second count
+  goal added through the dialog: following the cards ended the day with 1 of 4 snacks on the build before, 4 of 4 and "all goals met" now, no errors. `node tools/body-sim.js` OK.
+  Not covered by the check: the loosening searches (`relaxNeededFor`, `searchJointRelax`, `autoUnrelax`). Not seen on his phone.
 
 - **2026-12-24, free time: the assistant changes the right food** (the Menu's two "read, not tried"; both were real). Asked to change a food, it looked through the archived
   ones too and took the first name that fitted, then said it was done. Made to happen on the build before: an archived food changed in place of the listed one, by the
