@@ -32,7 +32,7 @@ INIT = r"""
 PAGE = r"""
 window.__rnd = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 window.__kcal = () => allFoods().reduce((n, f) => n + f.cal * servingsOf(f.id), 0);
-window.__hist = d => { const r = HIST[d]; if (!r) return 0; const m = histFoodMap(r.temp); return Object.entries(r.servings).reduce((n, [id, s]) => n + (m[id] ? m[id].cal * s : 0), 0); };
+window.__hist = d => { const r = HIST[d]; return r ? plateOf(r).reduce((n, [f, s]) => n + f.cal * s, 0) : 0; };
 window.__state = () => JSON.stringify([S.goals, S.overrides, S.custom, S.exercisePresets, S.categories, S.sort, S.body, S.servings, S.exCals, S.excluded, S.trackingMode, S.relaxSteps, S.temp, S.dayDate]);
 window.__idle = () => !_computing && !_incComputing && !_restrictWorker && !_pushWorker && !_fewest && !_waiting.length;
 window.__faults = () => {

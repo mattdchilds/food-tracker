@@ -26,9 +26,21 @@ Candidate free-time work, one line each.
 - Seen 2026-12-24, read, not tried: a card tapped twice while the check runs, that then turns out not to fit, asks to loosen a second time after Cancel (`_waiting` holds both taps).
 - Seen 2026-12-24, read, not tried: Weight, a weigh-in typed with the date cleared, then Save: the number is dropped without a word (`logWeight` says no, the dialog draws itself anew).
 
+- Seen 2026-12-24: `search()` and `pushSweep`'s `walk()` are the same tree, one with hard limits, one with a price; now that both start from `setUp()`, one could serve both (some 100 lines).
+  Only if the main check and the edges stay as quick: measure processor time first.
+
 ## Done and dead ends
 
 Newest first: date, item, what came of it.
+
+- **2026-12-24, Check, simplify: the planner** (first time; the part that changed most). `docs/index.html` is 359 lines shorter and does the same. (1) The question to the worker was built in four places, now `dayQuestion()`.
+  (2) Both searches made their own sorted foods, room per food, amounts and starting sums: `setUp()`. (3) Averages with a floor and with a ceiling were two copies of everything: one, with a sign. (4) The rough estimate had one
+  loop three times and tried every number of servings, which can never matter (a second serving only takes room): one loop, one serving. (5) A plate was added up in five places: `addUp()` and `plateOf()`. `effGoalCal` is gone.
+  Kept on purpose: the empty-day question sends no plate, because a waiting tap can fill it while that run starts.
+  Proof: `solver-check` 1,500 days OK; the rough estimate old against new, 18,004 foods on 4,000 made-up days, none differs; both builds in headless Chromium, his foods, 8 past days, six states each with his goals and with
+  cost and variety on: 6,670 values (screen, edges, +N, steps, history, weight log), none differs. `press-check` seeds 21 and 22, 644 presses, no faults; `body-sim`, `names-check` OK.
+  Processor time on a very full PC, 12 days of his foods, two rounds: main check 313 to 297 ms, edges 858 to 680, +N 854 to 1,047; two more tries at the +N, one slower and one quicker, so not settled. Not measured on his phone.
+  Not looked at yet by this check: the dialogs, the assistant, saving and the library file.
 
 - **2026-12-24, free time: the coloured edges are there sooner, and fewer stay striped.** After each tap the planner works out what every food would rule out. It asked "do these two go together" once
   from each side, and threw away what each plan it found said about the other foods. Now each pair is asked once, a plan answers for every two foods in it, and the servings asked about are counted before

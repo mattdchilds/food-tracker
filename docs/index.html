@@ -377,135 +377,61 @@ let _pushWorker     = null;
 // ═══════════════════════════════════════════════
 const WORKER_CODE = `
 'use strict';
+// What both searches below start from: the foods from most calories to fewest (the
+// ceiling cuts sooner that way), how many more of each may be added (cap), what one
+// serving brings to each goal (M[goal][food]; to an average, weighed by its calories),
+// what is eaten already (start) and the calories that foods i.. can still add (sufCal).
+// avg[k] is 1 for an average that must reach its limit, -1 for one that must stay
+// under it, 0 for any other goal: times that, both ask for a surplus of 0 or more.
+function setUp({foods: all, goals, currentServings = {}, excludedIds = []}) {
+  const foods = all.slice().sort((a, b) => b.cal - a.cal), n = foods.length;
+  const excluded = new Set(excludedIds), eaten = foods.map(f => currentServings[f.id] || 0);
+  const cap = foods.map((f, i) => excluded.has(f.id) ? 0 : Math.max(0, (f.maxServings || 2) - eaten[i]));
+  const avg = goals.map(g => g.type === 'avg_min' ? 1 : g.type === 'avg_max' ? -1 : 0);
+  const val = (f, g) => {
+    if (g.id === 'cal') return f.cal;
+    if (g.type === 'count_min') return (g.targetCategory ? f._cat === g.targetCategory : f.meal) ? 1 : 0;
+    return +(f.extras && f.extras[g.id] !== undefined ? f.extras[g.id] : g.default || 0);
+  };
+  const M = goals.map((g, k) => Float64Array.from(foods, f => avg[k] ? val(f, g) * f.cal : val(f, g)));
+  const start = Float64Array.from(M, row => row.reduce((t, v, i) => t + v * eaten[i], 0));
+  const sufCal = new Float64Array(n + 1);
+  for (let i = n - 1; i >= 0; i--) sufCal[i] = sufCal[i + 1] + foods[i].cal * cap[i];
+  return {foods, n, K: goals.length, ci: goals.findIndex(g => g.id === 'cal'), cap, avg, M, start, sufCal};
+}
+
 self.onmessage = function(e) {
-  const {foods, goals, exCals = 0, currentServings = {}, excludedIds = [], variety = null,
-         mode = 'feas', budgetMs = 6000} = e.data;
+  const {goals, exCals = 0, currentServings = {}, variety = null, mode = 'feas', budgetMs = 6000} = e.data;
   if (mode === 'push') { pushSweep(e.data); return; }
 
-  // Locate goals by type
-  const calGoal     = goals.find(g => g.id === 'cal');
-  const calMin      = calGoal.goal - calGoal.range + exCals;
-  const calMax      = calGoal.goal + calGoal.range + exCals;
-  const calGoalIdx  = goals.indexOf(calGoal);
-
+  const {foods, n, K, ci, cap, avg, M, start: sums, sufCal} = setUp(e.data);
+  const calMin = goals[ci].goal - goals[ci].range + exCals;
+  const calMax = goals[ci].goal + goals[ci].range + exCals;
   // Decimals add up a hair off (0.1 + 0.2), so a plate right at a limit is within it
-  for (const g of goals) if (g.threshold !== undefined) g.threshold += g.type === 'max' || g.type === 'avg_max' ? 1e-9 : -1e-9;
+  const lim = goals.map(g => g.threshold + (g.type === 'max' || g.type === 'avg_max' ? 1e-9 : -1e-9));
+  const which = test => goals.map((g, k) => k).filter(test);
+  const mins = which(k => goals[k].type === 'min' || goals[k].type === 'count_min'); // a count is a sum of ones
+  const maxs = which(k => goals[k].type === 'max');
+  const avgs = which(k => avg[k]);
 
-  const minGoals    = goals.filter(g => g.type === 'min' || g.type === 'count_min'); // a count is a sum of ones
-  const maxGoals    = goals.filter(g => g.type === 'max');
-  const avgMinGoals = goals.filter(g => g.type === 'avg_min');
-  const avgMaxGoals = goals.filter(g => g.type === 'avg_max');
-  const numGoals    = goals.length;
-
-  // Pre-compute goal indices (avoid indexOf in hot loop)
-  const minIdx    = minGoals.map(g => goals.indexOf(g));
-  const maxIdx    = maxGoals.map(g => goals.indexOf(g));
-  const avgMinIdx = avgMinGoals.map(g => goals.indexOf(g));
-  const avgMaxIdx = avgMaxGoals.map(g => goals.indexOf(g));
-
-  // Sort by cal desc: ceiling prune fires earlier
-  foods.sort((a, b) => b.cal - a.cal);
-  const n = foods.length;
-
-  // Map food ID → sorted index (needed to look up currentServings by ID)
-  const foodIdxMap = {};
-  for (let i = 0; i < n; i++) foodIdxMap[foods[i].id] = i;
-
-  // Per-food remaining capacity: 2 minus already eaten, 0 for excluded
-  const excludedSet = new Set(excludedIds);
-  const maxAdd = new Uint8Array(n);
-  for (let i = 0; i < n; i++) {
-    if (excludedSet.has(foods[i].id)) { maxAdd[i] = 0; continue; }
-    const eaten = currentServings[foods[i].id] || 0;
-    maxAdd[i] = Math.max(0, (foods[i].maxServings || 2) - eaten);
-  }
-
-  // Extract metrics[goalIdx][foodIdx] as typed arrays
-  function getM(f, g) {
-    if (g.type === 'count_min') {
-      if (g.targetCategory) return f._cat === g.targetCategory ? 1 : 0;
-      return f.meal ? 1 : 0;
-    }
-    const v = f.extras && f.extras[g.id] !== undefined ? f.extras[g.id] : (g.default || 0);
-    return +v;
-  }
-  const metrics = goals.map(g => {
-    const a = new Float64Array(n);
-    for (let i = 0; i < n; i++) a[i] = g.id === 'cal' ? foods[i].cal : getM(foods[i], g);
-    return a;
-  });
-
-  // Suffix bounds — use maxAdd so pruning reflects actual remaining capacity
-  const sufCal = new Float64Array(n + 1);
-  for (let i = n-1; i >= 0; i--) sufCal[i] = sufCal[i+1] + foods[i].cal * maxAdd[i];
-
-  // sufMax[gi][i] = max additional sum of metric gi from foods[i..n-1]
-  const sufMax = goals.map((g, gi) => {
-    if (g.type !== 'min' && g.type !== 'count_min') return null;
+  // ahead[k][i] = the most that foods i.. can still add to goal k: to its sum, or to an average's surplus
+  const ahead = goals.map((g, k) => {
     const a = new Float64Array(n + 1);
-    for (let i = n-1; i >= 0; i--) a[i] = a[i+1] + metrics[gi][i] * maxAdd[i];
+    for (let i = n - 1; i >= 0; i--)
+      a[i] = a[i + 1] + Math.max(0, avg[k] ? avg[k] * (M[k][i] - lim[k] * foods[i].cal) : M[k][i]) * cap[i];
     return a;
   });
-
-  // sufMaxHS[k][i] for avg_min goals: max health surplus from remaining
-  const sufMaxHS = avgMinGoals.map((g, k) => {
-    const gi = avgMinIdx[k];
-    const a = new Float64Array(n + 1);
-    for (let i = n-1; i >= 0; i--) {
-      const best = (metrics[gi][i] - g.threshold) * foods[i].cal * maxAdd[i];
-      a[i] = a[i+1] + (best > 0 ? best : 0);
-    }
-    return a;
-  });
-
-  // sufMaxHD[k][i] for avg_max goals: max budget recovery from remaining
-  const sufMaxHD = avgMaxGoals.map((g, k) => {
-    const gi = avgMaxIdx[k];
-    const a = new Float64Array(n + 1);
-    for (let i = n-1; i >= 0; i--) {
-      const best = (g.threshold - metrics[gi][i]) * foods[i].cal * maxAdd[i];
-      a[i] = a[i+1] + (best > 0 ? best : 0);
-    }
-    return a;
-  });
-
-  // Initialize running state from already-eaten foods (the fixed part of the plan)
-  let calNow = 0;
-  const gSums = new Float64Array(numGoals);
-  const avgHW = new Float64Array(numGoals);
-  for (const [foodId, servings] of Object.entries(currentServings)) {
-    if (!servings) continue;
-    const fi = foodIdxMap[foodId];
-    if (fi === undefined) continue;
-    const f = foods[fi];
-    calNow += f.cal * servings;
-    for (let gi = 0; gi < numGoals; gi++) {
-      if (goals[gi].id === 'cal') continue;
-      gSums[gi] += metrics[gi][fi] * servings;
-    }
-    for (let k = 0; k < avgMinGoals.length; k++) {
-      const gi = avgMinIdx[k];
-      avgHW[gi] += metrics[gi][fi] * f.cal * servings;
-    }
-    for (let k = 0; k < avgMaxGoals.length; k++) {
-      const gi = avgMaxIdx[k];
-      avgHW[gi] += metrics[gi][fi] * f.cal * servings;
-    }
-  }
 
   // Weekly variety: the week's families, which the search keeps up to date
-  const week = variety && weekOfFamilies(foods, maxAdd, currentServings, variety);
+  const week = variety && weekOfFamilies(foods, cap, currentServings, variety);
   const vNeed = variety ? variety.needDistinct || 0 : 0;
   const vTopFrac = variety && variety.topFrac != null ? variety.topFrac : 1;
-
-  // Mutable search state — saved/restored via pre-allocated stack
-  const srv      = new Uint8Array(n);
-  const stSums   = new Float64Array(n * numGoals);
-  const stAvgHW  = new Float64Array(n * numGoals);
 
   // search() answers one question: is there a finished day at all? It stops at the
   // first one it finds, and planBits[i] = 1 for each food that day adds. deadline
   // caps a single run so one pathological probe can't stall the sweep.
+  const srv      = new Uint8Array(n);
+  const kept     = new Float64Array(n * K); // the sums as each food found them
   const planBits = new Uint8Array(n);
   let found      = false;
   let done       = false;
@@ -519,96 +445,35 @@ self.onmessage = function(e) {
     // Deadline lives here rather than at plan completion: a search that proves
     // *no* plan exists never completes one, and must still be interruptible.
     if ((++nodeCount & 4095) === 0 && Date.now() > deadline) { done = true; timedOut = true; return; }
-    if (week && (week.most(i, calMax - calNow) < vNeed || week.tooMuch(i, calMax - calNow, vTopFrac))) return;
+    const cal = sums[ci];
+    if (week && (week.most(i, calMax - cal) < vNeed || week.tooMuch(i, calMax - cal, vTopFrac))) return;
     if (i === n) {
-      if (calNow < calMin || calNow > calMax) return;
-      for (let k = 0; k < minGoals.length; k++)
-        if (gSums[minIdx[k]] < minGoals[k].threshold) return;
-      for (let k = 0; k < maxGoals.length; k++)
-        if (gSums[maxIdx[k]] > maxGoals[k].threshold) return;
-      for (let k = 0; k < avgMinGoals.length; k++) {
-        const gi = avgMinIdx[k];
-        if (calNow > 0 && avgHW[gi] / calNow < avgMinGoals[k].threshold) return;
-      }
-      for (let k = 0; k < avgMaxGoals.length; k++) {
-        const gi = avgMaxIdx[k];
-        if (calNow > 0 && avgHW[gi] / calNow > avgMaxGoals[k].threshold) return;
-      }
+      if (cal < calMin || cal > calMax) return;
+      for (const k of mins) if (sums[k] < lim[k]) return;
+      for (const k of maxs) if (sums[k] > lim[k]) return;
+      if (cal > 0) for (const k of avgs) if (avg[k] * (sums[k] / cal - lim[k]) < 0) return;
       for (let j = 0; j < n; j++) if (srv[j] > 0) planBits[j] = 1;
       found = done = true;
       return;
     }
 
-    const fCal    = foods[i].cal;
-    const remCal  = sufCal[i + 1];
-    const base    = i * numGoals;
-    const prevCal = calNow;
-
-    stSums.set(gSums, base);
-    stAvgHW.set(avgHW, base);
-
-    for (let s = 0; s <= maxAdd[i]; s++) {
-      const newCal = prevCal + fCal * s;
+    const at = i * K;
+    kept.set(sums, at);
+    next: for (let s = 0; s <= cap[i]; s++) {
+      const newCal = cal + foods[i].cal * s;
       if (newCal > calMax) break;
-      if (newCal + remCal < calMin) continue;
+      if (newCal + sufCal[i + 1] < calMin) continue;
+      for (let k = 0; k < K; k++) sums[k] = kept[at + k] + M[k][i] * s;
+      for (const k of mins) if (sums[k] + ahead[k][i + 1] < lim[k]) continue next;
+      if (s > 0) for (const k of maxs) if (sums[k] > lim[k]) break next; // one more is over it too
+      for (const k of avgs) if (avg[k] * (sums[k] - lim[k] * newCal) + ahead[k][i + 1] < -1e-6) continue next;
 
-      let prune = false;
-
-      // min and count goals: floor prune
-      for (let k = 0; k < minGoals.length && !prune; k++) {
-        const gi = minIdx[k];
-        if (stSums[base+gi] + metrics[gi][i]*s + sufMax[gi][i+1] < minGoals[k].threshold) prune = true;
-      }
-      if (prune) continue;
-
-      // max goals: ceiling prune (monotone — break if violated)
-      if (s > 0) {
-        for (let k = 0; k < maxGoals.length && !prune; k++) {
-          const gi = maxIdx[k];
-          if (stSums[base+gi] + metrics[gi][i]*s > maxGoals[k].threshold) prune = true;
-        }
-        if (prune) break;
-      }
-
-      // avg_min: health-surplus prune
-      for (let k = 0; k < avgMinGoals.length && !prune; k++) {
-        const gi = avgMinIdx[k];
-        const newHW = stAvgHW[base+gi] + metrics[gi][i]*fCal*s;
-        if (newHW - avgMinGoals[k].threshold*newCal + sufMaxHS[k][i+1] < -1e-6) prune = true;
-      }
-      if (prune) continue;
-
-      // avg_max: budget-surplus prune
-      for (let k = 0; k < avgMaxGoals.length && !prune; k++) {
-        const gi = avgMaxIdx[k];
-        const newHW = stAvgHW[base+gi] + metrics[gi][i]*fCal*s;
-        if (avgMaxGoals[k].threshold*newCal - newHW + sufMaxHD[k][i+1] < -1e-6) prune = true;
-      }
-      if (prune) continue;
-
-      for (let gi = 0; gi < numGoals; gi++) {
-        if (gi === calGoalIdx) continue;
-        gSums[gi] = stSums[base+gi] + metrics[gi][i]*s;
-      }
-      for (let k = 0; k < avgMinGoals.length; k++) {
-        const gi = avgMinIdx[k];
-        avgHW[gi] = stAvgHW[base+gi] + metrics[gi][i]*fCal*s;
-      }
-      for (let k = 0; k < avgMaxGoals.length; k++) {
-        const gi = avgMaxIdx[k];
-        avgHW[gi] = stAvgHW[base+gi] + metrics[gi][i]*fCal*s;
-      }
-      calNow = newCal;
       srv[i] = s;
-
       if (week) week.add(i, s);
       search(i + 1);
       if (week) week.add(i, -s);
     }
-
-    calNow = prevCal;
-    gSums.set(stSums.subarray(base, base+numGoals));
-    avgHW.set(stAvgHW.subarray(base, base+numGoals));
+    sums.set(kept.subarray(at, at + K));
     srv[i] = 0;
   }
 
@@ -618,21 +483,19 @@ self.onmessage = function(e) {
   function probe(dl, a, b) {
     planBits.fill(0); found = done = timedOut = false; deadline = dl;
     const pins = [a, b].filter((j, k, all) => j >= 0 && all.indexOf(j) === k);
-    const was = [calNow, gSums.slice(), avgHW.slice()];
+    const was = sums.slice();
     for (const j of pins) {
-      calNow += foods[j].cal;
-      for (let gi = 0; gi < numGoals; gi++) if (gi !== calGoalIdx) gSums[gi] += metrics[gi][j];
-      for (const gi of avgMinIdx.concat(avgMaxIdx)) avgHW[gi] += metrics[gi][j] * foods[j].cal;
-      maxAdd[j]--;
+      for (let k = 0; k < K; k++) sums[k] += M[k][j];
+      cap[j]--;
       if (week) week.add(j, 1);
     }
     search(0);
     for (const j of pins) {
       planBits[j] = 1;
-      maxAdd[j]++;
+      cap[j]++;
       if (week) week.add(j, -1);
     }
-    calNow = was[0]; gSums.set(was[1]); avgHW.set(was[2]);
+    sums.set(was);
     if (found && pair) for (let i = 0; i < n; i++) if (planBits[i])
       for (let j = 0; j < n; j++) if (planBits[j]) pair[i * n + j] = 1;
     return found;
@@ -652,7 +515,7 @@ self.onmessage = function(e) {
     if (!probe(firstDl, -1, -1)) return {bits, any: false, complete: !timedOut};
     mark();
     for (let j = 0; j < n; j++) {
-      if (bits[j] || maxAdd[j] === 0) continue;
+      if (bits[j] || cap[j] === 0) continue;
       if (probe(dl, j, -1)) mark();
       else if (timedOut) return {bits, any: true, complete: false};
       // else: no plan holds j, which stays unmarked: that is the answer
@@ -713,33 +576,14 @@ self.onmessage = function(e) {
 // time ran out with every total below atLeast already ruled out. A budget of
 // Infinity does not give up.
 function pushSweep(d) {
-  const {goals, exCals = 0, currentServings = {}, excludedIds = [], variety = null,
-         ids = [], budgetMs = 20000} = d;
-  const foods = d.foods.slice().sort((a, b) => b.cal - a.cal);
-  const n = foods.length, MAXT = 5000;
-  const gs = goals, K = gs.length;
-  const ci = gs.findIndex(g => g.id === 'cal');
-  const target = gs[ci].goal + exCals;
+  const {goals: gs, exCals = 0, currentServings = {}, variety = null, ids = [], budgetMs = 20000} = d;
+  const {foods, n, K, ci, cap, avg, M, start, sufCal} = setUp(d);
+  const MAXT = 5000, target = gs[ci].goal + exCals;
   const calRange = k => gs[ci].base + k * gs[ci].step;
   // Same arithmetic as applySteps(), and the same hair of room as search()
   const thr = (g, k) => g.type === 'max' || g.type === 'avg_max' ? g.base + k * g.step + 1e-9
     : g.type === 'variety_max' ? (k ? Math.min(100, g.base + k * g.step) : g.base)
     : (k ? Math.max(0, g.base - k * g.step) : g.base) - 1e-9;
-  const val = (f, g) => {
-    if (g.type === 'count_min') return g.targetCategory ? (f._cat === g.targetCategory ? 1 : 0) : (f.meal ? 1 : 0);
-    const v = f.extras && f.extras[g.id] !== undefined ? f.extras[g.id] : (g.default || 0);
-    return +v;
-  };
-  const isVar = gs.map(g => g.type === 'variety_min' || g.type === 'variety_max');
-  const isAvg = gs.map(g => g.type === 'avg_min' || g.type === 'avg_max');
-  const M = gs.map((g, k) => foods.map(f => k === ci ? f.cal : isVar[k] ? 0 : isAvg[k] ? val(f, g) * f.cal : val(f, g)));
-
-  const excluded = new Set(excludedIds), eaten = foods.map(f => currentServings[f.id] || 0);
-  const cap = foods.map((f, i) => excluded.has(f.id) ? 0 : Math.max(0, (f.maxServings || 2) - eaten[i]));
-  const sufCal = new Float64Array(n + 1);
-  for (let i = n - 1; i >= 0; i--) sufCal[i] = sufCal[i + 1] + foods[i].cal * cap[i];
-  const start = new Float64Array(K);
-  for (let i = 0; i < n; i++) if (eaten[i]) for (let k = 0; k < K; k++) start[k] += M[k][i] * eaten[i];
 
   // best(i, h): the most of a value foods i.. can still add within h calories.
   // Food sizes round down to Q-cal buckets, so it never understates.
@@ -762,7 +606,7 @@ function pushSweep(d) {
   // Averages: what counts is surplus against the limit, so one table per rung
   const avgGain = gs.map(() => []);
   const avgTable = (k, r) => avgGain[k][r] || (avgGain[k][r] = gainTable(
-    foods.map((f, i) => gs[k].type === 'avg_min' ? M[k][i] - thr(gs[k], r) * f.cal : thr(gs[k], r) * f.cal - M[k][i])));
+    foods.map((f, i) => avg[k] * (M[k][i] - thr(gs[k], r) * f.cal))));
 
   const week = variety && weekOfFamilies(foods, cap, currentServings, variety);
 
@@ -777,6 +621,8 @@ function pushSweep(d) {
     let cost = 0;
     for (let k = 0; k < K; k++) { rungs[at + k] = rungs[from + k]; cost += rungs[at + k]; }
     const climb = k => { rungs[at + k]++; return ++cost > T; };
+    // Calorie room if every step left in the price went to calories
+    const room = () => target + calRange(rungs[at + ci] + T - cost) - cal;
     while (Math.max(cal - target, target - cal - sufCal[i]) > calRange(rungs[at + ci])) if (climb(ci)) return T + 1;
     for (let k = 0; k < K; k++) {
       const g = gs[k], v = sums[at + k];
@@ -784,26 +630,21 @@ function pushSweep(d) {
       if (g.type === 'max') {
         while (v > thr(g, rungs[at + k])) if (climb(k)) return T + 1;
       } else if (sumGain[k]) {
-        // Calorie room if every step left in the price went to calories
-        const room = target + calRange(rungs[at + ci] + T - cost) - cal;
-        const reach = leaf ? v : v + sumGain[k](i, room) + 1e-9;
+        const reach = leaf ? v : v + sumGain[k](i, room()) + 1e-9;
         while (reach < thr(g, rungs[at + k])) if (climb(k)) return T + 1;
-      } else if (isAvg[k] && cal > 0) {
+      } else if (avg[k] && cal > 0) {
         for (;;) {
           const lim = thr(g, rungs[at + k]);
-          const room = target + calRange(rungs[at + ci] + T - cost) - cal;
-          const ok = g.type === 'avg_min'
-            ? (leaf ? v / cal >= lim : v - lim * cal + avgTable(k, rungs[at + k])(i, room) >= -1e-6)
-            : (leaf ? v / cal <= lim : lim * cal - v + avgTable(k, rungs[at + k])(i, room) >= -1e-6);
-          if (ok) break;
+          if (leaf ? avg[k] * (v / cal - lim) >= 0
+            : avg[k] * (v - lim * cal) + avgTable(k, rungs[at + k])(i, room()) >= -1e-6) break;
           if (climb(k)) return T + 1;
         }
-      } else if (isVar[k]) {
-        const room = target + calRange(rungs[at + ci] + T - cost) - cal;
-        if (g.type === 'variety_min') {
-          const most = week.most(i, room);
-          while (most < thr(g, rungs[at + k])) if (climb(k)) return T + 1;
-        } else while (week.tooMuch(i, room, thr(g, rungs[at + k]) / 100)) if (climb(k)) return T + 1;
+      } else if (g.type === 'variety_min') {
+        const most = week.most(i, room());
+        while (most < thr(g, rungs[at + k])) if (climb(k)) return T + 1;
+      } else if (g.type === 'variety_max') {
+        const h = room();
+        while (week.tooMuch(i, h, thr(g, rungs[at + k]) / 100)) if (climb(k)) return T + 1;
       }
     }
     return cost;
@@ -1468,15 +1309,9 @@ function tempTag(f){ return isTemp(f)?' <span class="tmp">temp</span>':''; }
 
 function getMetric(f, g){
   if(g.id === 'cal') return f.cal;
-  if(g.type === 'count_min') return foodCountsForGoal(f, g);
+  if(g.type === 'count_min') return (g.targetCategory ? getFoodCategory(f) === g.targetCategory : f.meal) ? 1 : 0;
   const v = f.extras && f.extras[g.id] !== undefined ? f.extras[g.id] : (g.default ?? 0);
   return +v;
-}
-
-// Returns 1 if food f counts toward count_min goal g, else 0
-function foodCountsForGoal(f, g){
-  if(g.targetCategory) return getFoodCategory(f) === g.targetCategory ? 1 : 0;
-  return f.meal ? 1 : 0;
 }
 
 // Returns the display category ID for a food (never undefined)
@@ -1560,34 +1395,24 @@ function proteinPerCal(f){
 // ═══════════════════════════════════════════════
 //  STATS COMPUTATION
 // ═══════════════════════════════════════════════
-function computeStats(){
-  // sums['cal'] = eaten_cal - exCals (net toward goal)
-  // sums[g.id]  = running sum of metric*s for min/max/count_min goals
-  // avgs[g.id]  = calorie-weighted average for avg_min/avg_max goals
-  let rawCal = 0;
-  const sums = {}, hw = {};
-  for(const g of S.goals){ sums[g.id]=0; hw[g.id]=0; }
-
-  for(const f of allFoods()){
-    const s = servingsOf(f.id);
-    if(!s) continue;
-    rawCal += f.cal * s;
-    for(const g of S.goals){
-      if(g.id==='cal'||isVarietyGoal(g)) continue; // variety judged from vtags, not a summed metric
-      if(g.type==='count_min'){ sums[g.id]+= foodCountsForGoal(f,g)*s; continue; }
-      const m = getMetric(f, g);
-      sums[g.id] += m * s;
-      if(g.type==='avg_min'||g.type==='avg_max') hw[g.id] += m * f.cal * s;
-    }
+// Adds up a plate, [[food, servings]], for these goals: rawCal the calories, sums[id]
+// the metric, hw[id] the metric weighed by calories and avgs[id] its average from that
+function addUp(plate, goals){
+  const sums={}, hw={}, avgs={};
+  let rawCal=0;
+  for(const [f,s] of plate) rawCal+=f.cal*s;
+  for(const g of goals){
+    sums[g.id]=hw[g.id]=0;
+    for(const [f,s] of plate){ const m=getMetric(f,g); sums[g.id]+=m*s; hw[g.id]+=m*f.cal*s; }
+    avgs[g.id]=rawCal>0 ? hw[g.id]/rawCal : 0;
   }
-  sums['cal'] = rawCal - S.exCals;
-
-  const avgs = {};
-  for(const g of S.goals){
-    if(g.type==='avg_min'||g.type==='avg_max')
-      avgs[g.id] = rawCal>0 ? hw[g.id]/rawCal : 0;
-  }
-  return {sums, avgs, rawCal};
+  return {sums, hw, avgs, rawCal};
+}
+// Today's plate; sums.cal is what counts toward the goal, exercise taken off
+function computeStats(goals=S.goals){
+  const st=addUp(allFoods().map(f=>[f,servingsOf(f.id)]).filter(([,s])=>s), goals);
+  st.sums.cal-=S.exCals;
+  return st;
 }
 
 function allGoalsMet(sums, avgs){
@@ -1606,14 +1431,12 @@ function allGoalsMet(sums, avgs){
       continue;
     }
     if(g.type==='range'){
-      const netCal = sums['cal'];
-      const eg = effGoalCal(g), r = effRange(g);
-      if(netCal < eg-r || netCal > eg+r) return false;
+      const r = effRange(g);
+      if(sums.cal < g.goal-r || sums.cal > g.goal+r) return false;
     } else {
-      const isAvg = g.type==='avg_min'||g.type==='avg_max';
-      const v = isAvg ? (avgs[g.id]||0) : (sums[g.id]||0);
+      const v = (isAvg(g) ? avgs[g.id] : sums[g.id]) || 0;
       const thr = effThr(g);
-      if(g.type==='max'||g.type==='avg_max' ? v>thr+1e-9 : v<thr-1e-9) return false; // a hair of room, as in goalInfo() and the worker
+      if(isCap(g) ? v>thr+1e-9 : v<thr-1e-9) return false; // a hair of room, as in goalInfo() and the worker
     }
   }
   return true;
@@ -1683,13 +1506,12 @@ function finalizeHistory(){
   syncBodyDays();   // freeze each finished day's calories for the weight model
 }
 
-// id→food map for pricing a historical day: current library (archived foods
-// still count — they were real when eaten) plus that day's temp foods.
-function histFoodMap(temp){
-  const map = {};
-  for(const f of allFoods({includeArchived:true})) map[f.id] = f;
-  for(const f of (temp||[])) if(f && f.id) map[f.id] = f;
-  return map;
+// What a day ate, [[food, servings]], by the current library (archived foods still
+// count, they were real when eaten) plus that day's temp foods. A food deleted since is skipped.
+function plateOf(day){
+  const foods = {};
+  for(const f of [...allFoods({includeArchived:true}), ...(day.temp||[])]) if(f && f.id) foods[f.id] = f;
+  return Object.entries(day.servings||{}).filter(([id,s])=>s && foods[id]).map(([id,s])=>[foods[id],s]);
 }
 
 // How completely a day was tracked: mean per-goal completion (0..1) across the
@@ -1702,22 +1524,7 @@ function completionPctFor(day){
   const steps = day.relaxSteps || {};
   const goals = S.goals.filter(g=>g.enabled!==false && !g.weekly && !isVarietyGoal(g));
   if(!goals.length) return 0;
-  const foods = histFoodMap(day.temp);
-  let rawCal = 0;
-  const sums = {}, hw = {};
-  for(const g of goals){ sums[g.id]=0; hw[g.id]=0; }
-  for(const [id,s] of Object.entries(day.servings||{})){
-    if(!s) continue;
-    const f = foods[id]; if(!f) continue;
-    rawCal += f.cal*s;
-    for(const g of goals){
-      if(g.id==='cal') continue;
-      if(g.type==='count_min'){ sums[g.id] += foodCountsForGoal(f,g)*s; continue; }
-      const m = getMetric(f,g);
-      sums[g.id] += m*s;
-      if(g.type==='avg_min'||g.type==='avg_max') hw[g.id] += m*f.cal*s;
-    }
-  }
+  const {sums, avgs, rawCal} = addUp(plateOf(day), goals);
   const netCal = rawCal - (day.exCals||0);
   const calDay = (day.calGoal||dayCal(0)) + (day.exCals||0);
   let tot = 0;
@@ -1729,9 +1536,8 @@ function completionPctFor(day){
       c = netCal<=0 ? 0 : Math.min(netCal,goal)/Math.max(netCal,goal);
     } else {
       const thr = rg.threshold;
-      const isAvg = g.type==='avg_min'||g.type==='avg_max';
-      const v = isAvg ? (rawCal>0?hw[g.id]/rawCal:0) : (sums[g.id]||0);
-      if(g.type==='max'||g.type==='avg_max') c = v<=thr ? 1 : (v>0?thr/v:1);
+      const v = (isAvg(g) ? avgs[g.id] : sums[g.id]) || 0;
+      if(isCap(g)) c = v<=thr ? 1 : (v>0?thr/v:1);
       else c = thr<=0 ? 1 : Math.min(1, v/thr);
     }
     tot += c;
@@ -1784,17 +1590,6 @@ function weekRelaxAvg(){
 const FEW_STEPS = 3;
 function relaxTone(n){ return n<=FEW_STEPS ? 0 : n<=2*FEW_STEPS ? 1 : 2; }
 
-function histSpend(rec, g){
-  const foods = histFoodMap(rec.temp);
-  let sum = 0;
-  for(const [id,s] of Object.entries(rec.servings||{})){
-    if(!s) continue;
-    const f = foods[id]; if(!f) continue;
-    sum += getMetric(f,g)*s;
-  }
-  return sum;
-}
-
 // Metric spend over the window's PAST days (today's own sum counts against the
 // remaining budget through the normal daily goal machinery). Memoized because
 // effThr/effGoals sit on hot paths (precompHash runs every render); cleared in
@@ -1808,7 +1603,7 @@ function trailingSpend(g){
     let sum = 0;
     for(const d of weekWindowDates()){
       if(d === day) continue;
-      if(HIST[d]) sum += histSpend(HIST[d], g);
+      if(HIST[d]) sum += addUp(plateOf(HIST[d]), [g]).sums[g.id];
     }
     _trailCache.byGoal[g.id] = Math.round(sum*100)/100;
   }
@@ -1847,10 +1642,8 @@ function varietyCfg(){
 // once toward the total — so no single tag can exceed 100% of servings.
 function _varietyCounts(includeToday){
   const tagServings={}; let total=0;
-  const addDay=(servings,foods)=>{
-    for(const [id,s] of Object.entries(servings||{})){
-      if(!s) continue;
-      const f=foods[id]; if(!f) continue; // deleted since → skip, like histSpend
+  const addDay=day=>{
+    for(const [f,s] of plateOf(day)){
       total+=s;
       for(const t of vtagsOf(f)) tagServings[t]=(tagServings[t]||0)+s;
     }
@@ -1858,9 +1651,9 @@ function _varietyCounts(includeToday){
   const today=todayStr();
   for(const d of weekWindowDates()){
     if(d===today) continue;
-    if(HIST[d]) addDay(HIST[d].servings,histFoodMap(HIST[d].temp));
+    if(HIST[d]) addDay(HIST[d]);
   }
-  if(includeToday) addDay(S.servings,histFoodMap(S.temp));
+  if(includeToday) addDay(S);
   return {tagServings,total};
 }
 
@@ -2019,9 +1812,7 @@ function syncBodyDays(){
   let changed=false;
   for(const [d,rec] of Object.entries(HIST)){
     const had=b.days[d]; if(had&&had.r!==undefined) continue;
-    const foods=histFoodMap(rec.temp); let r=0;
-    for(const [id,s] of Object.entries(rec.servings||{})){ const f=foods[id]; if(f&&s) r+=f.cal*s; }
-    b.days[d]={r:Math.round(r), e:rec.exCals||0, g:rec.calGoal||0, ...(had&&had.x?{x:had.x}:{})};
+    b.days[d]={r:Math.round(addUp(plateOf(rec),[]).rawCal), e:rec.exCals||0, g:rec.calGoal||0, ...(had&&had.x?{x:had.x}:{})};
     changed=true;
   }
   const cutoff=dateStrDaysAgo(BODY.KEEP);
@@ -2270,12 +2061,6 @@ function precompIsValid(){
 // answers, and must not wait for the plans of an empty plate.
 function precompDue(){ return !dayStarted() && !precompIsValid(); }
 
-function savePrecomp(){
-  if(!S.precomp) return;
-  const {feasMap,hash,truncated} = S.precomp;
-  LS.set(lk('precomp'), {v:4,hash,truncated,fm:feasMap});
-}
-
 function loadPrecomp(){
   const raw = LS.get(lk('precomp'), null);
   if(!raw||typeof raw!=='object') return;
@@ -2296,6 +2081,18 @@ function spawnWorker(onMessage, onError){
   return w;
 }
 
+// The day as every question to the worker has it
+function dayQuestion(goals=effGoals()){
+  return {
+    goals,
+    foods: allFoods().map(f=>({...f,_cat:getFoodCategory(f),_vt:vtagsOf(f)})),
+    exCals: S.exCals,
+    currentServings: S.servings,
+    excludedIds: Object.keys(S.excluded),
+    variety: varietyWorkerCtx(effGoals())
+  };
+}
+
 function startPrecompute(){
   if(_computing) return;
   _computing = true;
@@ -2309,14 +2106,16 @@ function startPrecompute(){
     },
     err => { console.error('Worker error:',err); _worker=null; _computing=false; _precompFailed=hash; render(); }
   );
-  const goals=effGoals();
-  _worker.postMessage({foods:allFoods().map(f=>({...f,_cat:getFoodCategory(f),_vt:vtagsOf(f)})), goals, exCals:S.exCals, variety:varietyWorkerCtx(goals)});
+  // Always the empty plate: the render() above may just have put a waiting tap on it
+  _worker.postMessage({...dayQuestion(), currentServings:{}, excludedIds:[]});
 }
 
 function storePrecomp(data, hash){
-  S.precomp = {feasMap:data.feasMap,truncated:data.truncated,hash};
+  const {feasMap,truncated} = data;
+  S.precomp = {feasMap,truncated,hash};
   _precompFailed = null;
-  savePrecomp(); saveState(); render();
+  LS.set(lk('precomp'), {v:4,hash,truncated,fm:feasMap});
+  saveState(); render();
 }
 
 // ═══════════════════════════════════════════════
@@ -2347,15 +2146,7 @@ function startIncFeasCompute(){
     },
     err => { console.error('IncFeas worker error:',err); _incWorker=null; _incComputing=false; render(); }
   );
-  const goals=effGoals();
-  _incWorker.postMessage({
-    foods: allFoods().map(f=>({...f,_cat:getFoodCategory(f),_vt:vtagsOf(f)})),
-    goals,
-    exCals: S.exCals,
-    currentServings: S.servings,
-    excludedIds: Object.keys(S.excluded),
-    variety: varietyWorkerCtx(goals)
-  });
+  _incWorker.postMessage(dayQuestion());
 }
 
 // ═══════════════════════════════════════════════
@@ -2382,16 +2173,7 @@ function startRestrictCompute(){
     },
     err => { console.error('Restrict worker error:',err); _restrictWorker=null; }
   );
-  const goals=effGoals();
-  _restrictWorker.postMessage({
-    mode: 'restrict',
-    foods: allFoods().map(f=>({...f,_cat:getFoodCategory(f),_vt:vtagsOf(f)})),
-    goals,
-    exCals: S.exCals,
-    currentServings: S.servings,
-    excludedIds: Object.keys(S.excluded),
-    variety: varietyWorkerCtx(goals)
-  });
+  _restrictWorker.postMessage({mode:'restrict', ...dayQuestion()});
 }
 
 // null = not known yet (still computing, or this food's probe was cut short).
@@ -2441,16 +2223,7 @@ function ensurePushCosts(feas){
 function goalsWithRungs(){
   return S.goals.filter(g=>g.enabled!==false).map(g=>({...g, base:g.type==='range'?g.range:baseThr(g), step:relaxStep(g)}));
 }
-function pushQuestion(ids, goals){
-  return {
-    mode:'push', ids, goals,
-    foods: allFoods().map(f=>({...f,_cat:getFoodCategory(f),_vt:vtagsOf(f)})),
-    exCals: S.exCals,
-    currentServings: S.servings,
-    excludedIds: Object.keys(S.excluded),
-    variety: varietyWorkerCtx(effGoals())
-  };
-}
+function pushQuestion(ids, goals){ return {mode:'push', ids, ...dayQuestion(goals)}; }
 function fillPush(el){
   const p=S.push&&S.push.map[el.dataset.push];
   if(!p||(p.atLeast&&p.n<1)) return; // nothing known yet: the badge stays empty (hidden)
@@ -2473,191 +2246,60 @@ function stepChanges(steps){
 function computeFeasibility(){
   const foods = allFoods();
   const feasMap = {};
-
-  // Pre-mark excluded foods — keeps the exact and DP paths consistent
   for(const f of foods) if(isExcluded(f.id)) feasMap[f.id]=false;
 
-  const started = dayStarted();
-
-  // Untouched day: use precomp exact result when available and complete
-  if(!started && precompIsValid() && S.precomp.feasMap && !S.precomp.truncated){
-    for(const f of foods){
-      if(feasMap[f.id]===false) continue;
-      if(servingsOf(f.id)>=maxServingsOf(f)){ feasMap[f.id]=true; continue; }
-      feasMap[f.id] = S.precomp.feasMap[f.id] !== false;
-    }
+  // The exact answer for the day as it stands, when there is a complete one
+  const exact = dayStarted() ? (S.incFeas?.hash===incFeasHash() ? S.incFeas : null) : (precompIsValid() ? S.precomp : null);
+  if(exact && !exact.truncated){
+    for(const f of foods) if(!isExcluded(f.id)) feasMap[f.id] = servingsOf(f.id)>=maxServingsOf(f) || exact.feasMap[f.id]!==false;
     return feasMap;
   }
-
-  // Otherwise: use incremental exact result when it matches current state and is complete
-  if(started && S.incFeas && S.incFeas.hash === incFeasHash() && !S.incFeas.truncated){
-    for(const f of foods){
-      if(feasMap[f.id]===false) continue;
-      if(servingsOf(f.id)>=maxServingsOf(f)){ feasMap[f.id]=true; continue; }
-      feasMap[f.id] = S.incFeas.feasMap[f.id] !== false;
-    }
-    return feasMap;
-  }
-
-  // Fall back to approximate DP while exact result is computing
+  // Until then a rough one
   return computeFeasibilityDP(foods.filter(f=>!isExcluded(f.id)), feasMap);
 }
 
-function computeFeasibilityDP(foods, feasMap){
-  feasMap = feasMap||{};
-  const goals = effGoals();
-  const calGoal = goals.find(g=>g.id==='cal');
-  if(!calGoal) return feasMap;
-  const calMinRaw = calGoal.goal - calGoal.range + S.exCals;
-  const calMaxRaw = calGoal.goal + calGoal.range + S.exCals;
+// The rough estimate: does one more serving of each food fit? It may let in too much,
+// never too little. One serving is the whole question: a second only takes room.
+function computeFeasibilityDP(foods, feasMap={}){
+  const goals = effGoals(), cal = goals.find(g=>g.id==='cal');
+  const now = computeStats(goals); // a food skipped after a first serving was still eaten
+  const calMax = cal.goal + cal.range + S.exCals, calMin = cal.goal - cal.range + S.exCals;
+  const left = f=>maxServingsOf(f)-servingsOf(f.id);
+  const open = foods.filter(f=>left(f)>0);
 
-  // Accumulate current state from eaten foods
-  let rawCalNow=0;
-  const sumsNow={}, hwNow={};
-  for(const g of goals){ sumsNow[g.id]=0; hwNow[g.id]=0; }
-  for(const f of allFoods()){ // a food skipped after a first serving was still eaten
-    const s=servingsOf(f.id); if(!s) continue;
-    rawCalNow+=f.cal*s;
-    for(const g of goals){
-      if(g.id==='cal') continue;
-      if(g.type==='count_min'){ sumsNow[g.id]+=foodCountsForGoal(f,g)*s; continue; }
-      const m=getMetric(f,g);
-      sumsNow[g.id]+=m*s;
-      if(g.type==='avg_min'||g.type==='avg_max') hwNow[g.id]+=m*f.cal*s;
-    }
-  }
-
-  // Max possible remaining (all available servings) — used for calorie and count_min checks only.
-  // min/avg goals use calorie-aware inline computation to avoid false positives near the calorie ceiling.
-  let totRemCal=0;
-  const totRemCount={};
-  for(const g of goals) if(g.type==='count_min') totRemCount[g.id]=0;
-  for(const f of foods){
-    const avail=maxServingsOf(f)-servingsOf(f.id); if(avail<=0) continue;
-    totRemCal+=f.cal*avail;
-    for(const g of goals){
-      if(g.type==='count_min') totRemCount[g.id]=(totRemCount[g.id]||0)+(foodCountsForGoal(f,g)*avail);
-    }
-  }
-
-  // Variety goals — optimistic like the other DP bounds: repetition assumes
-  // every still-available serving of OTHER families can dilute the share;
-  // diversity counts every distinct family still addable.
-  const vdG=goals.find(g=>g.type==='variety_min'), vrG=goals.find(g=>g.type==='variety_max');
-  let vBase=null, vBaseTotal=0, vTotalAvail=0, vAvailByTag=null, vAttain=0;
-  if(vdG||vrG){
-    ({tagServings:vBase, total:vBaseTotal}=varietyStats()); // the week, today's food included
-    vAvailByTag={};
-    for(const x of foods){
-      const a=maxServingsOf(x)-servingsOf(x.id);
-      if(a>0){ vTotalAvail+=a; for(const t of vtagsOf(x)) vAvailByTag[t]=(vAvailByTag[t]||0)+a; }
-    }
-    if(vdG){
-      const have=new Set(Object.keys(vBase));
-      for(const t of Object.keys(vAvailByTag)) have.add(t);
-      vAttain=have.size; // best distinct-family count any plan can reach
-    }
-  }
+  // What no choice of food changes: the calories, counts and families still to be had
+  const all = val=>open.reduce((t,f)=>t+val(f)*left(f),0);
+  const vd = goals.find(g=>g.type==='variety_min'), vr = goals.find(g=>g.type==='variety_max');
+  const week = vd||vr ? varietyStats() : null; // today's food included
+  const more = {}; // servings of each family that can still be added
+  if(week) for(const f of open) for(const t of vtagsOf(f)) more[t]=(more[t]||0)+left(f);
+  const hopeless = now.rawCal+all(f=>f.cal)<calMin
+    || goals.some(g=>g.type==='count_min' && now.sums[g.id]+all(f=>getMetric(f,g))<g.threshold)
+    || !!vd && new Set([...Object.keys(week.tagServings),...Object.keys(more)]).size<vd.threshold;
 
   for(const f of foods){
-    if(servingsOf(f.id)>=maxServingsOf(f)){ feasMap[f.id]=true; continue; }
-    const avail=maxServingsOf(f)-servingsOf(f.id);
-    const fRemCal=f.cal*avail;
-
-    let ok=false;
-    for(let sx=1;sx<=avail&&!ok;sx++){
-      const newRawCal=rawCalNow+f.cal*sx;
-      const remCal=totRemCal-fRemCal+f.cal*(avail-sx);
-      if(newRawCal>calMaxRaw) continue;
-      if(newRawCal+remCal<calMinRaw) continue;
-
-      // Remaining calorie headroom after committing to sx servings of f.
-      // Used by min/avg checks to bound how much other food can still be added.
-      const remCalHeadroom=calMaxRaw-newRawCal;
-
-      let goalOk=true;
-      for(const g of goals){
-        if(!goalOk) break;
-        if(g.id==='cal') continue;
-
-        if(g.type==='count_min'){
-          const fc=foodCountsForGoal(f,g);
-          const fCount=fc*avail;
-          const newM=sumsNow[g.id]+fc*sx;
-          const remM=(totRemCount[g.id]||0)-fCount+fc*(avail-sx);
-          if(newM+remM<g.threshold) goalOk=false;
-
-        } else if(g.type==='min'){
-          const m=getMetric(f,g);
-          const newSum=sumsNow[g.id]+m*sx;
-          // Calorie-aware upper bound: count each food only if it individually fits in headroom.
-          // This is optimistic (foods share the budget) but catches the common case where
-          // the calorie ceiling is nearly full and no protein-rich food can actually be added.
-          const fOwnAfford=f.cal>0?Math.min(avail-sx,Math.floor(remCalHeadroom/f.cal)):avail-sx;
-          let calAwareRem=m*fOwnAfford;
-          for(const j of foods){
-            if(j.id===f.id) continue;
-            const availJ=maxServingsOf(j)-servingsOf(j.id); if(availJ<=0) continue;
-            const afford=j.cal>0?Math.min(availJ,Math.floor(remCalHeadroom/j.cal)):availJ;
-            calAwareRem+=getMetric(j,g)*afford;
-          }
-          if(newSum+calAwareRem<g.threshold-1e-9) goalOk=false;
-
-        } else if(g.type==='max'){
-          const m=getMetric(f,g);
-          if(sumsNow[g.id]+m*sx>g.threshold+1e-9) goalOk=false;
-
-        } else if(g.type==='avg_min'){
-          const m=getMetric(f,g);
-          const newHW=hwNow[g.id]+m*f.cal*sx;
-          // Calorie-aware health surplus: only count high-health foods that fit in headroom.
-          const fOwnAfford=f.cal>0?Math.min(avail-sx,Math.floor(remCalHeadroom/f.cal)):avail-sx;
-          let calAwareRemHS=Math.max(0,(m-g.threshold)*f.cal*fOwnAfford);
-          for(const j of foods){
-            if(j.id===f.id) continue;
-            const availJ=maxServingsOf(j)-servingsOf(j.id); if(availJ<=0) continue;
-            const mj=getMetric(j,g);
-            const surJ=(mj-g.threshold)*j.cal;
-            if(surJ>0){
-              const afford=j.cal>0?Math.min(availJ,Math.floor(remCalHeadroom/j.cal)):availJ;
-              calAwareRemHS+=surJ*afford;
-            }
-          }
-          if(newHW-g.threshold*newRawCal+calAwareRemHS<-1e-6) goalOk=false;
-
-        } else if(g.type==='avg_max'){
-          const m=getMetric(f,g);
-          const newHW=hwNow[g.id]+m*f.cal*sx;
-          // Calorie-aware recovery: only count below-threshold foods that fit in headroom.
-          const fOwnAfford=f.cal>0?Math.min(avail-sx,Math.floor(remCalHeadroom/f.cal)):avail-sx;
-          let calAwareRemHD=Math.max(0,(g.threshold-m)*f.cal*fOwnAfford);
-          for(const j of foods){
-            if(j.id===f.id) continue;
-            const availJ=maxServingsOf(j)-servingsOf(j.id); if(availJ<=0) continue;
-            const mj=getMetric(j,g);
-            const recJ=(g.threshold-mj)*j.cal;
-            if(recJ>0){
-              const afford=j.cal>0?Math.min(availJ,Math.floor(remCalHeadroom/j.cal)):availJ;
-              calAwareRemHD+=recJ*afford;
-            }
-          }
-          if(g.threshold*newRawCal-newHW+calAwareRemHD<-1e-6) goalOk=false;
-        }
+    if(left(f)<=0){ feasMap[f.id]=true; continue; }
+    const room = calMax-now.rawCal-f.cal; // calories left with this serving in
+    // The most of a value that can still come, as if each food had that room to itself:
+    // optimistic, but it sees that nothing fits any more when the room is nearly gone
+    const most = val=>open.reduce((t,j)=>{
+      const v=val(j), n=left(j)-(j===f?1:0);
+      return v>0 ? t+v*(j.cal>0?Math.min(n,Math.floor(room/j.cal)):n) : t;
+    },0);
+    feasMap[f.id] = !hopeless && room>=0 && goals.every(g=>{
+      const lim=g.threshold, sum=now.sums[g.id]+getMetric(f,g);
+      if(g.type==='min') return sum+most(j=>getMetric(j,g))>=lim-1e-9;
+      if(g.type==='max') return sum<=lim+1e-9;
+      if(isAvg(g)){
+        const side=isCap(g)?-1:1, surplus=j=>side*(getMetric(j,g)-lim)*j.cal; // calories' worth on the right side of the limit
+        return side*(now.hw[g.id]-lim*now.rawCal)+surplus(f)+most(surplus)>=-1e-6;
       }
-      if(goalOk&&vrG){
-        const cap=vrG.threshold/100;
-        for(const t of vtagsOf(f)){
-          const c=(vBase[t]||0)+sx;
-          if(c<REPEAT_FLOOR) continue;
-          // Best case: every available serving outside this family dilutes it
-          const maxTot=vBaseTotal+sx+(vTotalAvail-(vAvailByTag[t]||0));
-          if(c>cap*maxTot+1e-9){ goalOk=false; break; }
-        }
-      }
-      if(goalOk&&vdG&&vAttain<vdG.threshold) goalOk=false;
-      if(goalOk) ok=true;
-    }
-    feasMap[f.id]=ok;
+      if(g.type==='variety_max') return vtagsOf(f).every(t=>{ // at best every other family fills up
+        const c=(week.tagServings[t]||0)+1;
+        return c<REPEAT_FLOOR || c<=lim/100*(week.total+1+all(()=>1)-more[t])+1e-9;
+      });
+      return true;
+    });
   }
   return feasMap;
 }
@@ -2700,7 +2342,7 @@ function fmtBig(v, g){ return Math.abs(v)>=1000 ? num(Math.round(v)) : fmtVal(v,
 function goalInfo(g, st){
   const steps=stepsOf(g);
   if(g.type==='range'){
-    const t=effGoalCal(g)+S.exCals, r=effRange(g), v=st.rawCal, lo=t-r, hi=t+r;
+    const t=g.goal+S.exCals, r=effRange(g), v=st.rawCal, lo=t-r, hi=t+r;
     return {g,steps,v,t,lo,hi,pct:hi>0?v/hi*100:0,now:num(v),aim:num(t),tone:v>hi?'bad':v>=lo?'ok':'go',
       say:v>hi?`${num(v-hi)} over the window`:v>=lo?'in the window':`${num(t-v)} to go`};
   }
@@ -2933,8 +2575,7 @@ function applySteps(g, n, cal){
   return {...g, threshold:Math.max(0, baseThr(g,cal)-d)};
 }
 function effThr(g){ return applySteps(g,stepsOf(g)).threshold; }
-function effRange(g){ return g.range+stepsOf(g)*relaxStep(g); }
-function effGoalCal(g){ return g.goal; } // calorie relaxation widens the window; the target never moves
+function effRange(g){ return applySteps(g,stepsOf(g)).range; } // the window widens; its target never moves
 // Goals with a given relaxation applied — feed these to the solver so
 // feasibility honors relaxed values (raw S.goals stay untouched in settings).
 // Disabled goals (enabled===false; undefined = enabled for back-compat) are
@@ -3848,7 +3489,7 @@ function aiFindFood(name){
 function aiSystemPrompt(){
   const vOn=aiVarietyOn();
   const goalLines=S.goals.filter(g=>g.enabled!==false).map(g=>{
-    if(g.type==='range') return `- ${g.name} (id "${g.id}"): target ${effGoalCal(g)} ± ${effRange(g)}${g.unit?' '+g.unit:''}`;
+    if(g.type==='range') return `- ${g.name} (id "${g.id}"): target ${g.goal} ± ${effRange(g)}${g.unit?' '+g.unit:''}`;
     if(isVarietyGoal(g)){
       return g.type==='variety_min'
         ? `- ${g.name} (id "${g.id}"): at least ${g.threshold} distinct food families (vtags) across the rolling 7-day window; today's enforced floor is ${effThr(g)}`

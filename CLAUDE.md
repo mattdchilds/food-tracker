@@ -91,7 +91,8 @@ parking unused goals (below) matters.
 added; it answers for the day as soon as `dayStarted()`: food eaten, a food
 skipped, or a step held), `startRestrictCompute` (`mode:'restrict'`, below),
 `ensurePushCosts` (`mode:'push'`, the +N on cards, below),
-and `askFewest` (that same mode with one question, for a day that is stuck or loosened, below). It never counts plans:
+and `askFewest` (that same mode with one question, for a day that is stuck or loosened, below). All five send
+`dayQuestion()`, and in the worker `setUp()` makes the tables both searches read: what a question or a search needs to know goes in there, once. It never counts plans:
 `coverage()` asks whether one exists (The card colour bar, below), so `canFinish` is certain, and `truncated`
 (the sweep over the foods ran out of its 6 s) puts the cards on the estimate. Results are
 cached against `precompHash()` / `incFeasHash()` — if you add anything that

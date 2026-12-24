@@ -35,7 +35,8 @@ const app = new Function(`
   ${cut('function maxServingsOf(', '\n')}
   ${cut('function getMetric(', 'function sortFoods(')}
   ${cut('function computeFeasibilityDP(', '// ═══')}
-  ${cut('function computeStats(', '// ═══')}
+  ${cut('function addUp(', '// ═══')}
+  ${cut('function isAvg(', '// Variety is weekly')}
   ${cut('function slugTag(', '\nconst DEF_VARIETY')}
   ${cut('function varietyWorkerCtx(', '// ═══')}
   ${cut('function baseThr(', 'function perText(')}
