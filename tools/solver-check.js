@@ -31,7 +31,7 @@ const app = new Function(`
   const allFoods = () => foods, servingsOf = id => S.servings[id] || 0;
   const REPEAT_FLOOR = 3, isVarietyGoal = g => g.type.startsWith('variety');
   const isExcluded = id => !!S.excluded[id];
-  const maxServingsOf = id => foods.find(f => f.id === id).maxServings || 2;
+  ${cut('function maxServingsOf(', '\n')}
   ${cut('function getMetric(', 'function sortFoods(')}
   ${cut('function computeFeasibilityDP(', '// ═══')}
   ${cut('function computeStats(', '// ═══')}

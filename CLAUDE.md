@@ -22,7 +22,8 @@ A single-file personal meal planner PWA. The whole app is
 and the solver's Web Worker source all inline). GitHub Pages serves `docs/` at
 the repo's Pages URL; the user installs it on their phone.
 
-- [docs/sw.js](docs/sw.js) — service worker. Navigations are network-first,
+- [docs/sw.js](docs/sw.js) — service worker. Navigations are network-first for at most
+  `WAIT_MS` (1.5 s; then the cached app opens and the update is kept for the next time),
   everything else stale-while-revalidate. `CACHE_VERSION` gates the cache. An error
   page (400 and up) is neither shown as the app nor kept: the cached app opens instead.
 - [docs/manifest.webmanifest](docs/manifest.webmanifest), `docs/icons/` — PWA shell.
@@ -86,7 +87,7 @@ parking unused goals (below) matters.
 
 **The solver** is a branch-and-bound search whose source is the
 `WORKER_CODE` string, spawned via blob URL. Five call sites: `precompute`
-(which foods can start a plan), `startIncFeasCompute` (which foods can still be
+(which foods can start a plan; only for a day not started, `precompDue()`), `startIncFeasCompute` (which foods can still be
 added; it answers for the day as soon as `dayStarted()`: food eaten, a food
 skipped, or a step held), `startRestrictCompute` (`mode:'restrict'`, below),
 `ensurePushCosts` (`mode:'push'`, the +N on cards, below),
@@ -104,7 +105,12 @@ that throws is not restarted for the same hash (`_precompFailed`); the estimate 
 `spawnWorker` terminates each worker once it has answered, because Chrome never collects
 a finished one (about 9 MB each, two or three per tap). It takes a message without an `id`
 as the last one, so a run that sends several must put an `id` on all but its last, as
-`pushSweep` does.
+`pushSweep` does. The relax searches keep one worker for all their questions (each answer has an `id`, and it is
+stopped after a second without one): starting a worker costs 50 times what the answer does.
+
+The page itself must stay quick too: a tap draws the cards from `computeFeasibilityDP` before any worker answers.
+`allFoods()` and `getFoodById()` build the whole library at every call, so neither belongs inside a loop over foods;
+`maxServingsOf(f)` takes the food for that reason.
 
 Decimals add up a hair off in floating point, so a plate exactly at a limit is **within** it: the worker, `allGoalsMet`,
 `goalInfo` and the rough estimates all allow 1e-9. A new comparison with a limit needs the same, or the screen says done
@@ -204,7 +210,7 @@ Two paths produce a relaxation, both returning `{goalId: totalSteps}`:
    Probes the exact solver with uniform rungs from `RELAX_LADDER` (1, 2, 3, 5, 8,
    … 233) across **every** enabled goal, calories included and tried first for
    removal, then drops goals that weren't needed and steps survivors back a rung.
-   One worker run per probe. Calories were once left out, so a plate already over
+   One question to the worker per probe. Calories were once left out, so a plate already over
    the window had no fix and showed the dead-end message (to-do b417); the top
    rungs are loose enough that the plate eaten is itself a finished day.
 
@@ -236,7 +242,8 @@ valid completions, `renderBanner` calls `autoRelax()`, which runs the joint
 search and *applies* the smallest fix automatically — no button, no warning.
 Only a genuinely unfixable state (even full relaxation can't finish the day)
 shows a message. `_autoRelaxHash` keys the attempt to `incFeasHash()` so it runs
-once per state; `cancelRelaxSearch()` resets it so a cancelled search retries.
+once per state; `cancelRelaxSearch()` resets it so a cancelled search retries, and so does a
+search that worked, because "Restore" brings the same state back.
 
 ## Automatic calorie goal  (Weight)
 

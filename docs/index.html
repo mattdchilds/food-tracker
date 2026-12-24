@@ -679,7 +679,7 @@ self.onmessage = function(e) {
 
   // One question for the relax searches: can the day finish, with one more of pinId if given?
   if (mode === 'finish') {
-    self.postMessage({canFinish: pinId === null ? probe(Infinity, -1, -1) : probe(Infinity, foodIdxMap[pinId], -1)});
+    self.postMessage({id: 'more', canFinish: pinId === null ? probe(Infinity, -1, -1) : probe(Infinity, foodIdxMap[pinId], -1)});
     return;
   }
 
@@ -1028,7 +1028,7 @@ async function reauthLibFile(handle, action){
     if(action==='save'){ await writeLibraryFile(); }
     else{
       await loadLibraryFromFile(); render();
-      if(!precompIsValid()&&!_computing) startPrecompute();
+      if(precompDue()) startPrecompute();
       startIncFeasCompute();
     }
     return true;
@@ -1310,7 +1310,7 @@ function importLibraryJSON(){
       if(!isLibrary(data)) throw new Error('bad format');
       applyLibrary(data);
       saveState(); render();
-      if(!precompIsValid()&&!_computing) startPrecompute();
+      if(precompDue()) startPrecompute();
       closeModal(); openLibraryModal();
     }catch(e){ alert(NOT_A_LIBRARY); }
   });
@@ -1483,7 +1483,7 @@ function cancelIncFeas(){if(_incWorker){_incWorker.terminate();_incWorker=null;_
 function isExcluded(id){return !!S.excluded[id];}
 function getFoodById(id){return allFoods({includeArchived:true}).find(f=>f.id===id);}
 function servingsOf(id){return S.servings[id]||0;}
-function maxServingsOf(id){const f=getFoodById(id);return(f&&f.maxServings>=1)?f.maxServings:2;}
+function maxServingsOf(f){return f.maxServings>=1?f.maxServings:2;} // the food, not its id: a lookup builds the whole library, and the estimate asks thousands of times
 function healthColor(h){
   if(h>=.85)return'#16a34a';
   if(h>=.65)return'#84cc16';
@@ -1511,7 +1511,7 @@ function edgeSay(f){
   const r=restrictInfo(f);
   if(r) return r.lost ? `Fits today. Adding it rules out ${r.lost} of the ${r.denom} other food${r.denom===1?'':'s'} you could still eat.` : 'Fits today, and rules out nothing else.';
   const R=S.restrict;
-  return servingsOf(f.id)>=maxServingsOf(f.id) ? 'Already at today’s limit for this food.'
+  return servingsOf(f.id)>=maxServingsOf(f) ? 'Already at today’s limit for this food.'
     : !(R&&R.hash===incFeasHash()) ? 'Working out how much adding it rules out…'
     : R.partial ? 'Fits today. Too many combinations to say how much it rules out.' : 'Fits today.';
 }
@@ -2232,6 +2232,10 @@ function precompIsValid(){
   return S.precomp && S.precomp.hash === precompHash();
 }
 
+// Only an untouched day reads it. Once the day has started the exact check
+// answers, and must not wait for the plans of an empty plate.
+function precompDue(){ return !dayStarted() && !precompIsValid(); }
+
 function savePrecomp(){
   if(!S.precomp) return;
   const {feasMap,hash,truncated} = S.precomp;
@@ -2248,14 +2252,14 @@ function loadPrecomp(){
 // The worker is stopped as soon as it has answered: Chrome never collects a
 // finished one, and each holds a thread and about 9 MB until it is told to stop.
 // Every run is one message, except push: one per food (they carry an id), then
-// {finished}.
+// {finished}. The relax searches' worker stays for more questions, so its answers
+// carry an id too and exactFeasWithGoals() stops it.
+let _workerUrl = null; // one address for all of them
 function spawnWorker(onMessage, onError){
-  const blob = new Blob([WORKER_CODE],{type:'application/javascript'});
-  const url  = URL.createObjectURL(blob);
-  const w    = new Worker(url);
-  const stop = () => { URL.revokeObjectURL(url); w.terminate(); };
-  w.onmessage = ev  => { if(ev.data.id === undefined) stop(); onMessage(ev); };
-  w.onerror   = err => { stop(); onError(err); };
+  _workerUrl = _workerUrl || URL.createObjectURL(new Blob([WORKER_CODE],{type:'application/javascript'}));
+  const w = new Worker(_workerUrl);
+  w.onmessage = ev  => { if(ev.data.id === undefined) w.terminate(); onMessage(ev); };
+  w.onerror   = err => { w.terminate(); onError(err); };
   return w;
 }
 
@@ -2267,7 +2271,7 @@ function startPrecompute(){
   _worker = spawnWorker(
     ev  => {
       _worker=null; _computing=false;
-      if(precompHash() !== hash){ startPrecompute(); return; } // goals or foods changed: restart
+      if(precompHash() !== hash){ if(precompDue()) startPrecompute(); else render(); return; } // goals or foods changed: restart
       storePrecomp(ev.data, hash);
     },
     err => { console.error('Worker error:',err); _worker=null; _computing=false; _precompFailed=hash; render(); }
@@ -2297,6 +2301,7 @@ function startIncFeasCompute(){
   startRestrictCompute(); // same triggers, but it runs from an empty day too
 
   if(!dayStarted()) return; // precomp (or DP) handles it
+  cancelPrecomp();
 
   _incComputing = true;
   const hash = incFeasHash();
@@ -2441,7 +2446,7 @@ function computeFeasibility(){
   if(!started && precompIsValid() && S.precomp.feasMap && !S.precomp.truncated){
     for(const f of foods){
       if(feasMap[f.id]===false) continue;
-      if(servingsOf(f.id)>=maxServingsOf(f.id)){ feasMap[f.id]=true; continue; }
+      if(servingsOf(f.id)>=maxServingsOf(f)){ feasMap[f.id]=true; continue; }
       feasMap[f.id] = S.precomp.feasMap[f.id] !== false;
     }
     return feasMap;
@@ -2451,7 +2456,7 @@ function computeFeasibility(){
   if(started && S.incFeas && S.incFeas.hash === incFeasHash() && !S.incFeas.truncated){
     for(const f of foods){
       if(feasMap[f.id]===false) continue;
-      if(servingsOf(f.id)>=maxServingsOf(f.id)){ feasMap[f.id]=true; continue; }
+      if(servingsOf(f.id)>=maxServingsOf(f)){ feasMap[f.id]=true; continue; }
       feasMap[f.id] = S.incFeas.feasMap[f.id] !== false;
     }
     return feasMap;
@@ -2491,7 +2496,7 @@ function computeFeasibilityDP(foods, feasMap){
   const totRemCount={};
   for(const g of goals) if(g.type==='count_min') totRemCount[g.id]=0;
   for(const f of foods){
-    const avail=maxServingsOf(f.id)-servingsOf(f.id); if(avail<=0) continue;
+    const avail=maxServingsOf(f)-servingsOf(f.id); if(avail<=0) continue;
     totRemCal+=f.cal*avail;
     for(const g of goals){
       if(g.type==='count_min') totRemCount[g.id]=(totRemCount[g.id]||0)+(foodCountsForGoal(f,g)*avail);
@@ -2507,7 +2512,7 @@ function computeFeasibilityDP(foods, feasMap){
     ({tagServings:vBase, total:vBaseTotal}=varietyStats()); // the week, today's food included
     vAvailByTag={};
     for(const x of foods){
-      const a=maxServingsOf(x.id)-servingsOf(x.id);
+      const a=maxServingsOf(x)-servingsOf(x.id);
       if(a>0){ vTotalAvail+=a; for(const t of vtagsOf(x)) vAvailByTag[t]=(vAvailByTag[t]||0)+a; }
     }
     if(vdG){
@@ -2518,8 +2523,8 @@ function computeFeasibilityDP(foods, feasMap){
   }
 
   for(const f of foods){
-    if(servingsOf(f.id)>=maxServingsOf(f.id)){ feasMap[f.id]=true; continue; }
-    const avail=maxServingsOf(f.id)-servingsOf(f.id);
+    if(servingsOf(f.id)>=maxServingsOf(f)){ feasMap[f.id]=true; continue; }
+    const avail=maxServingsOf(f)-servingsOf(f.id);
     const fRemCal=f.cal*avail;
 
     let ok=false;
@@ -2555,7 +2560,7 @@ function computeFeasibilityDP(foods, feasMap){
           let calAwareRem=m*fOwnAfford;
           for(const j of foods){
             if(j.id===f.id) continue;
-            const availJ=maxServingsOf(j.id)-servingsOf(j.id); if(availJ<=0) continue;
+            const availJ=maxServingsOf(j)-servingsOf(j.id); if(availJ<=0) continue;
             const afford=j.cal>0?Math.min(availJ,Math.floor(remCalHeadroom/j.cal)):availJ;
             calAwareRem+=getMetric(j,g)*afford;
           }
@@ -2573,7 +2578,7 @@ function computeFeasibilityDP(foods, feasMap){
           let calAwareRemHS=Math.max(0,(m-g.threshold)*f.cal*fOwnAfford);
           for(const j of foods){
             if(j.id===f.id) continue;
-            const availJ=maxServingsOf(j.id)-servingsOf(j.id); if(availJ<=0) continue;
+            const availJ=maxServingsOf(j)-servingsOf(j.id); if(availJ<=0) continue;
             const mj=getMetric(j,g);
             const surJ=(mj-g.threshold)*j.cal;
             if(surJ>0){
@@ -2591,7 +2596,7 @@ function computeFeasibilityDP(foods, feasMap){
           let calAwareRemHD=Math.max(0,(g.threshold-m)*f.cal*fOwnAfford);
           for(const j of foods){
             if(j.id===f.id) continue;
-            const availJ=maxServingsOf(j.id)-servingsOf(j.id); if(availJ<=0) continue;
+            const availJ=maxServingsOf(j)-servingsOf(j.id); if(availJ<=0) continue;
             const mj=getMetric(j,g);
             const recJ=(g.threshold-mj)*j.cal;
             if(recJ>0){
@@ -2655,14 +2660,14 @@ function relaxNeededFor(f){
   const totRemCount={};
   for(const g of goals) if(g.type==='count_min') totRemCount[g.id]=0;
   for(const x of foods){
-    const availX=maxServingsOf(x.id)-servingsOf(x.id); if(availX<=0) continue;
+    const availX=maxServingsOf(x)-servingsOf(x.id); if(availX<=0) continue;
     totRemCal+=x.cal*availX;
     for(const g of goals){
       if(g.type==='count_min') totRemCount[g.id]=(totRemCount[g.id]||0)+(foodCountsForGoal(x,g)*availX);
     }
   }
 
-  const avail=maxServingsOf(f.id)-servingsOf(f.id);
+  const avail=maxServingsOf(f)-servingsOf(f.id);
   const sx=1;
   const newRawCal=rawCalNow+f.cal*sx;
   const remCal=totRemCal-f.cal*avail+f.cal*(avail-sx);
@@ -2704,7 +2709,7 @@ function relaxNeededFor(f){
       let calAwareRem=m*fOwnAfford;
       for(const j of foods){
         if(j.id===f.id) continue;
-        const availJ=maxServingsOf(j.id)-servingsOf(j.id); if(availJ<=0) continue;
+        const availJ=maxServingsOf(j)-servingsOf(j.id); if(availJ<=0) continue;
         const afford=j.cal>0?Math.min(availJ,Math.floor(remCalHeadroom/j.cal)):availJ;
         calAwareRem+=getMetric(j,g)*afford;
       }
@@ -2723,7 +2728,7 @@ function relaxNeededFor(f){
       let calAwareRemHS=Math.max(0,(m-g.threshold)*f.cal*fOwnAfford);
       for(const j of foods){
         if(j.id===f.id) continue;
-        const availJ=maxServingsOf(j.id)-servingsOf(j.id); if(availJ<=0) continue;
+        const availJ=maxServingsOf(j)-servingsOf(j.id); if(availJ<=0) continue;
         const surJ=(getMetric(j,g)-g.threshold)*j.cal;
         if(surJ>0){
           const afford=j.cal>0?Math.min(availJ,Math.floor(remCalHeadroom/j.cal)):availJ;
@@ -2742,7 +2747,7 @@ function relaxNeededFor(f){
       let calAwareRemHD=Math.max(0,(g.threshold-m)*f.cal*fOwnAfford);
       for(const j of foods){
         if(j.id===f.id) continue;
-        const availJ=maxServingsOf(j.id)-servingsOf(j.id); if(availJ<=0) continue;
+        const availJ=maxServingsOf(j)-servingsOf(j.id); if(availJ<=0) continue;
         const recJ=(g.threshold-getMetric(j,g))*j.cal;
         if(recJ>0){
           const afford=j.cal>0?Math.min(availJ,Math.floor(remCalHeadroom/j.cal)):availJ;
@@ -2763,7 +2768,7 @@ function relaxNeededFor(f){
     let vTotalAvail=0;
     const vAvailByTag={};
     for(const x of foods){
-      const a=maxServingsOf(x.id)-servingsOf(x.id);
+      const a=maxServingsOf(x)-servingsOf(x.id);
       if(a>0){ vTotalAvail+=a; for(const t of vtagsOf(x)) vAvailByTag[t]=(vAvailByTag[t]||0)+a; }
     }
     if(vrG){
@@ -2954,7 +2959,7 @@ function renderBanner(st){
     banner.textContent='Working out the plans…';
     return;
   }
-  if(!precompIsValid() && _precompFailed!==precompHash()){
+  if(precompDue() && _precompFailed!==precompHash()){
     startPrecompute();
     return;
   }
@@ -3231,36 +3236,43 @@ function enterTrackingMode(){
 // combination. Rather than punting to free tracking, probe the exact solver
 // with progressively larger uniform relaxations of every goal, calories
 // included, until the food becomes feasible, then shrink the winning set: restore goals that
-// weren't needed, and step the survivors back one rung. Each probe costs one
-// worker run (same work as the recompute after any tap), so the whole search
-// finishes while the dialog is open.
+// weren't needed, and step the survivors back one rung. Each probe is one
+// question to the worker, so the whole search finishes while the dialog is open.
 // Rungs are step COUNTS, so whatever the search lands on is a value the user
 // could have dialed in by hand — no bespoke thresholds.
 // It climbs far: loose enough, the plate already eaten is itself a finished
 // day, so the top rungs exist to make "can't finish today" not happen.
 const RELAX_LADDER=[1,2,3,5,8,13,21,34,55,89,144,233];
-let _relaxWorker=null, _relaxResolve=null, _relaxSearchTok=null;
+let _relaxWorker=null, _relaxIdle=null, _relaxResolve=null, _relaxSearchTok=null;
 let _autoRelaxHash=null, _autoRelaxFailed=false; // see autoRelax()
 let _autoUnrelaxHash=null; // see autoUnrelax()
 
 function cancelRelaxSearch(){
   _relaxSearchTok=null;
   _autoRelaxHash=null; _autoUnrelaxHash=null; // a cancelled auto-relax/unrelax should retry on the next render
-  if(_relaxWorker){_relaxWorker.terminate();_relaxWorker=null;}
-  if(_relaxResolve){const r=_relaxResolve;_relaxResolve=null;r(null);}
+  stopRelaxWorker();
+  answerRelax(null);
 }
+function stopRelaxWorker(){ clearTimeout(_relaxIdle); if(_relaxWorker){_relaxWorker.terminate();_relaxWorker=null;} }
+function answerRelax(v){ const r=_relaxResolve; _relaxResolve=null; if(r) r(v); }
 
 // Exact feasibility under a candidate goal set, via a dedicated worker
 // (doesn't disturb the precomp/incremental ones). With a foodId: can one
 // more serving of it be added? With null: does the current state have any
 // valid completion at all (the stuck-banner case)?
+// A search asks this 10 to 40 times, one after the other, and starting a worker
+// takes far longer than the answer: so one worker is kept until a second has
+// passed without a question, or the search is cancelled.
 function exactFeasWithGoals(goals, foodId){
   return new Promise(resolve=>{
     _relaxResolve=resolve;
-    _relaxWorker=spawnWorker(
-      ev=>{ _relaxWorker=null; if(_relaxResolve===resolve){_relaxResolve=null; resolve(ev.data.canFinish);} },
-      err=>{ console.error('Relax search worker error:',err); _relaxWorker=null; if(_relaxResolve===resolve){_relaxResolve=null; resolve(null);} }
-    );
+    clearTimeout(_relaxIdle);
+    if(!_relaxWorker){
+      const w=_relaxWorker=spawnWorker(
+        ev=>{ if(w!==_relaxWorker) return; _relaxIdle=setTimeout(stopRelaxWorker,1000); answerRelax(ev.data.canFinish); },
+        err=>{ if(w!==_relaxWorker) return; console.error('Relax search worker error:',err); _relaxWorker=null; answerRelax(null); }
+      );
+    }
     _relaxWorker.postMessage({
       mode: 'finish', pinId: foodId||null,
       foods: allFoods().map(f=>({...f,_cat:getFoodCategory(f),_vt:vtagsOf(f)})),
@@ -3414,6 +3426,7 @@ function autoRelax(banner){
       _relaxSearchTok=null;
       if(!res||!Object.keys(res.changes).length){ _autoRelaxFailed=true; render(); return; }
       applyRelaxSteps(res.changes);
+      _autoRelaxHash=null; // Restore brings this very state back: it must be loosened again
       startIncFeasCompute();
       saveState(); render();
     });
@@ -3977,7 +3990,7 @@ function renderCompare(){
   openModal(`<h2>Compare foods</h2>
     <p class="say">${one?'Your pick.':`Tap the one you would rather eat. ${q.length} left.`}</p>
     <div class="cmp${one?' one':''}">${cards}</div>
-    <div class="mactions">${!one?'':`${servingsOf(q[0].id)<maxServingsOf(q[0].id)?'<button type="button" class="btn pri" id="btn-cmp-eat">Add to today</button>':''}<button type="button" class="btn" id="btn-cmp-again">Start again</button>`}<button type="button" class="btn btn-cancel">Close</button></div>`);
+    <div class="mactions">${!one?'':`${servingsOf(q[0].id)<maxServingsOf(q[0])?'<button type="button" class="btn pri" id="btn-cmp-eat">Add to today</button>':''}<button type="button" class="btn" id="btn-cmp-again">Start again</button>`}<button type="button" class="btn btn-cancel">Close</button></div>`);
   if(one){
     document.getElementById('btn-cmp-again').addEventListener('click',openCompare);
     document.getElementById('btn-cmp-eat')?.addEventListener('click',()=>{ closeModal(); addServing(q[0].id); });
@@ -4513,17 +4526,18 @@ loadState();
 applyAutoGoal();
 document.getElementById('ex-input').value=S.exCals||'';
 document.getElementById('sort-sel').value=S.sort||'name';
+startIncFeasCompute(); // before the first render, which would otherwise price the +N from the rough estimate
 render();
-if(!precompIsValid()&&!_computing) startPrecompute();
-// If foods were already eaten in the restored state, kick off incremental feasibility
-startIncFeasCompute();
+if(precompDue()) startPrecompute();
+const _atLaunch=incFeasHash();
 // Ask the browser to keep our storage — localStorage is the source of truth
 initPersistentStorage();
 // Async: attempt to link library file (may reload library data from file)
 initLibFile().then(()=>{
   render();
   sendPcCopy();
-  if(!precompIsValid()&&!_computing) startPrecompute();
+  if(incFeasHash()===_atLaunch) return; // the runs started above are for this very day
+  if(precompDue()) startPrecompute();
   startIncFeasCompute();
 });
 // PWA: register service worker (skipped on file:// so local dev keeps working)

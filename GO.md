@@ -19,7 +19,7 @@ Candidate free-time work, one line each.
   changed food or goal would tell him; it would also be one more nag, and nothing is lost meanwhile (the browser's copy wins).
 - Seen in the bug check of 2026-12-23: archiving a food eaten today takes it off today's plate, calories and all, without a word (Delete does too, but asks first). He would notice a change: a proposal.
 - Neither the export nor the PC copy holds `HIST` (the past days behind the week strip) or today's plate, so a reinstall starts the week empty. `libraryData()` is the one place to add it.
-- Launch starts the bars' sweep twice: INIT calls `startIncFeasCompute()` directly and again after `initLibFile()`, which cancels the first run. Harmless, a little wasted work; the second is only needed when the file changed something.
+- Proposal: Restore on a day that cannot finish on the plain goals loosens them again at once, as it should, so the button seems to do nothing. A word saying so, or no button then.
 - A chart or line in ⚖ Weight for calories logged per day against the target, from `body.days`: the data is already kept.
 - The estimator ignores today's food until the day finalizes; a weigh-in taken the morning after a big untracked day reads as scale noise. Fine so far, worth a second look once real data exists.
 
@@ -29,6 +29,20 @@ Candidate free-time work, one line each.
 ## Done and dead ends
 
 Newest first: date, item, what came of it.
+
+- **2026-12-24, Check, speed: a tap, a day that is stuck, opening the app.** Measured in headless Chrome with his library, the page slowed 4 times to stand in for a phone, on a busy PC.
+  (1) Every tap held the page for 0.6 to 0.9 s before anything showed, now about 0.05: the rough estimate behind the cards rebuilt the food list some 3,300 times.
+  Typing exercise held it 2 to 4.6 s, now 0.1. (2) On a weak signal the app waited for the network although it is kept on the phone: with a server that takes 6 s it opened after 6.2 s,
+  now after 1.6. The update is kept and opens the next time; on a good signal it still comes at once. (3) Loosening a day that is too full started a new worker for each of its 15 to 35 questions,
+  16.5 ms each of which 0.3 were the answer; one worker now stays for all. With food eaten the plans of an empty plate are no longer worked out: the loosening and the +N waited
+  for them. One such day, not slowed: 2 s before, 0.3 to 0.4 now. (4) At launch the bars' sweep started twice (the Menu's item), now once.
+  Found on the way, a fault: Restore on a day that had been loosened by itself left "Loosening goals so today can still finish…" up for good with nothing happening. Made to happen on the
+  build before with the real button; now the day is loosened again, three times out of three.
+  Proof: the build before beside the new one in the same browser, 47 states over the session, the last 5 on the final code (taps, too much, exercise, skips, three taps at once, both ways through the dialog, take off, Restore, empty):
+  the same foods, steps, bars and +N in 45; one compared a finished with an unfinished day (played again: the same steps), in one a bar was still striped because its time was up, which two
+  copies of one build do as well. `node tools/solver-check.js` and `node tools/body-sim.js` OK; opening with an update, a slow, a failing and no network, no errors.
+  Once a step of the comparison did not come back for 46 s, on the new build; the same steps again, on two pages, never paused over 1.3 s (an empty page beside them 0.8). Taken for the full PC, not proven.
+  Not a problem: over 124,000 yes or no questions on 29,000 made-up days took 126 ms at the most, the +N run 1 s at the most on 603. Not measured on his phone.
 
 - **2026-12-24, free time: the planner against every possible day.** New: `node tools/solver-check.js`. It makes up small days and lists every plate that can still come of
   each, then compares the worker's answers with the list; until now they had only been compared with older builds of themselves. It found three faults, all mended:

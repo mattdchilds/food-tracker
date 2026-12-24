@@ -1,7 +1,8 @@
 'use strict';
 // Bump CACHE_VERSION on deploys that change cached assets.
-const CACHE_VERSION = 'v48';
+const CACHE_VERSION = 'v49';
 const CACHE_NAME = 'meal-planner-' + CACHE_VERSION;
+const WAIT_MS = 1500; // how long opening the app waits for the network before the kept one opens
 const SHELL = [
   './',
   './index.html',
@@ -27,24 +28,28 @@ self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
 
-  // Navigations: network-first so app updates land on next reload; cache fallback for offline.
+  // Navigations: network-first so app updates land on next reload; cache fallback for offline, and
+  // for a network slower than WAIT_MS: what it still brings is kept, and opens the next time.
   // The fallback is the app, so another page of this site must not take its place in the cache,
   // nor GitHub's error page: with the site down, the app opens from the cache as it does offline.
   if (req.mode === 'navigate') {
     const page = req.url.split(/[?#]/)[0], app = self.registration.scope;
-    e.respondWith(
-      fetch(req)
-        .then(res => {
-          if (page !== app && page !== app + 'index.html') return res;
-          if (res.status >= 400) return caches.match('./index.html').then(kept => kept || res);
-          if (res.ok) {
-            const copy = res.clone();
-            caches.open(CACHE_NAME).then(c => c.put('./index.html', copy));
-          }
-          return res;
-        })
-        .catch(() => caches.match('./index.html'))
-    );
+    const isApp = page === app || page === app + 'index.html';
+    const kept = () => caches.match('./index.html');
+    const net = fetch(req)
+      .then(res => {
+        if (!isApp) return res;
+        if (res.status >= 400) return kept().then(k => k || res);
+        if (res.ok) {
+          const copy = res.clone();
+          e.waitUntil(caches.open(CACHE_NAME).then(c => c.put('./index.html', copy)).catch(() => {}));
+        }
+        return res;
+      })
+      .catch(kept);
+    const slow = () => new Promise(done => setTimeout(done, WAIT_MS)).then(kept).then(k => k || net);
+    e.waitUntil(net); // the page may be open already when the update arrives
+    e.respondWith(isApp ? Promise.race([net, slow()]) : net);
     return;
   }
 
