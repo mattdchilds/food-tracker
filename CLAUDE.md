@@ -21,7 +21,8 @@ and the solver's Web Worker source all inline). GitHub Pages serves `docs/` at
 the repo's Pages URL; the user installs it on their phone.
 
 - [docs/sw.js](docs/sw.js) — service worker. Navigations are network-first,
-  everything else stale-while-revalidate. `CACHE_VERSION` gates the cache.
+  everything else stale-while-revalidate. `CACHE_VERSION` gates the cache. An error
+  page (400 and up) is neither shown as the app nor kept: the cached app opens instead.
 - [docs/manifest.webmanifest](docs/manifest.webmanifest), `docs/icons/` — PWA shell.
 - `food-library.json`, `Blank Sheet - Sheet2.csv` — the user's real data,
   gitignored. Never commit them.
@@ -352,11 +353,16 @@ edit instead of dropping it.
 - The linked `food-library.json` is a backup mirror, written fire-and-forget on
   every `saveState()`. Permission can lapse between sessions; the app never
   auto-prompts (a surprise browser dialog every launch was worse).
+- **At launch the linked file is read only when somebody else wrote it.** `lk('fileAt')` is the file's time
+  when it and this browser last held the same. Still that time: what is here is as new or newer (an edit made in the
+  second before the app closed never reached the file) and goes out. Another time: another browser wrote it, and it
+  comes in and is saved here at once. While a save fails here (`_unsaved`) no time is kept, so the file is read next time.
+  Linking writes to the file, so `pickLibFile` refuses one that `isLibrary()` does not know.
 - **Don't nag about a lapsed file permission.** A lapse parks the handle in
   `_lapsedHandle` (not `_libFileHandle`, so no write is attempted). At launch it
   is *silent* unless `haveLocalLibrary()` is false — only then is the file the
   one copy of the data and worth interrupting for. The banner otherwise appears
-  when `writeLibraryFile()` has an actual change to push out, carries a "Not now"
+  when a write finds the permission gone (not after a launch without it: `saveLibraryToFile` stops first), carries a "Not now"
   (`_reauthMuted`, session-scoped), and the status plus a Re-authorize button
   live in Library. `reauthLibFile(handle, action)` is the one re-grant path.
 - **Copy on the PC** (Library → "Keep a copy on my PC", off until ticked;

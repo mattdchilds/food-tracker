@@ -15,12 +15,9 @@ Candidate free-time work, one line each.
 - Proposal: the phone's Back button closes an open dialog. Today it leaves the app, whatever is open (`openModal` pushing a history entry, `popstate` closing).
 - Proposal: Edit opened from Library and backup goes back to that list on Save, not to the food page, for going through many foods.
 - Proposal: a Keep button in ✎ Edit of a temporary food, to make it permanent. Today it has to be typed in again.
-- Seen in the bug check of 2026-12-23, reproduced, not mended: a linked library file (PC) loses an edit when the page closes within a second of it, because
-  the older file is loaded over localStorage at the next launch (a "newer than the file" flag would do).
-- Same check: 📚 Open Library File on a JSON that is no library overwrites that file (`pickLibFile` lacks the test `importLibraryJSON` has). After a lapsed permission
-  `saveLibraryToFile` returns before the banner that `CLAUDE.md`, Persistence, promises.
-- Same check: `sw.js` shows and keeps a 503 page of GitHub's as the app, also offline afterwards; take only an ok answer, else the cached app.
-- Same check: archiving a food eaten today takes it off today's plate, calories and all, without a word (Delete does too, but asks first). He would notice a change: a proposal.
+- Proposal: a launch without the permission for the linked library file (PC) says so only in Library and backup, also when foods change after it. A banner at the first
+  changed food or goal would tell him; it would also be one more nag, and nothing is lost meanwhile (the browser's copy wins).
+- Seen in the bug check of 2026-12-23: archiving a food eaten today takes it off today's plate, calories and all, without a word (Delete does too, but asks first). He would notice a change: a proposal.
 - Neither the export nor the PC copy holds `HIST` (the past days behind the week strip) or today's plate, so a reinstall starts the week empty. `libraryData()` is the one place to add it.
 - Launch starts the bars' sweep twice: INIT calls `startIncFeasCompute()` directly and again after `initLibFile()`, which cancels the first run. Harmless, a little wasted work; the second is only needed when the file changed something.
 - `node tools/body-sim.js` takes over a minute; its rows are independent runs and could go to worker threads. The rows share nothing but the `hist` totals.
@@ -30,6 +27,17 @@ Candidate free-time work, one line each.
 ## Done and dead ends
 
 Newest first: date, item, what came of it.
+
+- **2026-12-23, free time: three ways to lose saved data, mended** (the Menu's three from the bug check).
+  (1) A linked library file on the PC: an edit made in the second before the page closed was gone, because the older file was loaded over it at the next
+  launch. The file's own time now tells whether anybody else wrote it; if not, the browser's copy wins. (2) Opening a file that is no
+  library wrote the library over it; it is refused now, like Import does. (3) An error page of GitHub's was shown and kept as the app,
+  also offline afterwards; the cached app opens instead. Found on the way: what another browser had put in the file lived in memory only until the next
+  change here, and Open library file hid the banner that asks for the permission to write. How it works is in `CLAUDE.md`, Persistence.
+  Proof, headless Chrome with real browser files (made-up foods, a stand-in for the file picker and for a refused permission): 27 checks on the file (closed at
+  once after an add, a delete and a weigh-in, another browser's change, two windows, storage full, storage cleared, permission lapsed, import) and
+  9 on the service worker (503, 404, offline after, an update still arrives) all pass; the build before fails 11 of the 27 and 5 of the first 6 of the 9.
+  `node tools/body-sim.js` OK. Not tried with a file on his disk.
 
 - **2026-12-23, by a go of the Go page (its to-do 3d67): To-dos is out of the menu.** His ask: one list for all apps, on the Go page (PC and phone), and the old to-do page with its server is gone.
   The menu's rows are all buttons now. Proof: headless Chrome, the menu opens with its other ten rows and no error.

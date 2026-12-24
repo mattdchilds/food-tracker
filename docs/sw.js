@@ -1,6 +1,6 @@
 'use strict';
 // Bump CACHE_VERSION on deploys that change cached assets.
-const CACHE_VERSION = 'v44';
+const CACHE_VERSION = 'v45';
 const CACHE_NAME = 'meal-planner-' + CACHE_VERSION;
 const SHELL = [
   './',
@@ -28,13 +28,16 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
 
   // Navigations: network-first so app updates land on next reload; cache fallback for offline.
-  // The fallback is the app, so another page of this site must not take its place in the cache.
+  // The fallback is the app, so another page of this site must not take its place in the cache,
+  // nor GitHub's error page: with the site down, the app opens from the cache as it does offline.
   if (req.mode === 'navigate') {
     const page = req.url.split(/[?#]/)[0], app = self.registration.scope;
     e.respondWith(
       fetch(req)
         .then(res => {
-          if (page === app || page === app + 'index.html') {
+          if (page !== app && page !== app + 'index.html') return res;
+          if (res.status >= 400) return caches.match('./index.html').then(kept => kept || res);
+          if (res.ok) {
             const copy = res.clone();
             caches.open(CACHE_NAME).then(c => c.put('./index.html', copy));
           }

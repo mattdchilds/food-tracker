@@ -1091,14 +1091,15 @@ async function pickLibFile(){
   if(!HAS_FSA) return;
   try{
     const [handle]=await window.showOpenFilePicker({types:[{description:'Food Library',accept:{'application/json':['.json']}}]});
+    const got=await readLibFile(handle);
+    if(!got){ alert(NOT_A_LIBRARY); return; }   // a linked file is written over: never one that holds something else
     _libFileHandle=handle; _lapsedHandle=null; _reauthMuted=false;
     await IDB.set('libFileHandle',handle);
-    const data=await readLibFile(handle);
-    if(data) applyLibrary(data);
-    await writeLibraryFile();
-    document.getElementById('lib-banner').className='hidden';
+    applyLibrary(got.data);
     LS.set(lk('lib_dismissed'),false);
     saveState(); render();
+    document.getElementById('lib-banner').className='hidden';
+    await writeLibraryFile();   // last: it puts up the banner when Chrome has only let us read
   }catch(e){if(e.name!=='AbortError')console.error(e);}
 }
 
@@ -1121,15 +1122,31 @@ async function unlinkLibFile(){
   showLibBanner('unlinked');
 }
 
+function isLibrary(d){ return !!d&&typeof d==='object'&&!!(d.goals||d.custom||d.overrides); }
+const NOT_A_LIBRARY='Could not read that file — is it a food-library.json export?';
+
+// {data, at: when the file was last written}, or null when no library can be read from it
 async function readLibFile(handle){
-  try{const file=await handle.getFile();return JSON.parse(await file.text());}catch{return null;}
+  try{
+    const file=await handle.getFile(), data=JSON.parse(await file.text());
+    return isLibrary(data)?{data,at:file.lastModified}:null;
+  }catch{return null;}
 }
 
+// `fileAt` is the file's time when it and this browser last held the same. Still
+// that time at launch: nobody else wrote it, so what is here is as new or newer
+// (an edit made just before the app closed) and goes out. Any other time: another
+// browser wrote it, and it comes in.
 async function loadLibraryFromFile(){
   if(!_libFileHandle) return;
-  const data=await readLibFile(_libFileHandle);
-  if(data) applyLibrary(data);
+  const got=await readLibFile(_libFileHandle);
+  if(!got) return;
+  if(haveLocalLibrary()&&got.at===LS.get(lk('fileAt'),null)){ saveLibraryToFile(); return; }
+  applyLibrary(got.data);
+  saveState(); keepFileAt(got.at);
 }
+// With a save that failed here, the file is the better copy: no time, so it is read at the next launch
+function keepFileAt(at){ if(_unsaved.size) LS.del(lk('fileAt')); else LS.set(lk('fileAt'),at); }
 
 // What the guidelines hang each of the user's added goals on (his ask, to-do
 // e0eb): fiber 14 g and saturated fat 11 g (a tenth of the calories) per 1,000
@@ -1185,14 +1202,12 @@ function saveLibraryToFile(){
   schedulePcCopy();
   if(!_libFileHandle) return;
   clearTimeout(_libSaveTimer);
-  _libSaveTimer=setTimeout(()=>{_libSaveTimer=null;writeLibraryFile();},1000);
+  _libSaveTimer=setTimeout(writeLibraryFile,1000);
 }
 // Flush a pending debounced save when the app is backgrounded/closed, so the
 // file never lags behind localStorage across sessions.
 document.addEventListener('visibilitychange',()=>{
-  if(document.visibilityState==='hidden'&&_libSaveTimer){
-    clearTimeout(_libSaveTimer);_libSaveTimer=null;writeLibraryFile();
-  }
+  if(document.visibilityState==='hidden'&&_libSaveTimer) writeLibraryFile();
   if(document.visibilityState==='visible' && rolloverIfNeeded()) render();
   sendPcCopy();   // leaving: a save still waiting goes now; coming back: one the PC missed goes again
 });
@@ -1208,7 +1223,9 @@ window.addEventListener('storage',ev=>{
   clearTimeout(_behindTimer); _behindTimer=setTimeout(()=>{ if(rolloverIfNeeded()) render(); },100);
 });
 async function writeLibraryFile(){
-  if(!_libFileHandle){
+  clearTimeout(_libSaveTimer); _libSaveTimer=null;
+  const file=_libFileHandle;
+  if(!file){
     // A linked-but-lapsed file plus an actual change to write: this, not launch,
     // is the moment the permission is worth asking about.
     if(_lapsedHandle) showLibBanner('reauth',_lapsedHandle,'save');
@@ -1218,14 +1235,15 @@ async function writeLibraryFile(){
     // Background saves must never trigger a permission prompt (mobile Chrome
     // doesn't persist the grant and would re-prompt on every write) — if not
     // granted, show the reauth banner and let the user grant via a gesture.
-    const perm=await _libFileHandle.queryPermission({mode:'readwrite'});
+    const perm=await file.queryPermission({mode:'readwrite'});
     if(perm!=='granted'){
-      _lapsedHandle=_libFileHandle; _libFileHandle=null;
+      _lapsedHandle=file; _libFileHandle=null;
       showLibBanner('reauth',_lapsedHandle,'save');return;
     }
-    const w=await _libFileHandle.createWritable();
+    const w=await file.createWritable();
     await w.write(JSON.stringify(libraryData(),null,2));
     await w.close();
+    keepFileAt((await file.getFile()).lastModified);
   }catch(e){console.error('Library save failed:',e);}
 }
 
@@ -1307,12 +1325,12 @@ function importLibraryJSON(){
     const file=inp.files&&inp.files[0]; if(!file) return;
     try{
       const data=JSON.parse(await file.text());
-      if(!data||typeof data!=='object'||(!data.goals&&!data.custom&&!data.overrides)) throw new Error('bad format');
+      if(!isLibrary(data)) throw new Error('bad format');
       applyLibrary(data);
       saveState(); render();
       if(!precompIsValid()&&!_computing) startPrecompute();
       closeModal(); openLibraryModal();
-    }catch(e){ alert('Could not read that file — is it a food-library.json export?'); }
+    }catch(e){ alert(NOT_A_LIBRARY); }
   });
   inp.click();
 }
