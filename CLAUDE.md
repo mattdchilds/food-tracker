@@ -38,6 +38,10 @@ There is no build step and no package.json. Edit the HTML, reload. Three checks 
 The screens are HTML strings, so every name that lands in one goes through `esc()`: foods,
 goals and their units, tabs, presets, tags. The assistant names foods from web pages, and
 the API key is in localStorage, where a script smuggled in by a name could read it.
+Numbers are drawn without it: `onlyNumbers()` in `applyLibrary` makes sure a library that comes in (a file, the PC's copy) holds
+numbers there, so a new numeric field goes in `NUMBERS`. The second wall is the Content-Security-Policy at the top of the page:
+no handler in an attribute runs (`oninput=`: use a listener), no `eval`, and only the addresses in `connect-src` can be reached,
+so a new server goes in there. Playwright's `wait_for_function` uses `eval`: poll in `page.evaluate` instead.
 
 ## Core model
 
@@ -447,7 +451,7 @@ the page's solver worker running: wrap it in `timeout -k 2 15`, give each run it
 
 Playwright for Python is installed on the PC and is the easier route for anything
 with a worker: serve `docs/` from a thread, open it with `service_workers='block'`,
-and wait for `!_computing && !_incComputing && !_restrictWorker` (top-level `let`s
+and wait in `page.evaluate` for `!_computing && !_incComputing && !_restrictWorker` (top-level `let`s
 are visible to `page.evaluate`). Closing Chrome can take 15 s, so print the results
 and `os._exit(0)` instead; run independent cases as separate processes, about five
 at a time.

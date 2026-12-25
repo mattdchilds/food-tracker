@@ -4,6 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#0b1220">
+<!-- What this page may run and reach: its own script and the solver's worker, OpenAI and the copy on the PC.
+     No handler in an attribute (onclick=, oninput=) runs: use a listener. A new address goes in connect-src. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'unsafe-inline'; script-src-attr 'none'; style-src 'unsafe-inline'; worker-src 'self' blob:; connect-src 'self' https://api.openai.com https://desktop.tail595cdb.ts.net:8445; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Meal Planner</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
@@ -1035,8 +1038,18 @@ function mergeGoals(saved){
   return [...merged,...saved.filter(g=>!g.builtin).map(guideGoal)];
 }
 
+// The screens draw a library's numbers without esc(), so whatever file it came from, a number is one
+const NUMBERS=new Set(['cal','maxServings','goal','range','threshold','rate','default','relaxStep','lb','wt','heightIn','age','activity','floor','snack','r','e','g','x']);
+function onlyNumbers(o, all){
+  for(const [k,v] of Object.entries(o)){
+    if(all||NUMBERS.has(k)){ if(typeof v==='string'||v&&typeof v==='object') o[k]=+v||0; }
+    else if(v&&typeof v==='object') onlyNumbers(v, k==='extras');
+  }
+}
+
 function applyLibrary(data){
   if(!data||typeof data!=='object') return;
+  onlyNumbers(data);
   if(Array.isArray(data.goals)) S.goals=mergeGoals(data.goals);
   if(data.overrides&&typeof data.overrides==='object') S.overrides=data.overrides;
   if(Array.isArray(data.custom)) S.custom=data.custom;
@@ -1727,7 +1740,7 @@ const BODY_DEF = {on:false, heightIn:0, age:0, sex:'m', activity:1.25, rate:1.25
                   weights:[], days:{}, goal:0, goalDate:'', band:null, wt:0, wtDate:''};
 function normBody(b){
   const o={...BODY_DEF, ...(b&&typeof b==='object'?b:{})};
-  o.weights=(Array.isArray(o.weights)?o.weights:[]).filter(m=>m&&m.d&&m.lb>0).sort((x,y)=>x.d<y.d?-1:1);
+  o.weights=(Array.isArray(o.weights)?o.weights:[]).filter(m=>m&&/^\d{4}-\d\d-\d\d$/.test(m.d)&&m.lb>0).sort((x,y)=>x.d<y.d?-1:1);
   o.days=(o.days&&typeof o.days==='object')?{...o.days}:{};
   return o;
 }
@@ -2994,7 +3007,10 @@ function refreshDialog(){
   else if(has('[data-pid]')) showPresetPicker();
   else if(has('#btn-track-add,.cmp,[data-cmp-cat]')) closeModal(); // does not fit, Compare
 }
-document.getElementById('mbox').addEventListener('input',()=>{ _typed=true; });
+document.getElementById('mbox').addEventListener('input',ev=>{
+  _typed=true;
+  const e=ev.target; if(e.type==='range'){ e.dataset.moved=1; e.closest('label').querySelector('output').textContent=(+e.value).toFixed(2); }
+});
 document.getElementById('overlay').addEventListener('click',ev=>{
   if(ev.target===document.getElementById('overlay')) closeModal();
 });
@@ -3171,8 +3187,7 @@ function foodFields(f){
       ${fg('Calories',`<input type="number" name="cal" value="${f.cal??''}" required min="0" max="5000" placeholder="0" inputmode="numeric">`)}
       ${goals.filter(g=>!slides(g)).map(g=>fg(`${esc(g.name)}${g.unit?` <small>${esc(g.unit)}</small>`:''}`,`<input type="number" name="ex_${esc(g.id)}" value="${val(g)}" min="0" step="any" inputmode="decimal">`)).join('')}
     </div>
-    ${goals.filter(slides).map(g=>fg(`${esc(g.name)} <output>${val(g).toFixed(2)}</output>`,`<input type="range" name="ex_${esc(g.id)}" value="${val(g)}" min="0" max="1" step="0.05"
-      oninput="this.dataset.moved=1;this.parentNode.querySelector('output').textContent=(+this.value).toFixed(2)">`)).join('')}
+    ${goals.filter(slides).map(g=>fg(`${esc(g.name)} <output>${val(g).toFixed(2)}</output>`,`<input type="range" name="ex_${esc(g.id)}" value="${val(g)}" min="0" max="1" step="0.05">`)).join('')}
     ${aiVarietyOn()?fg('Variety tags <small>1 to 3 food families, with commas</small>',`<input type="text" name="vtags" value="${esc((f.vtags||[]).join(', '))}" placeholder="pizza (empty: a family of its own)">`):''}`;
 }
 // What the fields say, over what the food had

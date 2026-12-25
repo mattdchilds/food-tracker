@@ -167,7 +167,8 @@ def main():
 
         def settle():
             try:
-                pg.wait_for_function('__idle()', timeout=40000, polling=50)
+                # not wait_for_function: it uses eval, which the page's own rules (its Content-Security-Policy) refuse
+                assert pg.evaluate('async () => { const end = performance.now() + 40000; while (!__idle()) { if (performance.now() > end) return false; await new Promise(r => setTimeout(r, 50)); } return true; }')
                 return True
             except Exception:
                 fault('never settles: ' + pg.evaluate("JSON.stringify({_computing,_incComputing,r:!!_restrictWorker,p:!!_pushWorker,f:!!_fewest,w:_waiting.length,b:document.getElementById('recompute-banner').textContent})") + ' ' + goals())
