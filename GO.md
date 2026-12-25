@@ -44,7 +44,7 @@ Newest first: date, item, what came of it.
   except for a browser with its goals wiped but the old flag left, where variety came back on and now stays off. The assistant was a stand-in, and the changed tag tool was tried by calling it, not by the real one.
   `names-check`, `body-sim`, `solver-check` OK; `press-check` seeds 131 and 132, 825 presses, clean. `CACHE_VERSION` v65. Not seen on his phone. Not looked at: Weight and its chart, the styles.
 
-- **2026-12-25, Check, design: the main page, what opens under the top, the menu and the food page** (first time here). Nothing changed in the app: three changes are built and wait under For Matthew, pictures and `change.patch` in
+- **2026-12-25, Check, design: the main page, what opens under the top, the menu and the food page** (first time here). Nothing changed in the app: three changes are built and wait under For Matthew, pictures and `change-v65.patch` (`change.patch` is for the build before the clean-up) in
   `I:/go/data/shown/meals-design-20261225/`. What it costs him today: (1) the menu has 93 words in ten rows, and its last row, Reset the day, lies under Close (739 px in view of 784); two rows repeat buttons that are always at the top. New: 23 words, all in view.
   (2) Exercise, the thing he types there, stands under seven goals and two sentences; that part is 507 px and 139 words, new 389 and 89. (3) Eaten today is in library order in a strip that scrolls sideways, so the food just tapped is often out of sight. New: last tapped first.
   Wrapping the strip over more lines was dropped: every tap on a card would move the cards under his finger.
