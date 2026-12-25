@@ -35,6 +35,16 @@ Candidate free-time work, one line each.
 
 Newest first: date, item, what came of it.
 
+- **2026-12-25, Check, security: who can reach his key and his food library** (first time here). Looked at: the copy on the PC, what comes in (library files, the PC's copy, the assistant), what the page may reach, the repo and its history.
+  Mended: a library file with markup where a number belongs (a food's calories or most servings, a goal's limit, a weigh-in's date) was drawn as HTML, and could run a script beside the OpenAI key. A number that comes in is made
+  a number now, and the page has a Content-Security-Policy: no script in drawn HTML runs, and it can reach OpenAI and the PC's copy only. How it works is in `CLAUDE.md`, What this is.
+  Nothing wrong: the PC's copy refuses another site, a made-up host name, a call sent on for somebody else and one that does not say where it comes from (6 tries by hand, one more over Tailscale); it listens on this PC only, and is tailnet only.
+  No key or weigh-ins found in the repo or its history (searched by pattern); the export does not hold the key.
+  Proof: headless Chromium, each of 55 kinds of value in a made-up library poisoned in turn, the menu's dialogs, the food forms and the goal and group editors opened: 12 landed as HTML and 4 ran on the build before, 0 now, also as a list instead of a text.
+  A request, an image and a beacon to a strange address: all three left before, none now. His own library passes unchanged; solver, slider, offline start and both allowed addresses work. `names-check`, `body-sim`, `solver-check` OK,
+  `press-check` seeds 81 and 82 clean (its waiting used `eval`, which the page now refuses: mended). `CACHE_VERSION` v61, 6234747; the live page opens without a complaint. Not seen on his phone.
+  Not looked at: the real assistant, and what a web page it reads could talk it into: at worst wrong numbers on his foods, and the PC keeps older copies.
+
 - **2026-12-25, free time: a dialog left open overnight no longer mixes up days.** Weight stays open after Log. Opened again the next morning it still had yesterday's date and refused today's, so the new weigh-in was
   written over yesterday's without a word. It now stands on the new day; a weight already typed stays, with its date, and today can be chosen. In the same way, each made to happen first: "Does not fit today" could put a temporary
   food of yesterday on the new plate, where it cannot be seen; the food page, Pick activity and Compare went on with yesterday's numbers; Edit goal on Calories put yesterday's automatic target back.
