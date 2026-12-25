@@ -18,7 +18,7 @@ Candidate free-time work, one line each.
 - Proposal: a launch without the permission for the linked library file (PC) says so only in Library and backup, also when foods change after it. A banner at the first
   changed food or goal would tell him; it would also be one more nag, and nothing is lost meanwhile (the browser's copy wins).
 - Seen in the bug check of 2026-12-23: archiving a food eaten today takes it off today's plate, calories and all, without a word (Delete does too, but asks first). He would notice a change: a proposal.
-- Neither the export nor the PC copy holds `HIST` (the past days behind the week strip) or today's plate, so a reinstall starts the week empty. `libraryData()` is the one place to add it.
+- **What he ate today is in no backup**: a phone wiped at noon loses that morning. The past days are in it since 2026-12-25; today's plate would go to the PC at every tap, so it was left out.
 - Proposal: Restore on a day that cannot finish on the plain goals loosens them again at once, as it should, so the button seems to do nothing. A word saying so, or no button then.
 - A chart or line in ⚖ Weight for calories logged per day against the target, from `body.days`: the data is already kept.
 - The estimator ignores today's food until the day finalizes; a weigh-in taken the morning after a big untracked day reads as scale noise. Fine so far, worth a second look once real data exists.
@@ -34,6 +34,13 @@ Candidate free-time work, one line each.
 ## Done and dead ends
 
 Newest first: date, item, what came of it.
+
+- **2026-12-25, free time: the backup holds the past days too** (the Menu's item). The export, the linked file and the copy on the PC held foods, goals and weigh-ins, but not the days behind the week,
+  so a new phone or a wiped browser started the week empty. Now the last 60 days go along, with the date of "Start the week over". Only a browser without foods or without past days takes them, and a day of its own stays.
+  A file from before still comes in. The line under "Keep a copy on my PC" names the past days. The server on the PC needed nothing.
+  Proof: headless Chromium, made-up days, the PC played by a stand-in: a wiped browser with one day of its own, the PC copy brought back, and an export imported into an empty one: the same week, steps and calories.
+  A browser in use kept its own days, a file with markup in its days drew none (12 checks). `names-check`, `body-sim`, `solver-check` OK, `press-check` seeds 91 and 92 clean. `CACHE_VERSION` v62.
+  Not seen on his phone; 60 days are some 10 to 15 KB, on top of the 31 KB the copy is now.
 
 - **2026-12-25, Check, security: who can reach his key and his food library** (first time here). Looked at: the copy on the PC, what comes in (library files, the PC's copy, the assistant), what the page may reach, the repo and its history.
   Mended: a library file with markup where a number belongs (a food's calories or most servings, a goal's limit, a weigh-in's date) was drawn as HTML, and could run a script beside the OpenAI key. A number that comes in is made

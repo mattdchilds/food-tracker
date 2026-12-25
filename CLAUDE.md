@@ -308,7 +308,8 @@ the solver just sees a different number.
   arrives later.
 - Weigh-ins can't be recomputed, so `body` rides in the library file and the
   JSON export — but `applyLibrary` only adopts a file's copy when this browser
-  has no weigh-ins. No personal numbers belong in the source: the repo is public.
+  has no weigh-ins. The past days (`HIST`, and the "Start the week over" date) ride along by the same rule: only a browser
+  without foods or without past days of its own takes them, and a day it has itself stays. Today's plate is in no backup. No personal numbers belong in the source: the repo is public.
 
 ## Day boundary
 

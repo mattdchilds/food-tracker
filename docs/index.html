@@ -1039,17 +1039,18 @@ function mergeGoals(saved){
 }
 
 // The screens draw a library's numbers without esc(), so whatever file it came from, a number is one
-const NUMBERS=new Set(['cal','maxServings','goal','range','threshold','rate','default','relaxStep','lb','wt','heightIn','age','activity','floor','snack','r','e','g','x']);
+const NUMBERS=new Set(['cal','maxServings','goal','range','threshold','rate','default','relaxStep','lb','wt','heightIn','age','activity','floor','snack','r','e','g','x','exCals','calGoal','relaxScore','completionPct']);
 function onlyNumbers(o, all){
   for(const [k,v] of Object.entries(o)){
     if(all||NUMBERS.has(k)){ if(typeof v==='string'||v&&typeof v==='object') o[k]=+v||0; }
-    else if(v&&typeof v==='object') onlyNumbers(v, k==='extras');
+    else if(v&&typeof v==='object') onlyNumbers(v, k==='extras'||k==='servings');
   }
 }
 
 function applyLibrary(data){
   if(!data||typeof data!=='object') return;
   onlyNumbers(data);
+  const noDays=!haveLocalLibrary()||!Object.keys(HIST).length;
   if(Array.isArray(data.goals)) S.goals=mergeGoals(data.goals);
   if(data.overrides&&typeof data.overrides==='object') S.overrides=data.overrides;
   if(Array.isArray(data.custom)) S.custom=data.custom;
@@ -1059,12 +1060,19 @@ function applyLibrary(data){
   // this browser's copy is the live one. A file only supplies them when there
   // are none here (a fresh install or cleared storage), never over the top.
   if(data.body&&typeof data.body==='object'&&!S.body.weights.length){ S.body=normBody(data.body); _bodyEst=null; }
+  // The past days likewise. A new browser may have a day or two of its own by now: those stay, the rest comes in
+  if(noDays&&data.hist){
+    const next={...normHist(data.hist), ...HIST};
+    if(LS.set(lk('hist'),next)){ HIST=next; _trailCache=null; syncBodyDays(); }
+    if(DATE_RE.test(data.weekReset)&&!LS.get(lk('week_reset'),'')) LS.set(lk('week_reset'),data.weekReset);
+  }
   applyAutoGoal();   // the calorie target that came with the goals may be another day's
 }
 
 // What a library file, an export and the copy on the PC hold.
 function libraryData(){
-  return {version:1,goals:S.goals,overrides:S.overrides,custom:S.custom,exercisePresets:S.exercisePresets,categories:S.categories,body:S.body};
+  return {version:1,goals:S.goals,overrides:S.overrides,custom:S.custom,exercisePresets:S.exercisePresets,categories:S.categories,body:S.body,
+    hist:HIST,weekReset:LS.get(lk('week_reset'),'')};
 }
 
 let _libSaveTimer=null;
@@ -1174,7 +1182,7 @@ async function setPcCopy(on){
 }
 function pcCopyLine(){
   const at=LS.get(lk('pcCopyAt'),0);
-  if(!pcCopyOn()) return 'Foods, goals and weigh-ins, sent over Tailscale each time they change.';
+  if(!pcCopyOn()) return 'Foods, goals, weigh-ins and past days, sent over Tailscale at each change.';
   return (at ? `Last copied ${new Date(at).toLocaleString([],{dateStyle:'medium',timeStyle:'short'})}.` : 'Nothing copied yet.')
     + (_pcSent===JSON.stringify(libraryData()) ? '' : ' Newer changes go as soon as the PC answers.');
 }
@@ -1466,9 +1474,14 @@ function allGoalsMet(sums, avgs){
 //  WEEKLY HISTORY  (7-day qualifying window)
 // ═══════════════════════════════════════════════
 // HIST: date('YYYY-MM-DD') → {servings, temp, exCals, calGoal, relaxScore, completionPct}.
-// Device-local (like day states). Spend is recomputed live from the current
+// A backup holds it too, for a browser without past days (applyLibrary). Spend is recomputed live from the current
 // library so cost edits apply retroactively; foods deleted later are skipped.
 let HIST = {};
+const DATE_RE = /^\d{4}-\d\d-\d\d$/;
+function normHist(h){
+  const days=Object.entries(h&&typeof h==='object'?h:{}).filter(([d,r])=>DATE_RE.test(d)&&r&&typeof r==='object');
+  return Object.fromEntries(days.map(([d,r])=>[d,{...r, temp:Array.isArray(r.temp)?r.temp:[]}]));
+}
 const QUALIFY_PCT = 0.9;    // a day "counts" when tracked to ≥90% of its goals
 const HIST_LOOKBACK = 30;   // max days the window searches back
 const HIST_KEEP = 60;       // records older than this are pruned
@@ -1740,7 +1753,7 @@ const BODY_DEF = {on:false, heightIn:0, age:0, sex:'m', activity:1.25, rate:1.25
                   weights:[], days:{}, goal:0, goalDate:'', band:null, wt:0, wtDate:''};
 function normBody(b){
   const o={...BODY_DEF, ...(b&&typeof b==='object'?b:{})};
-  o.weights=(Array.isArray(o.weights)?o.weights:[]).filter(m=>m&&/^\d{4}-\d\d-\d\d$/.test(m.d)&&m.lb>0).sort((x,y)=>x.d<y.d?-1:1);
+  o.weights=(Array.isArray(o.weights)?o.weights:[]).filter(m=>m&&DATE_RE.test(m.d)&&m.lb>0).sort((x,y)=>x.d<y.d?-1:1);
   o.days=(o.days&&typeof o.days==='object')?{...o.days}:{};
   return o;
 }
