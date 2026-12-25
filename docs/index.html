@@ -2479,10 +2479,12 @@ function openVarietyModal(){
     </form>`,
     form=>{
       const d=new FormData(form);
+      const [vd,vr]=['variety_min','variety_max'].map(t=>S.goals.find(g=>g.type===t)); // another window's save may have been loaded
       vd.threshold=Math.max(1,Math.min(50,parseInt(d.get('minTags'))||DEF_VARIETY.minTags));
       vd.enabled=!!d.get('divOn');
       vr.threshold=Math.min(100,Math.max(5,parseInt(d.get('topPct'))||DEF_VARIETY.topPct));
       vr.enabled=!!d.get('repOn');
+      for(const g of [vd,vr]) if(!g.enabled) delete S.relaxSteps[g.id]; // as in Goals
       startIncFeasCompute();
       closeModal(); saveState(); render();
     });
@@ -2654,7 +2656,7 @@ function perCalRanges(foods, goals){
 // Only what stands out is coloured: a food that is good or bad at something for its calories
 function foodTone(f, g, ranges){
   let s=.5;
-  if(isAvg(g)) s=getMetric(f,g);
+  if(isAvg(g)){ if(g.threshold<=1) s=isCap(g)?1-getMetric(f,g):getMetric(f,g); } // another scale than 0 to 1: no colour
   else if(ranges[g.id]&&f.cal>0){
     const [lo,hi]=ranges[g.id], x=getMetric(f,g)/f.cal;
     if(hi>lo) s=isCap(g)?1-x/hi:(x-lo)/(hi-lo);
@@ -3086,6 +3088,10 @@ function openGoalEditModal(idx){
   const g=S.goals[idx]||{id:'',name:'',unit:'',type:'min',threshold:0,default:0,builtin:false};
   const at=()=>S.goals.findIndex(x=>x.id===g.id); // another window may have moved it meanwhile
   const back=()=>{ saveState(); render(); openSettings(); };
+  // What is in the form, kept while another kind is picked: the number, what it goes by, the food group
+  const held={v:(g.per?g.rate:g.threshold)??0, per:g.per||'', group:g.targetCategory};
+  let stand=g.threshold??0; // the one number that holds until the weight is known
+  const oneNumber=()=>held.v===''?'':held.per?followThr({per:held.per, rate:+held.v, threshold:stand}, dayCal(0)):+held.v;
 
   // A range is always judged by calories, so it is no kind for a goal of the user's own
   const typeOpts=['min','max','avg_min','avg_max','count_min',...(g.type==='range'?['range']:[])].map(t=>
@@ -3122,7 +3128,7 @@ function openGoalEditModal(idx){
         delete updated.goal; delete updated.range;
       } else {
         const v=parseFloat(d.get('gparam1'))||0;
-        if(updated.per){ updated.rate=v; updated.threshold=restThr(updated); }
+        if(updated.per){ updated.rate=v; updated.threshold=stand; updated.threshold=restThr(updated); }
         else updated.threshold=v;
         delete updated.goal; delete updated.range; delete updated.targetCategory;
       }
@@ -3150,10 +3156,10 @@ function openGoalEditModal(idx){
     } else if(type==='count_min'){
       // Only the foods the app came with are marked as a meal, so the choice is there only for a goal that has it
       const meals=g.type==='count_min'&&!g.targetCategory;
-      const catOpts=S.categories.map(c=>`<option value="${esc(c.id)}"${g.targetCategory===c.id?' selected':''}>${esc(c.name)}</option>`).join('');
+      const catOpts=S.categories.map(c=>`<option value="${esc(c.id)}"${held.group===c.id?' selected':''}>${esc(c.name)}</option>`).join('');
       el.innerHTML=`<div class="two">
-        ${fg('At least',`<input type="number" name="gparam1" value="${g.threshold??2}" step="1" min="0" required>`)}
-        ${fg('from this food group',`<select name="targetCategory">${meals?'<option value="" selected>Any marked as a meal</option>':''}${catOpts}</select>`)}</div>`;
+        ${fg('At least',`<input type="number" name="gparam1" value="${oneNumber()}" step="1" min="0" required>`)}
+        ${fg('from this food group',`<select name="targetCategory">${meals?'<option value="">Any marked as a meal</option>':''}${catOpts}</select>`)}</div>`;
     } else {
       const lbl=g.weekly
         ?`At most, a week <small>the rolling seven days share it</small>`
@@ -3161,8 +3167,8 @@ function openGoalEditModal(idx){
       const canFollow=(type==='min'||type==='max')&&!g.weekly;
       const most={variety_min:' max="50"',variety_max:' max="100"'}[type]||''; // as in Variety: far more families than a day can hold
       el.innerHTML=(canFollow?fg('Goes by',`<select name="per">${
-          [['','One number, every day'],['weight','My body weight'],['cal',"The day's calories"]].map(([v,t])=>`<option value="${v}"${(g.per||'')===v?' selected':''}>${t}</option>`).join('')}</select>`):'')
-        +fg(lbl,`<input type="number" name="gparam1" value="${g.per&&canFollow?g.rate:restThr(g)??0}" min="0"${most} step="any" required>`,'<p class="say" id="gfollow"></p>');
+          [['','One number, every day'],['weight','My body weight'],['cal',"The day's calories"]].map(([v,t])=>`<option value="${v}"${held.per===v?' selected':''}>${t}</option>`).join('')}</select>`):'')
+        +fg(lbl,`<input type="number" name="gparam1" value="${canFollow?held.v:oneNumber()}" min="0"${most} step="any" required>`,'<p class="say" id="gfollow"></p>');
       if(!canFollow) return;
       const per=el.querySelector('select'), inp=el.querySelector('input'), lab=inp.previousElementSibling;
       const today=x=>followThr({per:per.value, rate:x, threshold:0}, dayCal(0));
@@ -3170,13 +3176,14 @@ function openGoalEditModal(idx){
         const p=per.value, t=today(parseFloat(inp.value)||0), u=uin.value.trim(), tu=u?' '+u:'';
         lab.innerHTML=lbl+(p==='weight'?` <small>${esc(u)} per kg of body weight</small>`:p==='cal'?` <small>${esc(u)} per 1,000 cal</small>`:'');
         document.getElementById('gfollow').textContent=
-          p==='weight' ? (S.body.wt?`Today ${t}${tu}, at ${S.body.wt} lb.`:`Your weight is not known yet (log it in Weight): until then the goal stays at ${g.threshold}${tu}.`)+' Protein guideline: 1.2 to 1.6.'
+          p==='weight' ? (S.body.wt?`Today ${t}${tu}, at ${S.body.wt} lb.`:`Your weight is not known yet (log it in Weight): until then the goal stays at ${stand}${tu}.`)+' Protein guideline: 1.2 to 1.6.'
           : p==='cal' ? `Today ${t}${tu}, more on days you log exercise. Guidelines: fiber at least 14, saturated fat at most 11 (a tenth of calories).` : '';
       };
       // Switching keeps today's number: it is only written another way.
       per.addEventListener('change',()=>{
-        const p=per.value, now=restThr(g)||0, one=today(1000)/1000;
-        inp.value = !p ? now : g.per===p ? g.rate : one>0 ? Math.round(now/one*100)/100 : 1.5;
+        const p=per.value, now=oneNumber()||0, one=today(1000)/1000;
+        stand=now; held.per=p;
+        inp.value = held.v = !p ? now : g.per===p&&now===restThr(g) ? g.rate : one>0 ? Math.round(now/one*100)/100 : 1.5;
         show();
       });
       inp.addEventListener('input',show); uin.oninput=show;
@@ -3184,6 +3191,11 @@ function openGoalEditModal(idx){
     }
   }
   renderParams(g.type);
+  document.getElementById('gparams').addEventListener('input',ev=>{
+    const e=ev.target;
+    if(e.name==='targetCategory') held.group=e.value;
+    if(e.name==='gparam1'){ held.v=e.value; if(!e.form.elements.per) held.per=''; }
+  });
   document.querySelector('#mbox [name=type]')?.addEventListener('change',ev=>renderParams(ev.target.value));
 }
 
@@ -3490,7 +3502,8 @@ function openCategoryModal(idx){
   document.querySelector('#mbox [name=name]').select();
   document.getElementById('btn-cat-back').addEventListener('click',openCategoriesModal);
   document.getElementById('btn-del-cat')?.addEventListener('click',()=>{
-    if(!confirm(`Delete the group "${cat.name}"?`)) return;
+    const kept=allFoods({includeArchived:true}).filter(f=>getFoodCategory(f)===cat.id).length; // only archived ones are left in it
+    if(!confirm(`Delete the group "${cat.name}"?${kept?` Its ${kept===1?'archived food moves':`${kept} archived foods move`} to another group.`:''}`)) return;
     S.categories=S.categories.filter(c=>c.id!==cat.id);
     back();
   });

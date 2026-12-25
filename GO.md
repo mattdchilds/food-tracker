@@ -24,18 +24,22 @@ Candidate free-time work, one line each.
 - The estimator ignores today's food until the day finalizes; a weigh-in taken the morning after a big untracked day reads as scale noise. Fine so far, worth a second look once real data exists.
 - Seen 2026-12-24: when two sets of goals cost equally few steps, the app takes the first it finds. Which goals he would rather loosen (sodium or protein, say) is his to say: a proposal.
 
-- **Changing the kind of goal empties the number already typed.** Add a goal: a number, then another Kind of goal, and the field is back at 0 (2026-12-25). Saved like that, "at most 0" loosens every day. Keep the number.
-- **Deleting a group sends its archived foods to Snacks unasked.** Its foods to buy are counted since 2026-12-25; the archived ones cannot be moved without restoring them first. Say how many, or let them follow.
 - **Reset the day also deletes temporary foods, without saying so.** It asks "Clear all eaten foods for today?" and takes the temporary foods and the exercise along (read in the code). He would notice a change: a proposal.
 - Proposal: Save in Weight says nothing when it is done: the dialog stays open and, with nothing changed, looks exactly the same (2026-12-24, `press-check` seed 31). Close it like the other dialogs, or a mark on the button.
-- Read, not tried: the Variety dialog still saves into the goals it held when it opened: with another window's save in between, its change would be lost. Variety is parked.
-- Read, not tried: `foodTone` colours an average with a ceiling (`avg_max`) as if high were good. He has no such goal.
 - Seen 2026-12-24: `search()` and `pushSweep`'s `walk()` are the same tree, one with hard limits, one with a price; now that both start from `setUp()`, one could serve both (some 100 lines).
   Only if the main check and the edges stay as quick: measure processor time first.
 
 ## Done and dead ends
 
 Newest first: date, item, what came of it.
+
+- **2026-12-25, free time: the goal form keeps the number typed, and three small faults beside it** (four lines of the Menu, all real).
+  (1) Add or Edit goal: another "Kind of goal" or "Goes by" put the number back to the saved one, 0 for a new goal, and "at most 0" loosens every day. The number, what it goes by and the food group stay now; by body weight or by
+  calories it is written the other way (100 a day is 1.22 per kg at 180 lb), and it holds as typed until the weight is known. (2) Variety, with another window's save in between: the change went into goals no longer in use and
+  was lost. Turned off there, its loosened steps now go too, as in Goals. (3) An average with a ceiling was coloured as if high were good; an average on another scale than 0 to 1 gets no colour. He has neither.
+  (4) Deleting a group with archived foods in it says how many move to another group.
+  Proof: headless Chromium with his foods, 20 checks, the same script on both builds: 17 wrong before, 0 now, no page errors; each of his goals opened, its kind or "Goes by" switched there and back, and saved: unchanged.
+  `names-check`, `body-sim`, `solver-check` OK; `press-check` seeds 111 and 112, 877 presses, clean. `CACHE_VERSION` v64. Not seen on his phone.
 
 - **2026-12-25, Check, bugs: the forms (food, goal, group, activities, Weight) and the week.** Five mended, each made to happen on the build before:
   (1) a group whose only food is on To buy said "0 foods" and could be deleted; once bought, the food came back in Snacks and no longer counted as a meal. Foods to buy are counted now, in the list and before Delete (`foodsIn`).
