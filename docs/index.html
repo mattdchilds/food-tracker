@@ -329,8 +329,9 @@ const DEF_GOALS = [
   // numeric per-food metric. vdiv: ≥ threshold distinct families per full week
   // (today's required floor ramps up with the window, see baseThr). vrep: no
   // family over threshold% of the week's servings once it has REPEAT_FLOOR+.
-  {id:'vdiv',   name:'Variety',      unit:'',    type:'variety_min', threshold:8,           default:0,   builtin:true},
-  {id:'vrep',   name:'Top Family',   unit:'%',   type:'variety_max', threshold:25,          default:0,   builtin:true},
+  // Off like cost: a price and family tags per food were a chore he had no use for.
+  {id:'vdiv',   name:'Variety',      unit:'',    type:'variety_min', threshold:8,           default:0,   builtin:true, enabled:false},
+  {id:'vrep',   name:'Top Family',   unit:'%',   type:'variety_max', threshold:25,          default:0,   builtin:true, enabled:false},
 ];
 const DEF_EXERCISE_PRESETS = [
   {id:'ep-walk30',     name:'Walk (30 min)',     cal:150},
@@ -828,9 +829,13 @@ const IDB = {
       r.onerror=rej;
     });
   },
-  async get(k){const db=await this.open();return new Promise((res,rej)=>{const tx=db.transaction('kv','readonly');const r=tx.objectStore('kv').get(k);r.onsuccess=e=>res(e.target.result);r.onerror=rej;});},
-  async set(k,v){const db=await this.open();return new Promise((res,rej)=>{const tx=db.transaction('kv','readwrite');tx.objectStore('kv').put(v,k);tx.oncomplete=res;tx.onerror=rej;});},
-  async del(k){const db=await this.open();return new Promise((res,rej)=>{const tx=db.transaction('kv','readwrite');tx.objectStore('kv').delete(k);tx.oncomplete=res;tx.onerror=rej;});}
+  async run(mode, ask){
+    const tx=(await this.open()).transaction('kv',mode), r=ask(tx.objectStore('kv'));
+    return new Promise((res,rej)=>{ tx.oncomplete=()=>res(r.result); tx.onerror=rej; });
+  },
+  get(k){ return this.run('readonly', s=>s.get(k)); },
+  set(k,v){ return this.run('readwrite', s=>s.put(v,k)); },
+  del(k){ return this.run('readwrite', s=>s.delete(k)); },
 };
 
 // ═══════════════════════════════════════════════
@@ -861,37 +866,25 @@ function haveLocalLibrary(){
   return S.custom.length > 0 || Object.keys(S.overrides).length > 0;
 }
 
-function showLibBanner(mode, handle, action){
+// btns: [label, what a tap on it does]; the first one stands out
+function drawLibBanner(text, btns, more=''){
   const el=document.getElementById('lib-banner');
-  if(mode==='unlinked'){
-    el.className='lib-banner';
-    el.innerHTML='📂 Link a library file to persist your food data across browser clears. &nbsp;'+
-      '<button class="btn btn-sm pri" id="lbtn-open">Open Existing</button> '+
-      '<button class="btn btn-sm" id="lbtn-new">Create New</button> '+
-      '<button class="btn btn-sm" style="margin-left:auto" id="lbtn-dismiss">Dismiss</button>';
-    document.getElementById('lbtn-open').addEventListener('click',pickLibFile);
-    document.getElementById('lbtn-new').addEventListener('click',newLibFile);
-    document.getElementById('lbtn-dismiss').addEventListener('click',()=>{LS.set(lk('lib_dismissed'),true);el.className='hidden';});
-  } else if(mode==='reauth'){
-    // action:'load' = startup (file is source of truth); 'save' = mid-session
-    // (in-memory state is newer than the file — write, don't load)
-    action=action||'load';
-    if(_reauthMuted){ el.className='hidden'; return; }
-    el.className='lib-banner warn';
-    el.innerHTML='🔒 Re-authorize library file to '+(action==='save'?'keep your backup up to date':'load your saved food data')+'. &nbsp;'+
-      '<button class="btn btn-sm pri" id="lbtn-reauth">Re-authorize</button> '+
-      '<button class="btn btn-sm" id="lbtn-notnow">Not now</button> '+
-      '<button class="btn btn-sm" id="lbtn-unlink-b">Unlink File</button>'+
-      '<small style="flex-basis:100%;font-weight:400;opacity:.8">Your foods are safe in this browser either way — the file is a backup. '+
-      'Tip: pick &ldquo;Allow on every visit&rdquo; in the browser prompt and this will never ask again.</small>';
-    document.getElementById('lbtn-reauth').addEventListener('click',()=>reauthLibFile(handle,action));
-    document.getElementById('lbtn-notnow').addEventListener('click',()=>{
-      _reauthMuted=true; el.className='hidden';
-    });
-    document.getElementById('lbtn-unlink-b').addEventListener('click',()=>unlinkLibFile());
-  } else {
-    el.className='hidden';
-  }
+  el.className='lib-banner'+(more?' warn':'');
+  el.innerHTML=`${text} &nbsp;${btns.map(([t],i)=>`<button class="btn btn-sm${i?'':' pri'}"${t==='Dismiss'?' style="margin-left:auto"':''}>${t}</button>`).join(' ')}${more}`;
+  el.querySelectorAll('button').forEach((b,i)=>b.addEventListener('click',()=>btns[i][1]()));
+}
+function hideLibBanner(){ document.getElementById('lib-banner').className='hidden'; }
+const DISMISS=['Dismiss',()=>{ LS.set(lk('lib_dismissed'),true); hideLibBanner(); }];
+function offerLibFile(){
+  drawLibBanner('📂 Link a library file to persist your food data across browser clears.',[['Open Existing',pickLibFile],['Create New',newLibFile],DISMISS]);
+}
+// action:'load' = at launch, the file is the only copy; 'save' = later, what is here is newer: write, don't load
+function askLibPermission(handle, action){
+  if(_reauthMuted){ hideLibBanner(); return; }
+  drawLibBanner(`🔒 Re-authorize library file to ${action==='save'?'keep your backup up to date':'load your saved food data'}.`,
+    [['Re-authorize',()=>reauthLibFile(handle,action)],['Not now',()=>{ _reauthMuted=true; hideLibBanner(); }],['Unlink File',unlinkLibFile]],
+    '<small style="flex-basis:100%;font-weight:400;opacity:.8">Your foods are safe in this browser either way — the file is a backup. '+
+    'Tip: pick &ldquo;Allow on every visit&rdquo; in the browser prompt and this will never ask again.</small>');
 }
 
 // Re-grant readwrite on a lapsed handle. Must be called from a user gesture.
@@ -902,13 +895,9 @@ async function reauthLibFile(handle, action){
     const perm=await handle.requestPermission({mode:'readwrite'});
     if(perm!=='granted') return false;
     _libFileHandle=handle; _lapsedHandle=null; _reauthMuted=false;
-    document.getElementById('lib-banner').className='hidden';
-    if(action==='save'){ await writeLibraryFile(); }
-    else{
-      await loadLibraryFromFile(); render();
-      if(precompDue()) startPrecompute();
-      startIncFeasCompute();
-    }
+    hideLibBanner();
+    if(action==='save') await writeLibraryFile();
+    else{ await loadLibraryFromFile(); dayChanged(); }
     return true;
   }catch(e){ return false; }
 }
@@ -916,15 +905,8 @@ async function reauthLibFile(handle, action){
 async function initLibFile(){
   if(!HAS_FSA){
     // No File System Access API (mobile browsers): offer a one-time import when the library looks empty
-    if(!LS.get(lk('lib_dismissed'),false) && !S.custom.length && !Object.keys(S.overrides).length){
-      const el=document.getElementById('lib-banner');
-      el.className='lib-banner';
-      el.innerHTML='📂 Have a food-library.json backup? Import it to bring your foods over. &nbsp;'+
-        '<button class="btn btn-sm pri" id="lbtn-imp-b">Import JSON</button> '+
-        '<button class="btn btn-sm" style="margin-left:auto" id="lbtn-dismiss-b">Dismiss</button>';
-      document.getElementById('lbtn-imp-b').addEventListener('click',()=>{el.className='hidden';importLibraryJSON();});
-      document.getElementById('lbtn-dismiss-b').addEventListener('click',()=>{LS.set(lk('lib_dismissed'),true);el.className='hidden';});
-    }
+    if(!LS.get(lk('lib_dismissed'),false) && !haveLocalLibrary())
+      drawLibBanner('📂 Have a food-library.json backup? Import it to bring your foods over.',[['Import JSON',()=>{ hideLibBanner(); importLibraryJSON(); }],DISMISS]);
     return;
   }
   try{
@@ -940,11 +922,11 @@ async function initLibFile(){
       // Only when this browser has no library of its own is the file the one
       // copy of the data, and worth interrupting the launch for.
       _lapsedHandle=handle;
-      if(!haveLocalLibrary()) showLibBanner('reauth',handle,'load');
+      if(!haveLocalLibrary()) askLibPermission(handle,'load');
       return;
     }
   }catch(e){}
-  if(!LS.get(lk('lib_dismissed'),false)) showLibBanner('unlinked');
+  if(!LS.get(lk('lib_dismissed'),false)) offerLibFile();
 }
 
 async function pickLibFile(){
@@ -958,7 +940,7 @@ async function pickLibFile(){
     applyLibrary(got.data);
     LS.set(lk('lib_dismissed'),false);
     saveState(); render();
-    document.getElementById('lib-banner').className='hidden';
+    hideLibBanner();
     await writeLibraryFile();   // last: it puts up the banner when Chrome has only let us read
   }catch(e){if(e.name!=='AbortError')console.error(e);}
 }
@@ -970,7 +952,7 @@ async function newLibFile(){
     _libFileHandle=handle; _lapsedHandle=null; _reauthMuted=false;
     await IDB.set('libFileHandle',handle);
     await writeLibraryFile();
-    document.getElementById('lib-banner').className='hidden';
+    hideLibBanner();
     LS.set(lk('lib_dismissed'),false);
   }catch(e){if(e.name!=='AbortError')console.error(e);}
 }
@@ -979,7 +961,7 @@ async function unlinkLibFile(){
   _libFileHandle=null; _lapsedHandle=null; _reauthMuted=false;
   try{await IDB.del('libFileHandle');}catch(e){}
   LS.set(lk('lib_dismissed'),false);
-  showLibBanner('unlinked');
+  offerLibFile();
 }
 
 function isLibrary(d){ return !!d&&typeof d==='object'&&!!(d.goals||d.custom||d.overrides); }
@@ -1022,18 +1004,7 @@ function guideGoal(g){
 function mergeGoals(saved){
   const merged=DEF_GOALS.map(def=>{
     const sv=saved.find(g=>g.id===def.id);
-    if(sv) return {...def,...sv,id:def.id,builtin:true};
-    const d={...def};
-    // First time the variety goals appear: seed from the legacy (pre-goal)
-    // LS variety targets so an edited minTags/topPct carries over.
-    if(d.id==='vdiv'||d.id==='vrep'){
-      const lv=LS.get(lk('variety'),null);
-      if(lv&&typeof lv==='object'){
-        if(d.id==='vdiv'&&lv.minTags>0) d.threshold=lv.minTags;
-        if(d.id==='vrep'&&lv.topPct>0) d.threshold=lv.topPct;
-      }
-    }
-    return d;
+    return sv ? {...def,...sv,id:def.id,builtin:true} : {...def};
   });
   return [...merged,...saved.filter(g=>!g.builtin).map(guideGoal)];
 }
@@ -1106,7 +1077,7 @@ async function writeLibraryFile(){
   if(!file){
     // A linked-but-lapsed file plus an actual change to write: this, not launch,
     // is the moment the permission is worth asking about.
-    if(_lapsedHandle) showLibBanner('reauth',_lapsedHandle,'save');
+    if(_lapsedHandle) askLibPermission(_lapsedHandle,'save');
     return;
   }
   try{
@@ -1116,7 +1087,7 @@ async function writeLibraryFile(){
     const perm=await file.queryPermission({mode:'readwrite'});
     if(perm!=='granted'){
       _lapsedHandle=file; _libFileHandle=null;
-      showLibBanner('reauth',_lapsedHandle,'save');return;
+      askLibPermission(_lapsedHandle,'save');return;
     }
     const w=await file.createWritable();
     await w.write(JSON.stringify(libraryData(),null,2));
@@ -1174,8 +1145,7 @@ async function setPcCopy(on){
     const mine=S.body.weights; S.body.weights=[];   // the PC's weigh-ins, plus any logged here since
     applyLibrary(got.lib);
     for(const m of mine) logWeight(m.d,m.lb);
-    saveState(); render();
-    startIncFeasCompute();
+    dayChanged();
   }
   await sendPcCopy();
   return restore ? `Brought back the copy from ${new Date(got.saved).toLocaleString([],{dateStyle:'medium',timeStyle:'short'})}.` : '';
@@ -1205,9 +1175,7 @@ function importLibraryJSON(){
       const data=JSON.parse(await file.text());
       if(!isLibrary(data)) throw new Error('bad format');
       applyLibrary(data);
-      saveState(); render();
-      if(precompDue()) startPrecompute();
-      closeModal(); openLibraryModal();
+      dayChanged(); openLibraryModal();
     }catch(e){ alert(NOT_A_LIBRARY); }
   });
   inp.click();
@@ -1218,15 +1186,6 @@ function loadState(){
   // Library: goals + overrides + custom from localStorage (fast sync load; may be overridden by file)
   const saved = LS.get(lk('goals'), null);
   S.goals = Array.isArray(saved) ? mergeGoals(saved) : DEF_GOALS.map(g=>({...g}));
-  // One-time park of the weekly cost + variety trackers: they made every food
-  // entry a chore (a price and family tags per food) for tracking that went
-  // unused. Nothing is deleted — flip them back on in Goals and the week
-  // lines, planner enforcement, and AI fields all come back.
-  if(!LS.get(lk('parked_weekly'), false)){
-    for(const g of S.goals) if(g.id==='cost' || isVarietyGoal(g)) g.enabled = false;
-    LS.set(lk('parked_weekly'), true);
-    LS.set(lk('goals'), S.goals);
-  }
   S.overrides        = LS.get(lk('overrides'), {});
   S.custom           = LS.get(lk('custom'), []);
   S.exercisePresets  = LS.get(lk('exPresets'), null) || DEF_EXERCISE_PRESETS.map(p=>({...p}));
@@ -1234,12 +1193,6 @@ function loadState(){
   S.categories       = Array.isArray(savedCats) ? savedCats : DEF_CATEGORIES.map(c=>({...c}));
   S.sort             = LS.get(lk('sort'), 'name');
   S.body             = normBody(LS.get(lk('body'), null)); _bodyEst=null;
-  // One-time: the sleep snack shipped as 300 and was saved with the profile; the
-  // user's answer was 200 (to-do 779e). A size typed since is left alone.
-  if(!LS.get(lk('snack_200'), false)){
-    if(S.body.snack===300) S.body.snack=200;
-    LS.set(lk('snack_200'), true); LS.set(lk('body'), S.body);
-  }
   // Daily state stays in localStorage (ephemeral)
   loadDayState();
   HIST = LS.get(lk('hist'), {}) || {};
@@ -1307,6 +1260,8 @@ function saveState(){
   // Also persist library to file (async, fire-and-forget)
   saveLibraryToFile();
 }
+// The day, or a goal or food it is judged by, changed: saved, asked of the workers anew, drawn
+function dayChanged(){ saveState(); cancelPrecomp(); startIncFeasCompute(); render(); }
 function saveDayState(){
   LS.set(dayKeyFor(S.dayDate||todayStr()), {servings:S.servings, exCals:S.exCals, calGoal:S.goals.find(g=>g.id==='cal')?.goal, excluded:S.excluded, trackingMode:S.trackingMode, relaxSteps:S.relaxSteps||{}, relaxScore:totalSteps(S.relaxSteps), temp:S.temp||[]});
 }
@@ -2074,12 +2029,12 @@ function precompHash(){
   const goalSig = goals.map(g=>
     `${g.id}:${g.type}:${g.threshold??g.goal}:${g.range??''}:${g.default??0}:${g.targetCategory??''}`
   ).join('|');
-  const nonCalGoals = S.goals.filter(g=>g.type!=='count_min'&&g.id!=='cal'&&!isVarietyGoal(g));
+  const measured = metricGoals();
   // With variety enforced, plans also depend on food tags + the window's
   // trailing tag counts — fold both in (skipped while off to avoid recomputes).
   const vOn = goals.some(isVarietyGoal);
   const foodSig = allFoods().map(f=>{
-    const extras = nonCalGoals.map(g=>getMetric(f,g)).join(':');
+    const extras = measured.map(g=>getMetric(f,g)).join(':');
     return `${f.id}:${f.cal}:${f.meal?1:0}:${f.maxServings||2}:${extras}:${getFoodCategory(f)}${vOn?':'+vtagsOf(f).join('.'):''}`;
   }).join('|');
   let vSig='';
@@ -2130,20 +2085,18 @@ function dayQuestion(goals=effGoals()){
   };
 }
 
-function startPrecompute(draw=true){ // false from renderBanner(): a render inside a render takes a waiting tap, and the outer one draws the plate before it
-  if(_computing) return;
+// Only renderBanner() starts it, so whatever changed, a render() is enough
+function startPrecompute(){
   _computing = true;
-  if(draw) render();
   const hash = precompHash();
   _worker = spawnWorker(
     ev  => {
       _worker=null; _computing=false;
-      if(precompHash() !== hash){ if(precompDue()) startPrecompute(); else render(); return; } // goals or foods changed: restart
+      if(precompHash() !== hash){ render(); return; } // goals or foods changed: started again there
       storePrecomp(ev.data, hash);
     },
     err => { console.error('Worker error:',err); _worker=null; _computing=false; _precompFailed=hash; render(); }
   );
-  // Always the empty plate: the render() above may just have put a waiting tap on it
   _worker.postMessage({...dayQuestion(), currentServings:{}, excludedIds:[]});
 }
 
@@ -2371,6 +2324,9 @@ function shortName(g){ return SHORT[g.name]||g.name; }
 function isAvg(g){ return g.type==='avg_min'||g.type==='avg_max'; }
 function isCap(g){ return g.type==='max'||g.type==='avg_max'; }
 // Variety is weekly and has no number on a food: it shows under the week
+// The goals a food has a number of its own for
+function metricGoals(){ return S.goals.filter(g=>g.id!=='cal'&&g.type!=='count_min'&&!isVarietyGoal(g)); }
+function metricGoalsOn(){ return metricGoals().filter(g=>g.enabled!==false); }
 function goalsOn(){ return S.goals.filter(g=>g.enabled!==false&&!isVarietyGoal(g)); }
 function fmtBig(v, g){ return Math.abs(v)>=1000 ? num(Math.round(v)) : fmtVal(v,g); }
 
@@ -2485,24 +2441,20 @@ function openVarietyModal(){
       vr.threshold=Math.min(100,Math.max(5,parseInt(d.get('topPct'))||DEF_VARIETY.topPct));
       vr.enabled=!!d.get('repOn');
       for(const g of [vd,vr]) if(!g.enabled) delete S.relaxSteps[g.id]; // as in Goals
-      startIncFeasCompute();
-      closeModal(); saveState(); render();
+      closeModal(); dayChanged();
     });
 }
 
 function resetWeek(){
   if(!confirm('Reset the weekly window? Days before today will no longer count toward weekly budgets.')) return;
   LS.set(lk('week_reset'),todayStr());
-  _trailCache=null;
-  cancelPrecomp();      // weekly thresholds may have changed → stale plans
-  startIncFeasCompute();
-  saveState(); render();
+  dayChanged();
 }
 
 function renderBanner(st){
   const banner=document.getElementById('recompute-banner');
   if(S.trackingMode){banner.className='hidden';banner.textContent='';return;}
-  if(!_computing && precompDue() && _precompFailed!==precompHash()) startPrecompute(false);
+  if(!_computing && precompDue() && _precompFailed!==precompHash()) startPrecompute();
   if(_computing){
     banner.className='computing';
     banner.textContent='Working out the plans…';
@@ -2843,7 +2795,7 @@ function stepsKey(){ return incFeasHash()+'|'+JSON.stringify(S.relaxSteps||{}); 
 function settleSteps(stuck){
   const key=stepsKey();
   // One question at a time, and never while a dialog is open: it may ask its own
-  if(_settled===key||_fewest||!document.getElementById('overlay').classList.contains('h')) return;
+  if(_settled===key||_fewest||dialogOpen()) return;
   askFewest(null, m=>{
     if(isBehind()||stepsKey()!==key){ render(); return; } // the day changed under it, here or in another window: asked again
     if(m&&(stuck||m.total<totalSteps(S.relaxSteps))){
@@ -2859,9 +2811,8 @@ function settleSteps(stuck){
 // Bypasses addServing's _incComputing guard: the user explicitly confirmed this
 // add via the relax dialog, and goals/state just changed anyway.
 function forceAddServing(id){
-  S.servings[id]=(servingsOf(id)||0)+1;
-  startIncFeasCompute();
-  saveState(); render();
+  S.servings[id]=servingsOf(id)+1;
+  dayChanged();
 }
 
 // Taps that came while the exact check was still running, in order. Each is
@@ -2870,31 +2821,23 @@ function forceAddServing(id){
 let _waiting=[];
 function nextTap(){
   while(_waiting.length&&!allFoods().some(f=>f.id===_waiting[0]&&!f.archived)) _waiting.shift(); // deleted or put away meanwhile
-  if(!_waiting.length||_incComputing||!document.getElementById('overlay').classList.contains('h')) return;
+  if(!_waiting.length||_incComputing||dialogOpen()) return;
   if(_fewest&&S.incFeas?.canFinish===false) return; // settleSteps() is at it, and renders when done
   tapFood(_waiting.shift());
 }
 function addServing(id){
   // wait until exact feasibility is confirmed (not needed in tracking mode, nor for the first food)
   if(!S.trackingMode&&_incComputing&&hasEaten()){ _waiting.push(id); render(); return; }
-  const nc=(servingsOf(id)||0)+1; S.servings[id]=nc;
-  startIncFeasCompute();
-  saveState(); render();
+  forceAddServing(id);
 }
 function removeServing(id){
   const cur=servingsOf(id); if(!cur) return;
   if(cur<=1) delete S.servings[id]; else S.servings[id]=cur-1;
-  startIncFeasCompute();
-  saveState(); render();
+  dayChanged();
 }
 function toggleExclude(id){
-  if(S.excluded[id]){
-    delete S.excluded[id];
-  } else {
-    S.excluded[id]=true;
-  }
-  startIncFeasCompute();
-  saveState(); render();
+  if(S.excluded[id]) delete S.excluded[id]; else S.excluded[id]=true;
+  dayChanged();
 }
 
 // One tap, no question asked: the bar it leaves behind takes it back.
@@ -2902,16 +2845,14 @@ function deleteTempFood(id){
   const i=S.temp.findIndex(x=>x.id===id); if(i<0) return;
   const food=S.temp[i], n=S.servings[id], skip=S.excluded[id], steps=S.relaxSteps, day=S.dayDate;
   S.temp.splice(i,1); delete S.servings[id]; delete S.excluded[id];
-  startIncFeasCompute();
-  saveState(); render();
+  dayChanged();
   showUndo(`Deleted ${food.name}${n?`, ${n}× eaten today`:''}`,()=>{
     if(S.dayDate!==day) return; // it was yesterday's food
     S.temp.splice(i,0,food);
     if(n) S.servings[id]=n;
     if(skip) S.excluded[id]=true;
     S.relaxSteps={...steps}; // settleSteps() may have given some back meanwhile
-    startIncFeasCompute();
-    saveState(); render();
+    dayChanged();
   });
 }
 let _undoTimer=null;
@@ -2926,13 +2867,19 @@ function showUndo(text, undo){
   _undoTimer=setTimeout(()=>bar.remove(),8000);
 }
 
-function archiveFood(id, how=true){
-  if(BASE_FOODS.find(f=>f.id===id)){
-    S.overrides[id]={...(S.overrides[id]||{}),archived:how};
-  } else {
-    const ci=S.custom.findIndex(x=>x.id===id);
-    if(ci>=0) S.custom[ci]={...S.custom[ci],archived:how};
+// Changes a food where it is kept: a built-in one in overrides (only what differs), his own in
+// custom, today's in temp. to() gets what is kept there and gives what takes its place.
+function patchFood(id, to){
+  if(BASE_FOODS.some(f=>f.id===id)){
+    const ov=to(S.overrides[id]||{});
+    if(Object.keys(ov).length) S.overrides[id]=ov; else delete S.overrides[id];
+  } else for(const list of [S.custom,S.temp]){
+    const i=list.findIndex(f=>f.id===id);
+    if(i>=0) list[i]=to(list[i]);
   }
+}
+function archiveFood(id, how=true){
+  patchFood(id, f=>({...f,archived:how}));
   // The last of a food is eaten and it goes on the list: today keeps what was eaten
   if(how==='shop'&&servingsOf(id)) S.excluded[id]=true;
   else { delete S.servings[id]; delete S.excluded[id]; }
@@ -2940,13 +2887,7 @@ function archiveFood(id, how=true){
 }
 
 function restoreFood(id){
-  if(S.overrides[id]?.archived){
-    delete S.overrides[id].archived;
-    if(!Object.keys(S.overrides[id]).length) delete S.overrides[id];
-  } else {
-    const ci=S.custom.findIndex(x=>x.id===id);
-    if(ci>=0) delete S.custom[ci].archived;
-  }
+  patchFood(id, ({archived,...f})=>f);
   delete S.excluded[id];
   saveState();
 }
@@ -2954,8 +2895,7 @@ function restoreFood(id){
 // ── To buy ────────────────────────────────────
 function setToBuy(ids, on){
   for(const id of ids) if(on) archiveFood(id,'shop'); else restoreFood(id);
-  startIncFeasCompute();
-  render();
+  dayChanged();
 }
 function needToBuy(id){
   const skip=isExcluded(id), day=S.dayDate;
@@ -2990,12 +2930,13 @@ function openToBuy(){
 // ═══════════════════════════════════════════════
 //  MODAL SYSTEM
 // ═══════════════════════════════════════════════
+function dialogOpen(){ return !document.getElementById('overlay').classList.contains('h'); }
 let _typed=false; // something in the open dialog was changed by hand
 function openModal(html, onSubmit){
   _typed=false;
   const box=document.getElementById('mbox'), over=document.getElementById('overlay');
   // The same dialog drawn again (a row archived, moved, deleted) stays where it was scrolled
-  const title=()=>box.querySelector('h2')?.textContent, was=over.classList.contains('h')?null:title(), at=box.scrollTop;
+  const title=()=>box.querySelector('h2')?.textContent, was=dialogOpen()?title():null, at=box.scrollTop;
   box.innerHTML=html;
   over.classList.remove('h');
   box.scrollTop=title()===was?at:0;
@@ -3016,7 +2957,7 @@ function closeModal(){
 // What was typed stays.
 function refreshDialog(){
   const box=document.getElementById('mbox'), has=q=>box.querySelector(q), sheet=has('#sheet-say'), date=has('#wt-date');
-  if(document.getElementById('overlay').classList.contains('h')) return;
+  if(!dialogOpen()) return;
   if(sheet){ if(getFoodById(sheet.dataset.id)) openFoodSheet(sheet.dataset.id); else closeModal(); }
   else if(date){ if(_typed) date.max=todayStr(); else openBodyModal(); }
   else if(has('[data-pid]')) showPresetPicker();
@@ -3075,8 +3016,7 @@ function openSettings(){
     S.goals[i]={...S.goals[i], enabled:sw.checked};
     delete S.relaxSteps[S.goals[i].id]; // steps of a goal that is off would still count in the day's score
     sw.closest('.row').classList.toggle('off',!sw.checked);
-    startIncFeasCompute();
-    saveState(); render();
+    dayChanged();
   }));
   box.querySelectorAll('[data-edit-g]').forEach(btn=>btn.addEventListener('click',()=>openGoalEditModal(+btn.dataset.editG)));
   document.getElementById('btn-add-goal').addEventListener('click',()=>openGoalEditModal(-1));
@@ -3203,7 +3143,7 @@ function openGoalEditModal(idx){
 // Only enabled goals get a field — a parked goal's stored value is preserved
 // untouched by extrasFromForm rather than shown and re-entered.
 function foodFields(f){
-  const goals=S.goals.filter(g=>g.enabled!==false&&g.id!=='cal'&&g.type!=='count_min'&&!isVarietyGoal(g));
+  const goals=metricGoalsOn();
   const slides=g=>isAvg(g)&&g.threshold<=1&&g.threshold>=0;
   const val=g=>+(f.extras?.[g.id]??g.default??0);
   return `${fg('Name',`<input type="text" name="name" value="${esc(f.name||'')}" ${NAMED}>`)}
@@ -3232,8 +3172,7 @@ function foodFromForm(form, prev){
 
 function extrasFromForm(form, prev){
   const extras={...(prev||{})}; // keep metrics with no field (parked goals)
-  for(const g of S.goals){
-    if(g.id==='cal'||g.type==='count_min'||isVarietyGoal(g)) continue;
+  for(const g of metricGoals()){
     const el=form.elements['ex_'+g.id];
     // A slider stops at every .05: until it is moved, the food keeps its own .62
     if(el) extras[g.id]=parseFloat(el.type==='range'&&!el.dataset.moved?el.defaultValue:el.value)||0;
@@ -3271,15 +3210,7 @@ function openEditModal(id){
     </form>`,
     form=>{
       const upd=foodFromForm(form,f);
-      if(f.isBase){
-        // merge, so fields with no form field (parked goals) survive an edit
-        S.overrides[id]={...(S.overrides[id]||{}),...upd};
-      } else {
-        const ci=S.custom.findIndex(x=>x.id===id);
-        if(ci>=0) S.custom[ci]={...S.custom[ci],...upd};
-        const ti=S.temp.findIndex(x=>x.id===id);
-        if(ti>=0) S.temp[ti]={...S.temp[ti],...upd};
-      }
+      patchFood(id, o=>({...o,...upd})); // over what is there: a parked goal's number has no field here
       saveState(); closeModal(); render();
     });
   document.getElementById('btn-rfood')?.addEventListener('click',()=>{
@@ -3374,8 +3305,7 @@ function showPresetPicker(){
     if(!p) return;
     S.exCals=(S.exCals||0)+p.cal;
     document.getElementById('ex-input').value=S.exCals;
-    cancelPrecomp();
-    saveState(); render(); closeModal();
+    dayChanged(); closeModal();
   }));
   document.getElementById('btn-ep-edit').addEventListener('click',showPresetEditor);
 }
@@ -3526,10 +3456,8 @@ function endDayNow(){
 function resetDay(){
   if(!confirm('Clear all eaten foods for today?')) return;
   S.servings={}; S.exCals=0; S.temp=[]; S.excluded={}; S.trackingMode=false; S.relaxSteps={}; _waiting=[];
-  cancelIncFeas();
-  S.incFeas=null;
   document.getElementById('ex-input').value='';
-  saveState(); render();
+  dayChanged();
 }
 
 // ═══════════════════════════════════════════════
@@ -3560,9 +3488,6 @@ function aiModel(){
 // them, and — the reason this matters day to day — it shouldn't have to invent
 // a value for every parked metric on every food it adds.
 function aiVarietyOn(){ return S.goals.some(g=>isVarietyGoal(g)&&g.enabled!==false); }
-function aiMetricGoals(){
-  return S.goals.filter(g=>g.enabled!==false&&g.id!=='cal'&&g.type!=='count_min'&&!isVarietyGoal(g));
-}
 
 // How a food's Sugar Equivalent is scored. Lives here because the assistant is
 // what scores new foods; the weights are the user's, agreed 2026-11-25.
@@ -3582,7 +3507,7 @@ Use the label's "added sugars" line when there is one. Examples: 250 cal of regu
 // ask, 2026-12-19, when fiber, saturated fat and sodium became goals.
 function aiHealthNote(){
   if(!S.goals.some(g=>g.id==='health'&&g.enabled!==false)) return '';
-  const others=aiMetricGoals().filter(g=>g.id!=='health');
+  const others=metricGoalsOn().filter(g=>g.id!=='health');
   const has=re=>others.some(g=>re.test(g.id+' '+g.name));
   const fib=has(/fib(er|re)/i), sat=has(/satfat|saturated/i), sod=has(/sodium|salt/i), sug=has(/sugar/i);
   const ignore=['Calories',...others.map(g=>g.name)].join(', ');
@@ -3620,16 +3545,15 @@ function aiSystemPrompt(){
         : `- ${g.name} (id "${g.id}"): no single food family over ${g.threshold}% of the week's servings (binds once a family has ${REPEAT_FLOOR}+ servings)`;
     }
     if(g.weekly) return `- ${g.name} (id "${g.id}"): weekly budget ${g.threshold}${g.unit?' '+g.unit:''} over a rolling 7-tracked-day window; ${fmtVal(effThr(g),g)}${g.unit?' '+g.unit:''} left for today`;
-    const dir=(g.type==='max'||g.type==='avg_max')?'at most':'at least';
-    const kind=(g.type==='avg_min'||g.type==='avg_max')?'calorie-weighted average ':'';
+    const dir=isCap(g)?'at most':'at least';
+    const kind=isAvg(g)?'calorie-weighted average ':'';
     const cnt=g.type==='count_min'?' (count of qualifying foods eaten)':'';
     return `- ${g.name} (id "${g.id}"): ${kind}${dir} ${effThr(g)}${g.unit?' '+g.unit:''}${cnt}`;
   }).join('\n');
 
-  const metricGoals=aiMetricGoals();
   const foods=aiFoods();
   const foodLines=foods.map(({f,name})=>{
-    const bits=metricGoals.map(g=>`${g.id} ${fmtVal(getMetric(f,g),g)}`).join(', ');
+    const bits=metricGoalsOn().map(g=>`${g.id} ${fmtVal(getMetric(f,g),g)}`).join(', ');
     const tags=vOn?` (${f.vtags&&f.vtags.length?`tags: ${f.vtags.join(',')}`:'UNTAGGED'})`:'';
     return `- ${name}: ${f.cal} cal, ${bits} [${getCategoryName(getFoodCategory(f))}]${tags}`;
   }).join('\n');
@@ -3657,7 +3581,7 @@ Exercise burned today: ${S.exCals} cal
 ${healthNote}${sugarNote}
 You can add new foods with the add_food tool. When the user mentions a food that is not in the library, estimate realistic per-serving values for every goal metric yourself — do not ask for values unless the food is truly ambiguous. You also have web search: use it when the user names a specific brand, restaurant, or menu item (e.g. a fast-food order) so you can use the chain's published nutrition numbers instead of guessing, or when they ask you to look something up. For generic foods, your own estimates are fine — do not search for those. Default to a temporary food (permanent=false, lasts today only) unless the user asks to save it to the library. After a tool call succeeds, confirm briefly with the values you used. Keep answers short and practical.
 
-${vOn?`Variety tags ("vtags"): each food gets 1–3 lowercase family tags used to track weekly dietary variety — the specific identity family first (two pizza variants share "pizza"; they are zero variety apart), plus a broader nutritional family where meaningful (oatmeal ["oats","grains"]; black beans ["beans","legumes"]; a meal-replacement shake ["shake","protein-supp","grains"]). Reuse tags already in the library where they fit — variety scoring works by overlap. Always include vtags when adding a food. Use set_food_tags to tag existing foods; if the user asks to "tag my library", tag every UNTAGGED food in one set_food_tags call.
+${vOn?`Variety tags ("vtags"): each food gets 1–3 lowercase family tags used to track weekly dietary variety — the specific identity family first (two pizza variants share "pizza"; they are zero variety apart), plus a broader nutritional family where meaningful (oatmeal ["oats","grains"]; black beans ["beans","legumes"]; a meal-replacement shake ["shake","protein-supp","grains"]). Reuse tags already in the library where they fit — variety scoring works by overlap. Always include vtags when adding a food. Use update_foods to tag existing foods; if the user asks to "tag my library", tag every UNTAGGED food in one update_foods call.
 
 `:''}Only the goals listed above exist — never ask for or invent values for any other metric.
 
@@ -3667,7 +3591,7 @@ Use update_foods to change values on existing foods, including bulk fills — e.
 function aiTools(){
   const vOn=aiVarietyOn();
   const extraProps={};
-  for(const g of aiMetricGoals()) extraProps[g.id]={type:'number',description:`${g.name}${g.unit?' in '+g.unit:''} per serving`};
+  for(const g of metricGoalsOn()) extraProps[g.id]={type:'number',description:`${g.name}${g.unit?' in '+g.unit:''} per serving`};
   const vtagsProp=vOn?{vtags:{type:'array',items:{type:'string'},description:'1–3 lowercase variety family tags, e.g. ["pizza"] or ["oats","grains"]'}}:{};
   const tools=[{
     type:'web_search',
@@ -3689,29 +3613,10 @@ function aiTools(){
       required:['name','cal','extras'],
     },
   }];
-  if(vOn) tools.push({
-    type:'function',
-    name:'set_food_tags',
-    description:'Assign variety family tags to existing foods (bulk-capable — use one call for "tag my library").',
-    parameters:{
-      type:'object',
-      properties:{
-        tags:{type:'array',items:{
-          type:'object',
-          properties:{
-            food:{type:'string',description:'Food name exactly as listed in the library'},
-            vtags:{type:'array',items:{type:'string'},description:'1–3 lowercase family tags'},
-          },
-          required:['food','vtags'],
-        }},
-      },
-      required:['tags'],
-    },
-  });
   tools.push({
     type:'function',
     name:'update_foods',
-    description:'Update existing foods in bulk: goal metric values, calories, or max servings. Use for requests like "fill in the protein for my whole library" — estimate values yourself and send one call covering every food. Only include the fields being changed.',
+    description:`Update existing foods in bulk: goal metric values, calories${vOn?', variety tags':''}, or max servings. Use for requests like "fill in the protein for my whole library" — estimate values yourself and send one call covering every food. Only include the fields being changed.`,
     parameters:{
       type:'object',
       properties:{
@@ -3735,7 +3640,6 @@ function aiTools(){
 
 function aiExecTool(name,args){
   rolloverIfNeeded(); // an answer can take a while: midnight, or a save in another window, may have come first
-  if(name==='set_food_tags') return aiSetFoodTags(args);
   if(name==='update_foods') return aiUpdateFoods(args);
   if(name!=='add_food') return {ok:false,error:'Unknown tool: '+name};
   const foodName=String(args.name||'').trim();
@@ -3748,8 +3652,7 @@ function aiExecTool(name,args){
     category:S.categories.some(c=>c.id===args.category)?args.category:'',
     extras:{},
   };
-  for(const g of S.goals){
-    if(g.id==='cal'||g.type==='count_min'||isVarietyGoal(g)) continue;
+  for(const g of metricGoals()){
     const v=args.extras&&args.extras[g.id];
     food.extras[g.id]=v!==undefined&&v!==null?+v||0:(g.default??0);
   }
@@ -3761,35 +3664,12 @@ function aiExecTool(name,args){
   return {ok:true,added,cal:food.cal,permanent:!!args.permanent,extras:food.extras,vtags:food.vtags};
 }
 
-function aiSetFoodTags(args){
-  const items=Array.isArray(args.tags)?args.tags:[];
-  if(!items.length) return {ok:false,error:'tags array is empty'};
-  let tagged=0; const missed=[];
-  for(const it of items){
-    const vt=Array.isArray(it.vtags)?parseVtags(it.vtags.join(',')):[];
-    const f=aiFindFood(it.food);
-    if(!f||!vt.length){ missed.push(it.food||'(blank)'); continue; }
-    if(f.isBase){
-      S.overrides[f.id]={...(S.overrides[f.id]||{}),vtags:vt};
-    } else {
-      const ci=S.custom.findIndex(x=>x.id===f.id);
-      if(ci>=0) S.custom[ci]={...S.custom[ci],vtags:vt};
-      const ti=S.temp.findIndex(x=>x.id===f.id);
-      if(ti>=0) S.temp[ti]={...S.temp[ti],vtags:vt};
-    }
-    tagged++;
-  }
-  saveState(); render();
-  return {ok:true,tagged,missed};
-}
-
 // Bulk-edit existing foods (AI tool). Base foods get a partial override merged
 // on top of any existing one; extras merge per-key so untouched metrics keep
 // their values.
 function aiUpdateFoods(args){
   const items=Array.isArray(args.updates)?args.updates:[];
   if(!items.length) return {ok:false,error:'updates array is empty'};
-  const metricGoals=S.goals.filter(g=>g.id!=='cal'&&g.type!=='count_min'&&!isVarietyGoal(g));
   let updated=0; const missed=[];
   for(const it of items){
     const f=aiFindFood(it.food);
@@ -3803,21 +3683,13 @@ function aiUpdateFoods(args){
     }
     const ex={};
     if(it.extras&&typeof it.extras==='object')
-      for(const g of metricGoals){
+      for(const g of metricGoals()){
         const v=it.extras[g.id];
         if(v!==undefined&&v!==null) ex[g.id]=+v||0;
       }
     const hasEx=Object.keys(ex).length>0;
     if(!Object.keys(upd).length&&!hasEx){ missed.push(f.name+' (no recognized fields)'); continue; }
-    if(f.isBase){
-      const prev=S.overrides[f.id]||{};
-      S.overrides[f.id]={...prev,...upd};
-      if(hasEx) S.overrides[f.id].extras={...(prev.extras||{}),...ex};
-    } else {
-      const patch=o=>({...o,...upd,...(hasEx?{extras:{...(o.extras||{}),...ex}}:{})});
-      const ci=S.custom.findIndex(x=>x.id===f.id); if(ci>=0) S.custom[ci]=patch(S.custom[ci]);
-      const ti=S.temp.findIndex(x=>x.id===f.id); if(ti>=0) S.temp[ti]=patch(S.temp[ti]);
-    }
+    patchFood(f.id, o=>({...o,...upd,...(hasEx?{extras:{...o.extras,...ex}}:{})}));
     updated++;
   }
   saveState(); render();
@@ -3856,13 +3728,13 @@ async function aiSend(text){
           if(t){ AI.msgs.push({role:'assistant',content:t}); said=true; }
         }
         else if(item.type==='web_search_call'){
-          AI.msgs.push({role:'tool',content:JSON.stringify({ok:true,searched:item.action?.query||''})});
+          AI.msgs.push({role:'tool',result:{ok:true,searched:item.action?.query||''}});
         }
         else if(item.type==='function_call'){
           let result;
           try{ result=aiExecTool(item.name,JSON.parse(item.arguments||'{}')); }
           catch(e){ result={ok:false,error:String(e.message||e)}; }
-          AI.msgs.push({role:'tool',content:JSON.stringify(result)});
+          AI.msgs.push({role:'tool',result});
           outs.push({type:'function_call_output',call_id:item.call_id,output:JSON.stringify(result)});
           said=true;
         }
@@ -3885,31 +3757,15 @@ async function aiSend(text){
 function renderChatLog(){
   const el=document.getElementById('chat-log');
   if(!el) return;
-  let html='';
-  if(!AI.msgs.length){
-    html+=`<div class="chat-msg sys">Ask me to add foods — e.g. "add a bowl of chili as a temp food" — and I'll estimate the values. For brand or restaurant items I can search the web for the real nutrition numbers — e.g. "look up a McDonald's Big Mac and add it". Or say "tag my library" to set variety tags on everything.</div>`;
-  }
-  for(const m of AI.msgs){
-    if(m.role==='user') html+=`<div class="chat-msg user">${esc(m.content)}</div>`;
-    else if(m.role==='assistant'&&m.content) html+=`<div class="chat-msg ai">${esc(m.content)}</div>`;
-    else if(m.role==='tool'){
-      let r=null; try{r=JSON.parse(m.content);}catch{}
-      if(r&&r.ok&&r.searched!==undefined){
-        html+=`<div class="chat-msg tool">🔍 Searched the web${r.searched?`: “${esc(r.searched)}”`:''}</div>`;
-      }
-      else if(r&&r.ok&&r.tagged!==undefined){
-        html+=`<div class="chat-msg tool">✓ Tagged ${r.tagged} food${r.tagged===1?'':'s'}${r.missed&&r.missed.length?` — not found: ${esc(r.missed.join(', '))}`:''}</div>`;
-      }
-      else if(r&&r.ok&&r.updated!==undefined){
-        html+=`<div class="chat-msg tool">✓ Updated ${r.updated} food${r.updated===1?'':'s'}${r.missed&&r.missed.length?` — skipped: ${esc(r.missed.join(', '))}`:''}</div>`;
-      }
-      else if(r&&r.ok) html+=`<div class="chat-msg tool">✓ Added "${esc(r.added)}" — ${r.cal} cal (${r.permanent?'saved to library':'temporary, today only'})</div>`;
-      else if(r) html+=`<div class="chat-msg sys">⚠ ${esc(r.error||'tool failed')}</div>`;
-    }
-    else if(m.role==='_sys') html+=`<div class="chat-msg sys">${esc(m.content)}</div>`;
-  }
-  if(AI.busy) html+=`<div class="chat-msg ai" style="color:var(--muted)">…</div>`;
-  el.innerHTML=html;
+  const line=(cls,text)=>`<div class="chat-msg ${cls}">${text}</div>`;
+  const did=r=>!r.ok ? line('sys',`⚠ ${esc(r.error||'tool failed')}`)
+    : line('tool', r.searched!==undefined ? `🔍 Searched the web${r.searched?`: “${esc(r.searched)}”`:''}`
+      : r.updated!==undefined ? `✓ Updated ${r.updated} food${r.updated===1?'':'s'}${r.missed.length?` — skipped: ${esc(r.missed.join(', '))}`:''}`
+      : `✓ Added "${esc(r.added)}" — ${r.cal} cal (${r.permanent?'saved to library':'temporary, today only'})`);
+  const KIND={user:'user',assistant:'ai',_sys:'sys'};
+  el.innerHTML=(AI.msgs.length ? AI.msgs.map(m=>m.role==='tool'?did(m.result):line(KIND[m.role],esc(m.content))).join('')
+      : line('sys',`Ask me to add foods — e.g. "add a bowl of chili as a temp food" — and I'll estimate the values. For brand or restaurant items I can search the web for the real nutrition numbers — e.g. "look up a McDonald's Big Mac and add it". Or say "tag my library" to set variety tags on everything.`))
+    +(AI.busy ? '<div class="chat-msg ai" style="color:var(--muted)">…</div>' : '');
   el.scrollTop=el.scrollHeight;
   document.getElementById('chat-send').disabled=AI.busy;
   const inp=document.getElementById('chat-inp');
@@ -3968,7 +3824,7 @@ const ACT={
   fold:toggleCategory, day:()=>{ _dayOpen=!_dayOpen; render(); if(_dayOpen) scrollTo(0,0); },
   presets:showPresetPicker, sleep:toggleSleepSnack, variety:openVarietyModal,
   plan:()=>{ S.trackingMode=false; saveState(); render(); },
-  restore:()=>{ S.relaxSteps={}; startIncFeasCompute(); saveState(); render(); },
+  restore:()=>{ S.relaxSteps={}; dayChanged(); },
   menu:openMenu, newfood:openAddModal, ai:openAIModal, compare:openCompare, goals:openSettings, weight:openBodyModal,
   tabs:openCategoriesModal, library:openLibraryModal, endday:endDayNow, resetweek:resetWeek, resetday:resetDay,
 };
@@ -3987,9 +3843,7 @@ document.getElementById('sort-sel').addEventListener('change', ev=>{
 });
 document.getElementById('ex-input').addEventListener('input', ev=>{
   S.exCals=Math.max(0,parseInt(ev.target.value)||0);
-  cancelPrecomp(); // old precomp used previous exCals
-  startIncFeasCompute();
-  saveState(); render();
+  dayChanged();
 });
 
 // ═══════════════════════════════════════════════
@@ -4001,7 +3855,6 @@ document.getElementById('ex-input').value=S.exCals||'';
 document.getElementById('sort-sel').value=S.sort||'name';
 startIncFeasCompute(); // before the first render, which would otherwise price the +N from the rough estimate
 render();
-if(precompDue()) startPrecompute();
 const _atLaunch=incFeasHash();
 // Ask the browser to keep our storage — localStorage is the source of truth
 initPersistentStorage();
@@ -4009,9 +3862,7 @@ initPersistentStorage();
 initLibFile().then(()=>{
   render();
   sendPcCopy();
-  if(incFeasHash()===_atLaunch) return; // the runs started above are for this very day
-  if(precompDue()) startPrecompute();
-  startIncFeasCompute();
+  if(incFeasHash()!==_atLaunch) startIncFeasCompute(); // else the runs started above are for this very day
 });
 // PWA: register service worker (skipped on file:// so local dev keeps working)
 if('serviceWorker' in navigator && location.protocol.startsWith('http')){

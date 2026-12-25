@@ -104,7 +104,8 @@ changes feasibility, fold it into those hashes or you'll serve stale plans.
 A worker's answer is filed under the hash taken when it **started**; if the state
 has moved on by the time it finishes, it is dropped and run again. `renderBanner`
 restarts whatever is stale (precompute, exact feasibility, the bars' sweep), so
-code that changes a goal, a food or exercise only has to call `render()`. A precompute
+code that changes a goal, a food or exercise only has to call `render()`; `dayChanged()` saves too and asks the
+workers at once. `patchFood(id, to)` is the one way to change a food, wherever it is kept. A precompute
 that throws is not restarted for the same hash (`_precompFailed`); the estimate stands in.
 
 `spawnWorker` terminates each worker once it has answered, because Chrome never collects
@@ -343,13 +344,12 @@ servings so weekly budgets re-price against the current library, plus a frozen
 
 The weekly **cost** budget and both **variety** goals ship disabled — they made
 every food entry a chore (a price and family tags per food) for tracking the
-user didn't use. A one-time migration in `loadState` (`parked_weekly` flag) turns
-them off. Nothing is deleted: flipping them back on in Goals restores the
+user didn't use. Nothing is deleted: flipping them back on in Goals restores the
 lines under the week, planner enforcement, the food-form fields, and the AI's `cost` /
 `vtags` parameters, all of which key off `enabled`.
 
 Consequence to preserve: **a disabled goal is invisible to the AI assistant** —
-`aiMetricGoals()` / `aiVarietyOn()` gate the system prompt and tool schema, so it
+`metricGoalsOn()` / `aiVarietyOn()` gate the system prompt and tool schema, so it
 never invents values for a parked metric. Forms follow the same rule, and
 `extrasFromForm(form, prev)` carries a parked metric's stored value through an
 edit instead of dropping it. A slider stops at every .05, so it counts only once it was moved: a food scored .62 stays .62.
@@ -417,8 +417,7 @@ edit instead of dropping it. A slider stops at every .05, so it counts only once
 OpenAI Responses API, key + model in localStorage, `prevId` chains turns. `AI.owed` holds tool results the server
 has not had yet (a connection cut off halfway): it refuses every message until they come, so they go with the next.
 A message that never got there goes back into the field (`AI.unsent`), and every ask ends in words, a tool's result or a ⚠ line.
-Tools: `web_search`, `add_food`, `update_foods`, and `set_food_tags` (only when
-variety is on). The system prompt embeds the enabled goals, the whole library,
+Tools: `web_search`, `add_food` and `update_foods` (which sets tags too, when variety is on). The system prompt embeds the enabled goals, the whole library,
 and what's been eaten. The assistant names the food it changes, so `aiFoods()` gives every food it sees
 a name of its own ("Chili (temp 2)") for the prompt, the answer of `add_food` and the lookup (`aiFindFood`).
 Archived foods are not in it, and a name that fits two foods changes neither: it goes back as missed.

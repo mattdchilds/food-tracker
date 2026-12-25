@@ -25,6 +25,7 @@ Candidate free-time work, one line each.
 - Proposal: Restore on a day that cannot finish on the plain goals loosens them again at once, as it should, so the button seems to do nothing. A word saying so, or no button then.
 - A chart or line in ⚖ Weight for calories logged per day against the target, from `body.days`: the data is already kept.
 - The estimator ignores today's food until the day finalizes; a weigh-in taken the morning after a big untracked day reads as scale noise. Fine so far, worth a second look once real data exists.
+- **The assistant's first words offer "tag my library" while variety is off**, where it can do nothing (read in the code, 2026-12-25). Show that sentence only when variety is on: he would see a line less, a proposal.
 - Seen 2026-12-24: when two sets of goals cost equally few steps, the app takes the first it finds. Which goals he would rather loosen (sodium or protein, say) is his to say: a proposal.
 
 - **Reset the day also deletes temporary foods, without saying so.** It asks "Clear all eaten foods for today?" and takes the temporary foods and the exercise along (read in the code). He would notice a change: a proposal.
@@ -35,6 +36,13 @@ Candidate free-time work, one line each.
 ## Done and dead ends
 
 Newest first: date, item, what came of it.
+
+- **2026-12-25, Check, simplify: the dialogs, the assistant, saving and the library file** (the parts the check of Dec 24 left). `docs/index.html` is some 150 lines shorter and does the same for him.
+  (1) Changing a food was written out in five places (built-in, his own, temporary): one, `patchFood`. (2) "Save, ask the planner, draw" stood in fifteen: `dayChanged`. (3) The three notices about the library file were drawn separately: one.
+  (4) Only the banner starts the plans of an empty day now, not four other places too. (5) The assistant's tool for food tags is gone: `update_foods` could already set them, and variety is off. (6) Three one-time steps that have long run in his library (snack size, parked goals, old variety numbers) are out; a new browser starts with variety off by itself.
+  Proof: headless Chromium with his foods, old and new build beside each other, 68 steps (food edits, archive, to buy, undo, the assistant's tools, goals, import, a day ended, a linked file with its permission lost and given back): storage, screen and file are the same,
+  except for a browser with its goals wiped but the old flag left, where variety came back on and now stays off. The assistant was a stand-in, and the changed tag tool was tried by calling it, not by the real one.
+  `names-check`, `body-sim`, `solver-check` OK; `press-check` seeds 131 and 132, 825 presses, clean. `CACHE_VERSION` v65. Not seen on his phone. Not looked at: Weight and its chart, the styles.
 
 - **2026-12-25, Check, design: the main page, what opens under the top, the menu and the food page** (first time here). Nothing changed in the app: three changes are built and wait under For Matthew, pictures and `change.patch` in
   `I:/go/data/shown/meals-design-20261225/`. What it costs him today: (1) the menu has 93 words in ten rows, and its last row, Reset the day, lies under Close (739 px in view of 784); two rows repeat buttons that are always at the top. New: 23 words, all in view.
