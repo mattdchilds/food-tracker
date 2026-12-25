@@ -46,7 +46,9 @@ window.__faults = () => {
   if (open && box.scrollWidth > box.clientWidth + 1) out.push('dialog wider than the phone: ' + box.querySelector('h2')?.textContent);
   const date = open && document.getElementById('wt-date'); if (date && date.max !== todayStr()) out.push('Weight is open for ' + date.max + ', today is ' + todayStr());
   const keep = {goals: S.goals, overrides: S.overrides, custom: S.custom, exPresets: S.exercisePresets, categories: S.categories, sort: S.sort, body: S.body};
-  for (const [k, v] of Object.entries(keep)) { const was = localStorage.getItem(lk(k)); if (was !== null && was !== JSON.stringify(v)) out.push('not saved: ' + k); }
+  const flat = gs => JSON.stringify(mergeGoals(gs).map(g => Object.entries(g).sort()));   // opening gives a goal its unused defaults back
+  for (const [k, v] of Object.entries(keep)) { const was = localStorage.getItem(lk(k));
+    if (was !== null && was !== JSON.stringify(v) && !(k === 'goals' && flat(JSON.parse(was)) === flat(v))) out.push('not saved: ' + k); }
   const day = LS.get(dayKeyFor(S.dayDate), null);
   if (day) for (const k of ['servings', 'exCals', 'excluded', 'trackingMode', 'relaxSteps', 'temp'])
     if (JSON.stringify(day[k]) !== JSON.stringify(S[k])) out.push('not saved: today, ' + k);

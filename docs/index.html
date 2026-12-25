@@ -934,7 +934,7 @@ async function pickLibFile(){
   try{
     const [handle]=await window.showOpenFilePicker({types:[{description:'Food Library',accept:{'application/json':['.json']}}]});
     const got=await readLibFile(handle);
-    if(!got){ alert(NOT_A_LIBRARY); return; }   // a linked file is written over: never one that holds something else
+    if(!got?.data){ alert(NOT_A_LIBRARY); return; }   // a linked file is written over: never one that holds something else
     _libFileHandle=handle; _lapsedHandle=null; _reauthMuted=false;
     await IDB.set('libFileHandle',handle);
     applyLibrary(got.data);
@@ -964,15 +964,26 @@ async function unlinkLibFile(){
   offerLibFile();
 }
 
-function isLibrary(d){ return !!d&&typeof d==='object'&&!!(d.goals||d.custom||d.overrides); }
+// Every screen counts on these: one food without a name or an empty line among the groups, once saved,
+// and the app opens empty. So a file that has one is refused whole, before anything here is touched.
+function isLibrary(d){
+  const thing=o=>!!o&&typeof o==='object'&&!Array.isArray(o), word=v=>typeof v==='string'&&!!v.trim();
+  const list=(l,ok)=>l==null||Array.isArray(l)&&l.every(o=>thing(o)&&word(o.id)&&ok(o)), cal=o=>o.cal!=null&&+o.cal>=0;
+  return thing(d) && !!(d.goals||d.custom||d.overrides)
+    && list(d.custom, f=>word(f.name)&&cal(f)) && list(d.categories, c=>word(c.name)) && list(d.exercisePresets, p=>word(p.name)&&cal(p))
+    && list(d.goals, ()=>true) && mergeGoals(d.goals||[]).every(g=>word(g.name)&&(TYPE_LABELS[g.type]||isVarietyGoal(g)))
+    && (d.overrides==null||thing(d.overrides)&&Object.values(d.overrides).every(o=>thing(o)&&(!('name' in o)||word(o.name))&&(!('cal' in o)||cal(o))));
+}
 const NOT_A_LIBRARY='Could not read that file — is it a food-library.json export?';
 
-// {data, at: when the file was last written}, or null when no library can be read from it
+// {data, at: when the file was last written}: data is null when no library can be read from it.
+// null when there is no file, or nothing in it
 async function readLibFile(handle){
-  try{
-    const file=await handle.getFile(), data=JSON.parse(await file.text());
-    return isLibrary(data)?{data,at:file.lastModified}:null;
-  }catch{return null;}
+  let file, text, data=null;
+  try{ file=await handle.getFile(); text=await file.text(); }catch{ return null; }
+  if(!text.trim()) return null;
+  try{ data=JSON.parse(text); }catch{}
+  return {data:isLibrary(data)?data:null, at:file.lastModified};
 }
 
 // `fileAt` is the file's time when it and this browser last held the same. Still
@@ -984,6 +995,11 @@ async function loadLibraryFromFile(){
   const got=await readLibFile(_libFileHandle);
   if(!got) return;
   if(haveLocalLibrary()&&got.at===LS.get(lk('fileAt'),null)){ saveLibraryToFile(); return; }
+  if(!got.data){   // somebody's edit went wrong: writing over it would lose the rest of it too
+    _libFileHandle=null;
+    drawLibBanner('⚠️ Your library file is damaged. It is left as it is, and not used.',[['OK',hideLibBanner]],' ');
+    return;
+  }
   applyLibrary(got.data);
   saveState(); keepFileAt(got.at);
 }
@@ -1037,6 +1053,10 @@ function applyLibrary(data){
     if(LS.set(lk('hist'),next)){ HIST=next; _trailCache=null; syncBodyDays(); }
     if(DATE_RE.test(data.weekReset)&&!LS.get(lk('week_reset'),'')) LS.set(lk('week_reset'),data.weekReset);
   }
+  // Today may hold what this library does not
+  const foods=new Set(allFoods().map(f=>f.id));
+  for(const day of [S.servings,S.excluded]) for(const id in day) if(!foods.has(id)) delete day[id];
+  for(const id in S.relaxSteps) if(!S.goals.some(g=>g.id===id&&g.enabled!==false)) delete S.relaxSteps[id];
   applyAutoGoal();   // the calorie target that came with the goals may be another day's
 }
 

@@ -381,6 +381,9 @@ edit instead of dropping it. A slider stops at every .05, so it counts only once
   second before the app closed never reached the file) and goes out. Another time: another browser wrote it, and it
   comes in and is saved here at once. While a save fails here (`_unsaved`) no time is kept, so the file is read next time.
   Linking writes to the file, so `pickLibFile` refuses one that `isLibrary()` does not know.
+- **A library with one bad entry is refused whole** (`isLibrary()`: a food, goal, group or activity without an id or a name, a food without
+  calories, a goal of an unknown kind), before anything changes: once saved, such an entry can leave the app empty at every launch. A linked file that
+  fails it at launch is left alone, not written over, and a banner says so. A new field the screens cannot do without belongs in that check.
 - **Don't nag about a lapsed file permission.** A lapse parks the handle in
   `_lapsedHandle` (not `_libFileHandle`, so no write is attempted). At launch it
   is *silent* unless `haveLocalLibrary()` is false — only then is the file the

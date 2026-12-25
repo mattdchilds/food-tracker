@@ -14,6 +14,8 @@ What waits on your eyes or a decision. Delete an entry once answered.
 
 Candidate free-time work, one line each.
 
+- **Import replaces all foods and goals without asking first.** Read in the code, 2026-12-25: a wrong pick (an old export) takes the place of what is there, with no way back in the app. A question first, or Undo: he would see it, a proposal.
+- **The Escape key does not close a dialog on the PC.** Read in the code, 2026-12-25: only Close, Cancel or a click beside it do. Goes with the Back button below.
 - **The foods that still fit are scattered down the page.** Seen 2026-12-25 with three foods eaten: 6 of 33 fit, over three and a half screens. A sort "Fits first" would gather them, but must not move cards under his finger after each tap: a proposal.
 - Proposal: the phone's Back button closes an open dialog. Today it leaves the app, whatever is open (`openModal` pushing a history entry, `popstate` closing; look first at Chrome's `CloseWatcher`, made for this).
 - Proposal: Edit opened from Library and backup goes back to that list on Save, not to the food page, for going through many foods.
@@ -36,6 +38,15 @@ Candidate free-time work, one line each.
 ## Done and dead ends
 
 Newest first: date, item, what came of it.
+
+- **2026-12-25, Check, bugs: a damaged library file.** Import of a file with one bad entry (an empty line among the foods or groups) said "Could not read that file", but had already put it in place of his foods:
+  the app then showed no foods, at every launch. Other faults (a food, group or activity without a name) were taken and left dead dialogs or "undefined". Now such a file is refused before anything changes (`isLibrary`).
+  A linked file (PC) somebody's edit spoiled was read the same way, or, cut off halfway, written over; now it is left alone and a banner says it is damaged. Beside it: a file without a food eaten today, or without a goal that was
+  loosened, left a serving or a step behind that nothing showed; they go with it.
+  Proof: headless Chromium with his foods, 28 files on both builds: before, 2 left the app empty after a reload and 9 more gave a dead dialog or odd words; now 17 are refused with nothing changed, the rest open clean. The linked file was
+  a stand-in, 9 cases. All his own library files and PC copies pass the new check. Read on the way, nothing wrong: the weight estimate, the week, the copy on the PC (last one this morning; the past days come along once the phone has the new version).
+  `names-check`, `body-sim`, `solver-check` OK; `press-check` seeds 141 and 142 clean, after one false alarm on both builds (142, "not saved: goals": protein set to one number gets its
+  unused default rate back at a reload, the goal is the same; the check knows that now). `CACHE_VERSION` v66. Not seen on his phone.
 
 - **2026-12-25, Check, simplify: the dialogs, the assistant, saving and the library file** (the parts the check of Dec 24 left). `docs/index.html` is some 150 lines shorter and does the same for him.
   (1) Changing a food was written out in five places (built-in, his own, temporary): one, `patchFood`. (2) "Save, ask the planner, draw" stood in fifteen: `dayChanged`. (3) The three notices about the library file were drawn separately: one.
