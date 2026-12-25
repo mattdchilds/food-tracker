@@ -6,12 +6,15 @@ Written by `/go` sessions (`.claude/skills/go/SKILL.md`). Matthew's own queue is
 
 What waits on your eyes or a decision. Delete an entry once answered.
 
-Nothing here.
+- **Less to read, and the food you just tapped in view?** 1. The menu fits on one screen: only names, and what resets or ends something stands apart. Add a food and the assistant keep their buttons at the top.
+  2. Exercise first under the top, the three explanations gone: what "Ate extra to sleep" does stands on its button. 3. Eaten today counts the foods and begins with the last one tapped, so a wrong tap is one press from gone;
+  a second serving is a tap on the card or the name. `I:/go/data/shown/meals-design-20261225/` (your foods, a made-up week). Yes, or which ones.
 
 ## Menu
 
 Candidate free-time work, one line each.
 
+- **The foods that still fit are scattered down the page.** Seen 2026-12-25 with three foods eaten: 6 of 33 fit, over three and a half screens. A sort "Fits first" would gather them, but must not move cards under his finger after each tap: a proposal.
 - Proposal: the phone's Back button closes an open dialog. Today it leaves the app, whatever is open (`openModal` pushing a history entry, `popstate` closing; look first at Chrome's `CloseWatcher`, made for this).
 - Proposal: Edit opened from Library and backup goes back to that list on Save, not to the food page, for going through many foods.
 - Proposal: a Keep button in ✎ Edit of a temporary food, to make it permanent. Today it has to be typed in again.
@@ -32,6 +35,14 @@ Candidate free-time work, one line each.
 ## Done and dead ends
 
 Newest first: date, item, what came of it.
+
+- **2026-12-25, Check, design: the main page, what opens under the top, the menu and the food page** (first time here). Nothing changed in the app: three changes are built and wait under For Matthew, pictures and `change.patch` in
+  `I:/go/data/shown/meals-design-20261225/`. What it costs him today: (1) the menu has 93 words in ten rows, and its last row, Reset the day, lies under Close (739 px in view of 784); two rows repeat buttons that are always at the top. New: 23 words, all in view.
+  (2) Exercise, the thing he types there, stands under seven goals and two sentences; that part is 507 px and 139 words, new 389 and 89. (3) Eaten today is in library order in a strip that scrolls sideways, so the food just tapped is often out of sight. New: last tapped first.
+  Wrapping the strip over more lines was dropped: every tap on a card would move the cards under his finger.
+  Proof, on the copy, headless Chromium with his foods: 16 checks each at 412 and 360 px (order kept over a reload, one less, sleep, exercise, the menu, nothing in the changed parts under 40 px) and `press-check` seed 121, 369 presses, clean; `names-check` OK; the patch applies.
+  **When he says yes:** the patch only touches `docs/index.html`. Then `CACHE_VERSION`, all four checks, and in `CLAUDE.md` (The screen) that the order of the keys of `S.servings` is the order he ate in. The food page and the loosen dialog were looked at too: nothing to change.
+  Not looked at: the forms, Goals, Library, the assistant, the PC's width.
 
 - **2026-12-25, free time: the goal form keeps the number typed, and three small faults beside it** (four lines of the Menu, all real).
   (1) Add or Edit goal: another "Kind of goal" or "Goes by" put the number back to the saved one, 0 for a new goal, and "at most 0" loosens every day. The number, what it goes by and the food group stay now; by body weight or by
