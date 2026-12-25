@@ -139,7 +139,8 @@ and `render()` only fills the boxes around it, so a solver answer never takes a 
 
 `goalInfo(g, st)` is a goal against the day, in numbers, words and tone; use it wherever a goal is shown. A button names its
 action in `data-act` and one listener looks it up in `ACT`; a card is `data-food`. **Nothing may live in a hover text alone:**
-a phone has none. `settleSteps()` waits while a dialog is open, so `closeModal()` ends with a `render()`.
+a phone has none. A dialog can stay open for days (the phone is put away with it), and `S` be loaded anew under it: at a new day or another window's save
+`refreshDialog()` draws again or closes what speaks of today, and what a dialog saves it looks up in `S` then (by id), never in what it held when it opened. `settleSteps()` waits while a dialog is open, so `closeModal()` ends with a `render()`.
 A tap made while the exact check runs is kept in `_waiting`, named in the banner, and taken as a fresh tap when the check is done (`nextTap`);
 Cancel in the loosen dialog (`_asking`) drops that food's other waiting taps, and a food deleted or archived meanwhile is passed over.
 

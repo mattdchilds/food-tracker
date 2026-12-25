@@ -44,6 +44,7 @@ window.__faults = () => {
   if (document.documentElement.scrollWidth > innerWidth) out.push('page wider than the phone');
   const box = document.getElementById('mbox'), open = !document.getElementById('overlay').classList.contains('h');
   if (open && box.scrollWidth > box.clientWidth + 1) out.push('dialog wider than the phone: ' + box.querySelector('h2')?.textContent);
+  const date = open && document.getElementById('wt-date'); if (date && date.max !== todayStr()) out.push('Weight is open for ' + date.max + ', today is ' + todayStr());
   const keep = {goals: S.goals, overrides: S.overrides, custom: S.custom, exPresets: S.exercisePresets, categories: S.categories, sort: S.sort, body: S.body};
   for (const [k, v] of Object.entries(keep)) { const was = localStorage.getItem(lk(k)); if (was !== null && was !== JSON.stringify(v)) out.push('not saved: ' + k); }
   const day = LS.get(dayKeyFor(S.dayDate), null);
@@ -63,7 +64,7 @@ window.__step = async (rnd) => {
   const before = __state(), dom = document.body.innerHTML, day = S.dayDate, ate = __kcal(), asked = __asked, at = document.activeElement, old = __hist(day);
   const title0 = open ? document.querySelector('#mbox h2')?.textContent.slice(0, 22) || '?' : 'main page';
   let said, press = false;
-  if (!open && rnd() < .04) {                                            // time goes by
+  if (rnd() < (open ? .02 : .04)) {                                      // time goes by, also with a dialog open
     const h = pick([5, 24, 24, 24, 72]); localStorage.setItem('__off', +(localStorage.getItem('__off') || 0) + h * 36e5);
     said = `${h} hours later`; window.dispatchEvent(new Event('focus'));
   } else if (!open && rnd() < .14) {                                     // straight to what is behind the menu
@@ -105,10 +106,10 @@ window.__rest = () => new Promise(done => {                                  // 
   for (const id in S.relaxSteps) if (!S.goals.some(g => g.id === id && g.enabled !== false)) out.push('steps held for a goal that is off or gone');
   if (!started) return done(out);
   let m = null;
-  const w = spawnWorker(ev => {
+  const w = spawnWorker(ev => {                                              // an empty plate is not loosened, whatever the goals ask
     if (!ev.data.finished) { if (ev.data.steps) m = ev.data; return; }
     w.terminate();
-    if (m && m.total !== held) out.push(`${held} steps held, ${m.total} would do`);
+    if (m && m.total !== held && (held || hasEaten())) out.push(`${held} steps held, ${m.total} would do`);
     if (!m && hasEaten() && !document.getElementById('recompute-banner').textContent.includes('cannot finish')) out.push('no way to finish, and no word of it');
     done(out);
   }, () => done(['the planner failed']));

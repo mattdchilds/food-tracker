@@ -1267,6 +1267,7 @@ function rolloverIfNeeded(){
   document.getElementById('ex-input').value=S.exCals||'';
   applyAutoGoal();                  // after the fold: yesterday's calories feed today's goal
   startIncFeasCompute();
+  refreshDialog();
   return true;
 }
 
@@ -2005,7 +2006,7 @@ function openBodyModal(){
       <div class="mactions"><button type="submit" class="btn pri">Save</button><button type="button" class="btn btn-cancel">Close</button></div>
     </form>`,
     form=>{
-      const d=new FormData(form), n=k=>parseFloat(d.get(k))||0;
+      const b=S.body, d=new FormData(form), n=k=>parseFloat(d.get(k))||0;
       const sets=()=>JSON.stringify([b.on,b.heightIn,b.age,b.sex,b.activity,b.rate,b.floor]), was=sets(); // what the target is made of
       Object.assign(b,{on:!!d.get('on'), heightIn:n('ft')*12+n('inch'), age:n('age'), sex:d.get('sex')==='f'?'f':'m',
         activity:n('activity')||BODY_DEF.activity, rate:n('rate'),
@@ -2032,7 +2033,7 @@ function openBodyModal(){
   });
   document.querySelectorAll('[data-del-w]').forEach(btn=>btn.addEventListener('click',()=>{
     if(!confirm(`Delete the weigh-in of ${fmtDay(btn.dataset.delW)}?`)) return;
-    b.weights=b.weights.filter(m=>m.d!==btn.dataset.delW);
+    S.body.weights=S.body.weights.filter(m=>m.d!==btn.dataset.delW);
     saveBody();
     if(applyAutoGoal(!hasEaten())) startIncFeasCompute();
     saveState(); render(); openBodyModal();
@@ -2103,10 +2104,10 @@ function dayQuestion(goals=effGoals()){
   };
 }
 
-function startPrecompute(){
+function startPrecompute(draw=true){ // false from renderBanner(): a render inside a render takes a waiting tap, and the outer one draws the plate before it
   if(_computing) return;
   _computing = true;
-  render();
+  if(draw) render();
   const hash = precompHash();
   _worker = spawnWorker(
     ev  => {
@@ -2473,13 +2474,10 @@ function resetWeek(){
 function renderBanner(st){
   const banner=document.getElementById('recompute-banner');
   if(S.trackingMode){banner.className='hidden';banner.textContent='';return;}
+  if(!_computing && precompDue() && _precompFailed!==precompHash()) startPrecompute(false);
   if(_computing){
     banner.className='computing';
     banner.textContent='Working out the plans…';
-    return;
-  }
-  if(precompDue() && _precompFailed!==precompHash()){
-    startPrecompute();
     return;
   }
   // Same for the exact results: whatever changed (a goal, a food, exercise, a
@@ -2964,7 +2962,9 @@ function openToBuy(){
 // ═══════════════════════════════════════════════
 //  MODAL SYSTEM
 // ═══════════════════════════════════════════════
+let _typed=false; // something in the open dialog was changed by hand
 function openModal(html, onSubmit){
+  _typed=false;
   const box=document.getElementById('mbox'), over=document.getElementById('overlay');
   // The same dialog drawn again (a row archived, moved, deleted) stays where it was scrolled
   const title=()=>box.querySelector('h2')?.textContent, was=over.classList.contains('h')?null:title(), at=box.scrollTop;
@@ -2983,6 +2983,18 @@ function closeModal(){
   if(_asking){ _waiting=_waiting.filter(id=>id!==_asking); _asking=null; } // no to a food is no to its other taps too
   cancelFewest(); setTimeout(render);
 }
+// The day changed, or another window saved, under an open dialog (the phone was put away with
+// it): one that speaks of the day is drawn again, a question about the day before is dropped.
+// What was typed stays.
+function refreshDialog(){
+  const box=document.getElementById('mbox'), has=q=>box.querySelector(q), sheet=has('#sheet-say'), date=has('#wt-date');
+  if(document.getElementById('overlay').classList.contains('h')) return;
+  if(sheet){ if(getFoodById(sheet.dataset.id)) openFoodSheet(sheet.dataset.id); else closeModal(); }
+  else if(date){ if(_typed) date.max=todayStr(); else openBodyModal(); }
+  else if(has('[data-pid]')) showPresetPicker();
+  else if(has('#btn-track-add,.cmp,[data-cmp-cat]')) closeModal(); // does not fit, Compare
+}
+document.getElementById('mbox').addEventListener('input',()=>{ _typed=true; });
 document.getElementById('overlay').addEventListener('click',ev=>{
   if(ev.target===document.getElementById('overlay')) closeModal();
 });
@@ -3042,6 +3054,7 @@ function openSettings(){
 function openGoalEditModal(idx){
   const isNew=idx<0;
   const g=S.goals[idx]||{id:'',name:'',unit:'',type:'min',threshold:0,default:0,builtin:false};
+  const at=()=>S.goals.findIndex(x=>x.id===g.id); // another window may have moved it meanwhile
   const back=()=>{ saveState(); render(); openSettings(); };
 
   // A range is always judged by calories, so it is no kind for a goal of the user's own
@@ -3070,7 +3083,7 @@ function openGoalEditModal(idx){
       const updated={...g, name, unit, type, default:def, per:d.get('per')||''};
       delete updated.rate;
       if(type==='range'){
-        updated.goal=parseFloat(d.get('gparam1'))||0;
+        updated.goal=(g.id==='cal'&&S.body.on ? S.goals[at()].goal : parseFloat(d.get('gparam1')))||0; // Weight's target may be a new day's
         updated.range=parseFloat(d.get('gparam2'))||0;
         delete updated.threshold; delete updated.targetCategory;
       } else if(type==='count_min'){
@@ -3083,14 +3096,14 @@ function openGoalEditModal(idx){
         else updated.threshold=v;
         delete updated.goal; delete updated.range; delete updated.targetCategory;
       }
-      if(isNew){ updated.id='cg_'+Date.now(); updated.builtin=false; S.goals.push(updated); }
-      else S.goals[idx]=updated;
+      if(isNew){ updated.id='cg_'+Date.now(); updated.builtin=false; }
+      if(at()<0) S.goals.push(updated); else S.goals[at()]=updated;
       back();
     });
   document.getElementById('btn-goal-back').addEventListener('click',openSettings);
   document.getElementById('btn-del-goal')?.addEventListener('click',()=>{
     if(!confirm(`Delete goal "${g.name}"?`)) return;
-    S.goals.splice(idx,1);
+    S.goals=S.goals.filter(x=>x.id!==g.id);
     back();
   });
 
@@ -3436,14 +3449,15 @@ function openCategoryModal(idx){
     form=>{
       const name=form.elements.name.value.trim();
       if(!name) return;
-      if(cat) cat.name=name; else S.categories.push({id:'cat-'+Date.now(),name,collapsed:false});
+      const now=cat&&S.categories.find(c=>c.id===cat.id); // not `cat`: another window's save may have been loaded
+      if(now) now.name=name; else S.categories.push({id:'cat-'+Date.now(),name,collapsed:false});
       back();
     });
   document.querySelector('#mbox [name=name]').select();
   document.getElementById('btn-cat-back').addEventListener('click',openCategoriesModal);
   document.getElementById('btn-del-cat')?.addEventListener('click',()=>{
     if(!confirm(`Delete the group "${cat.name}"?`)) return;
-    S.categories.splice(idx,1);
+    S.categories=S.categories.filter(c=>c.id!==cat.id);
     back();
   });
 }

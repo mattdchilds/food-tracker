@@ -26,6 +26,7 @@ Candidate free-time work, one line each.
 
 - Read, not tried: only tracking, with steps held for a goal that is then deleted: the notice would count its steps and name no goal.
 - Proposal: Save in Weight says nothing when it is done: the dialog stays open and, with nothing changed, looks exactly the same (2026-12-24, `press-check` seed 31). Close it like the other dialogs, or a mark on the button.
+- Read, not tried: the Variety dialog still saves into the goals it held when it opened: with another window's save in between, its change would be lost. Variety is parked.
 - Read, not tried: `foodTone` colours an average with a ceiling (`avg_max`) as if high were good. He has no such goal.
 - Seen 2026-12-24: `search()` and `pushSweep`'s `walk()` are the same tree, one with hard limits, one with a price; now that both start from `setUp()`, one could serve both (some 100 lines).
   Only if the main check and the edges stay as quick: measure processor time first.
@@ -33,6 +34,14 @@ Candidate free-time work, one line each.
 ## Done and dead ends
 
 Newest first: date, item, what came of it.
+
+- **2026-12-25, free time: a dialog left open overnight no longer mixes up days.** Weight stays open after Log. Opened again the next morning it still had yesterday's date and refused today's, so the new weigh-in was
+  written over yesterday's without a word. It now stands on the new day; a weight already typed stays, with its date, and today can be chosen. In the same way, each made to happen first: "Does not fit today" could put a temporary
+  food of yesterday on the new plate, where it cannot be seen; the food page, Pick activity and Compare went on with yesterday's numbers; Edit goal on Calories put yesterday's automatic target back.
+  With the app open in two windows, saving in a dialog after the other had saved lost the change in Weight, and could overwrite or delete the wrong goal or group.
+  A second fault, found by `press-check`: a food tapped while the check ran, landing on a plate just emptied, showed 0 calories at the top until the check was done. How it works is in `CLAUDE.md`, The screen.
+  Proof: headless Chromium, built-in foods and made-up weigh-ins, 16 checks, 12 wrong on the build before, 0 now; the 0 at the top on the build before, right now. `names-check`, `body-sim`, `solver-check` OK.
+  `press-check` lets days go by with a dialog open too now; seeds 71 and 72 clean, after one false alarm (it wanted steps on an empty plate, which is not loosened on purpose, on either build). `CACHE_VERSION` v60. Not seen on his phone.
 
 - **2026-12-24, to-do 9acd: low health scores are red.** The colour of a card's number shared one line for red with the other goals, .08, which no health score ever reaches. For an average it is .20 now: the candy tier
   of the scoring anchors, and the same distance from the end as green (.80). Amber stays up to .45. Cards, the food sheet and Compare all use it.
