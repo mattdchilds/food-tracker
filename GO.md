@@ -24,7 +24,9 @@ Candidate free-time work, one line each.
 - The estimator ignores today's food until the day finalizes; a weigh-in taken the morning after a big untracked day reads as scale noise. Fine so far, worth a second look once real data exists.
 - Seen 2026-12-24: when two sets of goals cost equally few steps, the app takes the first it finds. Which goals he would rather loosen (sodium or protein, say) is his to say: a proposal.
 
-- Read, not tried: only tracking, with steps held for a goal that is then deleted: the notice would count its steps and name no goal.
+- **Changing the kind of goal empties the number already typed.** Add a goal: a number, then another Kind of goal, and the field is back at 0 (2026-12-25). Saved like that, "at most 0" loosens every day. Keep the number.
+- **Deleting a group sends its archived foods to Snacks unasked.** Its foods to buy are counted since 2026-12-25; the archived ones cannot be moved without restoring them first. Say how many, or let them follow.
+- **Reset the day also deletes temporary foods, without saying so.** It asks "Clear all eaten foods for today?" and takes the temporary foods and the exercise along (read in the code). He would notice a change: a proposal.
 - Proposal: Save in Weight says nothing when it is done: the dialog stays open and, with nothing changed, looks exactly the same (2026-12-24, `press-check` seed 31). Close it like the other dialogs, or a mark on the button.
 - Read, not tried: the Variety dialog still saves into the goals it held when it opened: with another window's save in between, its change would be lost. Variety is parked.
 - Read, not tried: `foodTone` colours an average with a ceiling (`avg_max`) as if high were good. He has no such goal.
@@ -34,6 +36,15 @@ Candidate free-time work, one line each.
 ## Done and dead ends
 
 Newest first: date, item, what came of it.
+
+- **2026-12-25, Check, bugs: the forms (food, goal, group, activities, Weight) and the week.** Five mended, each made to happen on the build before:
+  (1) a group whose only food is on To buy said "0 foods" and could be deleted; once bought, the food came back in Snacks and no longer counted as a meal. Foods to buy are counted now, in the list and before Delete (`foodsIn`).
+  (2) A new goal "A number of foods" started at "Any marked as a meal", which only the foods the app came with are: of the 8 foods of his own in Meals it counted 1. It starts at the first group; the old choice shows only for a goal that has it.
+  (3) Only tracking, with a goal loosened: that goal turned off or deleted, its steps stayed in the day's score and the notice (this was on the Menu). They go with the goal.
+  (4) An activity saved without a name was dropped, calories and all, without a word: the name is a required field now. (5) Weight, feet empty and inches filled in: saved as 10 inches tall, and the calorie target moved. Without feet the height is not known.
+  Nothing wrong: exercise typed up to 9,000 (settles in 7 s or less on a busy PC). At 15,000, three times what the field allows, the check took 31 s once; left.
+  Proof: headless Chromium with his foods, the same script on both builds: 5 wrong before, 0 now, no page errors. `names-check`, `body-sim`, `solver-check` OK; `press-check` seeds 101 and 102, 800 presses, clean. `CACHE_VERSION` v63. Not seen on his phone.
+  Not looked at: the assistant, import, saving (done lately), and Variety, which is parked.
 
 - **2026-12-25, free time: the backup holds the past days too** (the Menu's item). The export, the linked file and the copy on the PC held foods, goals and weigh-ins, but not the days behind the week,
   so a new phone or a wiped browser started the week empty. Now the last 60 days go along, with the date of "Start the week over". Only a browser without foods or without past days takes them, and a day of its own stays.

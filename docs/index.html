@@ -2034,7 +2034,7 @@ function openBodyModal(){
     form=>{
       const b=S.body, d=new FormData(form), n=k=>parseFloat(d.get(k))||0;
       const sets=()=>JSON.stringify([b.on,b.heightIn,b.age,b.sex,b.activity,b.rate,b.floor]), was=sets(); // what the target is made of
-      Object.assign(b,{on:!!d.get('on'), heightIn:n('ft')*12+n('inch'), age:n('age'), sex:d.get('sex')==='f'?'f':'m',
+      Object.assign(b,{on:!!d.get('on'), heightIn:n('ft')&&n('ft')*12+n('inch'), age:n('age'), sex:d.get('sex')==='f'?'f':'m',
         activity:n('activity')||BODY_DEF.activity, rate:n('rate'),
         floor:Math.max(0,n('floor')), snack:Math.max(0,n('snack'))||BODY_DEF.snack});
       takeWeight();                          // a weigh-in typed but not yet logged goes in with the save
@@ -3071,6 +3071,7 @@ function openSettings(){
   box.querySelectorAll('[data-tog-g]').forEach(sw=>sw.addEventListener('change',()=>{
     const i=+sw.dataset.togG;
     S.goals[i]={...S.goals[i], enabled:sw.checked};
+    delete S.relaxSteps[S.goals[i].id]; // steps of a goal that is off would still count in the day's score
     sw.closest('.row').classList.toggle('off',!sw.checked);
     startIncFeasCompute();
     saveState(); render();
@@ -3133,6 +3134,7 @@ function openGoalEditModal(idx){
   document.getElementById('btn-del-goal')?.addEventListener('click',()=>{
     if(!confirm(`Delete goal "${g.name}"?`)) return;
     S.goals=S.goals.filter(x=>x.id!==g.id);
+    delete S.relaxSteps[g.id];
     back();
   });
 
@@ -3146,10 +3148,12 @@ function openGoalEditModal(idx){
         ${fg('Give or take',`<input type="number" name="gparam2" value="${g.range??50}" min="0" step="any" required>`)}</div>
         ${auto?'<p class="say" style="margin:0 0 12px">The target comes from your weigh-ins and what you log. Turn that off in Weight to set it by hand.</p>':''}`;
     } else if(type==='count_min'){
+      // Only the foods the app came with are marked as a meal, so the choice is there only for a goal that has it
+      const meals=g.type==='count_min'&&!g.targetCategory;
       const catOpts=S.categories.map(c=>`<option value="${esc(c.id)}"${g.targetCategory===c.id?' selected':''}>${esc(c.name)}</option>`).join('');
       el.innerHTML=`<div class="two">
         ${fg('At least',`<input type="number" name="gparam1" value="${g.threshold??2}" step="1" min="0" required>`)}
-        ${fg('from this food group',`<select name="targetCategory"><option value=""${!g.targetCategory?' selected':''}>Any marked as a meal</option>${catOpts}</select>`)}</div>`;
+        ${fg('from this food group',`<select name="targetCategory">${meals?'<option value="" selected>Any marked as a meal</option>':''}${catOpts}</select>`)}</div>`;
     } else {
       const lbl=g.weekly
         ?`At most, a week <small>the rolling seven days share it</small>`
@@ -3371,13 +3375,13 @@ function showPresetEditor(){
     openModal(`<h2>Edit activities</h2>
       <form>
         ${grid}<small class="mut">Name</small><small class="mut">Calories</small></div>
-        ${working.map((p,i)=>`${grid}<input type="text" class="pe-name" value="${esc(p.name)}" aria-label="Name"><input type="number" class="pe-cal" value="${p.cal}" min="0" max="9999" step="any" inputmode="numeric" aria-label="Calories"><button type="button" class="btn sq pe-del" data-i="${i}" aria-label="Delete ${esc(p.name)}">✕</button></div>`).join('')}
+        ${working.map((p,i)=>`${grid}<input type="text" class="pe-name" value="${esc(p.name)}" ${NAMED} aria-label="Name"><input type="number" class="pe-cal" value="${p.cal}" min="0" max="9999" step="any" inputmode="numeric" aria-label="Calories"><button type="button" class="btn sq pe-del" data-i="${i}" aria-label="Delete ${esc(p.name)}">✕</button></div>`).join('')}
         <button type="button" class="btn" id="btn-ep-add" style="width:100%;margin-top:12px">Add an activity</button>
         <div class="mactions"><button type="submit" class="btn pri">Save</button><button type="button" class="btn" id="btn-ep-back">Back</button></div>
       </form>`,
       ()=>{
         flush();
-        S.exercisePresets=working.filter(p=>p.name);
+        S.exercisePresets=working;
         saveState();
         showPresetPicker();
       });
@@ -3444,12 +3448,14 @@ function renderCompare(){
 }
 
 // ── Food groups ───────────────────────────────
+// A food to buy is still in its group: it comes back to it once bought
+function foodsIn(catId){ return allFoods({includeArchived:true}).filter(f=>(!f.archived||toBuy(f))&&getFoodCategory(f)===catId); }
 function openCategoriesModal(){
-  const foods=allFoods(), last=S.categories.length-1;
+  const last=S.categories.length-1;
   const move=(i,to,name,t)=>`<button type="button" class="btn btn-sm sq" data-cat="${i}" data-to="${to}" aria-label="${name}"${to<0||to>last?' disabled':''}>${t}</button>`;
   openModal(`<h2>Food groups</h2>
     ${S.categories.map((c,i)=>{
-      const n=foods.filter(f=>getFoodCategory(f)===c.id).length;
+      const n=foodsIn(c.id).length;
       return `<div class="row"><span>${esc(c.name)}<small>${n} food${n===1?'':'s'}</small></span>${move(i,i-1,'Move up','▲')}${move(i,i+1,'Move down','▼')}<button type="button" class="btn btn-sm" data-cat-edit="${i}">Edit</button></div>`; }).join('')}
     <button type="button" class="btn" id="btn-add-cat" style="width:100%;margin-top:12px">Add a group</button>
     <div class="mactions"><button type="button" class="btn btn-cancel">Close</button></div>`);
@@ -3463,7 +3469,7 @@ function openCategoriesModal(){
 }
 
 function openCategoryModal(idx){
-  const cat=S.categories[idx], n=cat?allFoods().filter(f=>getFoodCategory(f)===cat.id).length:0;
+  const cat=S.categories[idx], n=cat?foodsIn(cat.id).length:0;
   const goal=cat&&S.goals.find(g=>g.type==='count_min'&&g.targetCategory===cat.id); // without its group no day could meet it
   const back=()=>{ saveState(); render(); openCategoriesModal(); };
   openModal(`<h2>${cat?'Edit group':'Add a group'}</h2>

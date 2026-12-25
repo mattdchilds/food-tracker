@@ -152,7 +152,7 @@ Cancel in the loosen dialog (`_asking`) drops that food's other waiting taps, an
 hides an archived food hides it too. "Need to buy" in the food sheet puts it there; the button beside Eaten today, there only when the list
 holds something, opens it (`openToBuy`), and a food bought keeps its row until that closes. He marks a food when he has just eaten the last of it,
 so what was eaten stays: `allFoods()` still gives such a food, `archiveFood` marks it skipped for the day, and only the cards leave it out. Archive still
-takes a food off today's plate.
+takes a food off today's plate. It stays in its group, so `foodsIn()` counts it there and the group cannot be deleted from under it.
 
 **Dialogs** all go through `openModal`, which keeps the scroll place when the same title is drawn again: so a list redraws itself by
 opening itself, without `closeModal()` first. The parts: `fg()` for a field (the label holds its control), `.row` for a line of a list,
