@@ -39,6 +39,13 @@ Candidate free-time work, one line each.
 
 Newest first: date, item, what came of it.
 
+- **2026-12-25, free time: do the days, the week and the weight log add up over months? They do.** Until now only assumed: the other checks look at one day, or at one midnight's calories. New: `python tools/days-check.py SEED`,
+  a hidden browser that lives through one to three made-up months in 40 s and keeps its own books beside the app: meals, exercise, steps, sleep snacks, weigh-ins, temporary and archived foods, new calories for a food, days ended early,
+  days not opened, both clock changes, a flight west and back, a second window, a wiped browser with its backup brought back. After each step it compares today's plate, every past day, the week (also as drawn) and its average, the calories the
+  weight estimate goes by, and the calorie target (at most 20 a day from the day before, never moved once something is eaten).
+  Proof: 9 seeds, some 1,600 steps over about 500 days, nothing wrong in the app; what two runs reported were mistakes of the check itself (two weigh-ins before breakfast may use both ends of the 20; a window nobody came back to is behind).
+  The app is unchanged, so no new version. Not in it: the planner (days are only tracked), the linked file, the copy on the PC, whether the weight estimate is right (`body-sim`).
+
 - **2026-12-25, Check, bugs: a damaged library file.** Import of a file with one bad entry (an empty line among the foods or groups) said "Could not read that file", but had already put it in place of his foods:
   the app then showed no foods, at every launch. Other faults (a food, group or activity without a name) were taken and left dead dialogs or "undefined". Now such a file is refused before anything changes (`isLibrary`).
   A linked file (PC) somebody's edit spoiled was read the same way, or, cut off halfway, written over; now it is left alone and a banner says it is damaged. Beside it: a file without a food eaten today, or without a goal that was

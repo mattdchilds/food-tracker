@@ -438,6 +438,9 @@ It cuts functions out of the HTML by name, so a renamed one stops it with "not f
 `python tools/press-check.py SEED` (a minute, hidden Chrome, his foods from the PC copy when they are there) presses everything
 at random and checks after each press that nothing broke, all is saved and a reload gives the same day. Run it after a change to a
 screen or to saving, with two seeds; a new button or dialog is in it by itself.
+`python tools/days-check.py SEED` (40 s, hidden Chrome) lives through one to three made-up months (days ended early, flights, clock
+changes, a second window, a backup brought back) and keeps its own books beside the app: past days, the week, `body.days`, the target.
+Run it after a change to the day boundary, `HIST`, the week, `syncBodyDays`, `applyAutoGoal` or the backup, with two seeds. The planner is not in it.
 Everything else:
 
 No harness exists, but headless Chrome is a good one. The pattern used so far:
