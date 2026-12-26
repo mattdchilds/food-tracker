@@ -410,6 +410,9 @@ edit instead of dropping it. A slider stops at every .05, so it counts only once
   link `setup.cmd` prints and took the JSON refusal for a fault). A running server keeps
   its old code until Windows restarts it. Chrome asks before the app may reach the PC;
   once refused it fails like a PC that is off, so `setPcCopy()` looks the permission up.
+  A copy that is gone or damaged (a hard crash of the PC) is answered with the newest older one that can be read (`Store.newest`).
+  `python tools/pc-copy/check.py` (11 s) wipes a phone and brings it back, against `serve.py` itself in a folder of its own:
+  run it after a change to the server, `libraryData`, `applyLibrary` or `setPcCopy`.
   `tools/pc-copy/setup.cmd` is the one-time switch-on (Startup shortcut plus
   `tailscale serve`), and the user runs it himself.
 - Day state is ephemeral by design: `servings`, `exCals`, `excluded`,

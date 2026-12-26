@@ -7,7 +7,7 @@
 The app (docs/index.html, "Copy on the PC") posts what 📚 Library → Export would write, and asks for it back
 on a phone that has no library of its own.
 
-    GET  /copy      {ok, saved, lib}     the newest copy; lib is null when there is none yet
+    GET  /copy      {ok, saved, lib}     the newest copy that can be read; lib is null when there is none yet
     POST /copy      the library          {ok, saved}
     GET  /status    {ok, app, saved}     no data in it
     any address opened in a browser      a page that says when it last copied and what to do on the phone, no data in it
@@ -98,34 +98,47 @@ class Store:
         except OSError:
             return None
 
-    def read(self):
+    def load(self, path):
+        """The library in that file; None: no file, or a crash of the PC left it damaged."""
         try:
-            with open(self.path, encoding='utf-8') as f:
-                return json.load(f)
-        except FileNotFoundError:
+            with open(path, encoding='utf-8') as f:
+                lib = json.load(f)
+        except (FileNotFoundError, ValueError):
             return None
+        return lib if isinstance(lib, dict) else None
+
+    def newest(self):
+        """(the library, when it was saved): the copy, or the newest of the older ones when that is gone or damaged."""
+        days = os.path.join(self.folder, 'days')
+        older = [os.path.join(days, n) for n in os.listdir(days)] if os.path.isdir(days) else []
+        for path in [self.path] + sorted(older, key=os.path.getmtime, reverse=True):
+            lib = self.load(path)
+            if lib:
+                return lib, int(os.path.getmtime(path) * 1000)
+        return None, None
 
     def write(self, lib):
         text = json.dumps(lib, ensure_ascii=False, indent=1)
         with MU:
             days = os.path.join(self.folder, 'days')
             os.makedirs(days, exist_ok=True)
-            if self.saved():
-                at = datetime.datetime.fromtimestamp(self.saved() / 1000)
-                name = None
-                if at.date() != datetime.date.today():
-                    name = 'food-library-%s.json' % at.date()
-                elif size(lib) < size(self.read()):
-                    name = 'food-library-%s.json' % at.strftime('%Y-%m-%d-%H%M%S')
-                if name:
-                    os.replace(self.path, os.path.join(days, name))
-                    for old in sorted(os.listdir(days))[:-KEEP]:
-                        os.remove(os.path.join(days, old))
             tmp = self.path + '.tmp'
             with open(tmp, 'w', encoding='utf-8') as f:
                 f.write(text)
                 f.flush()
                 os.fsync(f.fileno())
+            old = self.load(self.path)          # a damaged one is not worth keeping
+            if old:
+                at = datetime.datetime.fromtimestamp(self.saved() / 1000)
+                name = None
+                if at.date() != datetime.date.today():
+                    name = 'food-library-%s.json' % at.date()
+                elif size(lib) < size(old):
+                    name = 'food-library-%s.json' % at.strftime('%Y-%m-%d-%H%M%S')
+                if name:
+                    os.replace(self.path, os.path.join(days, name))
+                    for gone in sorted(os.listdir(days))[:-KEEP]:
+                        os.remove(os.path.join(days, gone))
             os.replace(tmp, self.path)
         return self.saved()
 
@@ -187,8 +200,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, {'ok': True, 'app': 'meals-pc-copy', 'saved': store.saved()})
         if path == '/copy':
             try:
-                return self.send(200, {'ok': True, 'saved': store.saved(), 'lib': store.read()})
-            except (OSError, ValueError):
+                lib, saved = store.newest()
+                return self.send(200, {'ok': True, 'saved': saved, 'lib': lib})
+            except OSError:
                 return self.send(500, {'ok': False, 'error': 'The copy on the PC could not be read'})
         return self.send(404, {'ok': False, 'error': 'not found'})
 

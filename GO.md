@@ -6,6 +6,9 @@ Written by `/go` sessions (`.claude/skills/go/SKILL.md`). Matthew's own queue is
 
 What waits on your eyes or a decision. Delete an entry once answered.
 
+- **The copy of your foods on the PC is switched off.** It has been off since the PC came back up on Friday at 22:58, and until it is on, what changes on your phone is on your phone only. Go page, Servers, Meal library copy, Start (10 seconds).
+  A go may not start a server that is off. The last copy is from Friday, 5:50 in the morning; your phone sends the rest by itself when you open the app.
+
 - **Less to read, and the food you just tapped in view?** 1. The menu fits on one screen: only names, and what resets or ends something stands apart. Add a food and the assistant keep their buttons at the top.
   2. Exercise first under the top, the three explanations gone: what "Ate extra to sleep" does stands on its button. 3. Eaten today counts the foods and begins with the last one tapped, so a wrong tap is one press from gone;
   a second serving is a tap on the card or the name. `I:/go/data/shown/meals-design-20261225/` (your foods, a made-up week). Yes, or which ones.
@@ -14,6 +17,7 @@ What waits on your eyes or a decision. Delete an entry once answered.
 
 Candidate free-time work, one line each.
 
+- **The app does not say when the PC stops keeping its copy.** Seen 2026-12-26: off for six hours, and only the line in Library and backup would have shown it. A notice after, say, three days without a copy: he would see it, a proposal.
 - **Import replaces all foods and goals without asking first.** Read in the code, 2026-12-25: a wrong pick (an old export) takes the place of what is there, with no way back in the app. A question first, or Undo: he would see it, a proposal.
 - **The Escape key does not close a dialog on the PC.** Read in the code, 2026-12-25: only Close, Cancel or a click beside it do. Goes with the Back button below.
 - **The foods that still fit are scattered down the page.** Seen 2026-12-25 with three foods eaten: 6 of 33 fit, over three and a half screens. A sort "Fits first" would gather them, but must not move cards under his finger after each tap: a proposal.
@@ -38,6 +42,13 @@ Candidate free-time work, one line each.
 ## Done and dead ends
 
 Newest first: date, item, what came of it.
+
+- **2026-12-26, free time: does a wiped phone get everything back from the PC? Yes; and two faults on the PC's side, mended.** Tried until now only against a stand-in for the PC. New: `python tools/pc-copy/check.py` (11 s): the app in a hidden browser against `serve.py` itself, on a port and in a folder
+  of its own. Changes arrive by themselves, on the return to the app and at the next launch after the PC was off; a wiped browser gets foods, goals, weigh-ins, past days, the week and the calorie target back, exactly; a food typed on it first does not cost the full copy.
+  Mended in `serve.py`: (1) a copy damaged by a hard crash gave a wiped phone "The PC did not answer", and the phone's new copies were refused until the next day. (2) A save cut off between putting the old copy aside and the new one in place left none, and a wiped phone got nothing.
+  Now the new one is written first, and the newest older copy that can be read stands in. Both made to happen on the build before; his real copy is healthy and reads with the new code. The app is unchanged.
+  Found on the way: the server itself is off (For Matthew). Three hard crashes of the PC on Friday evening; none of his servers came up at the start of 22:58, and the start-up switches in Windows were last changed at 23:01, so he probably had them off meanwhile (not known). All stand on again.
+  Not in the check: Tailscale, and Chrome's question about devices on the network. The new code runs from the server's next start.
 
 - **2026-12-26, Check, bugs: the first food of the day, tapped at once.** Until the plans of an empty day are ready, the cards go by a rough estimate, and the first food did not wait for them as every later one does. The calorie target moves most mornings, so the
   plans are worked out anew then. With his foods 1 to 4 of 34 look as if they fit and do not: tapped in that moment, or just after a skip or exercise, they went in unasked and
