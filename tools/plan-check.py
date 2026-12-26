@@ -3,7 +3,7 @@
     python tools/plan-check.py [SEED] [--seconds 30] [--page docs/index.html] [--lib FILE]
 
 A tap on a card that fits asks nothing and costs no step; one with +N asks, and the score moves by exactly N; and who only
-taps what fits ends the day with every goal met. In between a food is taken off or skipped, exercise typed. Each day has a calorie
+taps what fits ends the day with every goal met. The first tap often comes before the planner has answered. In between a food is taken off or skipped, exercise typed. Each day has a calorie
 target, goals and food values of its own, made up around his library (the PC copy, when it is there). Real taps on the real page: solver-check looks at
 the planner by itself. Two seeds at a time, each a process of its own.
 """
@@ -32,7 +32,7 @@ window.__look = () => {
     plate: Object.keys(S.servings), banner: document.getElementById('recompute-banner').textContent,
     dialog: __open() ? document.getElementById('mbox').innerText.replace(/\s+/g, ' ') : '',
     cards: [...document.querySelectorAll('[data-food]')].map(c => { const f = getFoodById(c.dataset.food), n = servingsOf(f.id);
-      return {id: f.id, name: f.name, fits: !c.matches('.no'), skip: c.matches('.skip'), push: c.querySelector('.push')?.textContent || '', full: n >= maxServingsOf(f)}; })};
+      return {id: f.id, name: f.name, fits: !c.matches('.no'), skip: c.matches('.skip'), push: c.querySelector('.push')?.textContent || '', full: n >= maxServingsOf(f), over: n > maxServingsOf(f)}; })};
 };
 window.__day = (lib, d) => {                            // a fresh day with goals and foods of its own
   if (__open()) closeModal();
@@ -43,6 +43,15 @@ window.__day = (lib, d) => {                            // a fresh day with goal
   for (const g of S.goals) { if (g.id === 'cal') { g.goal = d.cal; g.range = d.range; } if (g.id === 'meals') g.enabled = d.meals; else if (d.off.includes(g.id)) g.enabled = false; }
   for (const [id, by] of Object.entries(d.foods)) { const f = getFoodById(id); if (f) patchFood(id, x => ({...x, cal: Math.round(f.cal * by), maxServings: d.most[id]})); }
   dayChanged();
+};
+window.__hurry = (skip, ex, pick) => {                  // on the empty plate, before the planner has answered: skips, exercise, and a tap on a card that seems to fit
+  for (const id of skip) ACT.skip(id);
+  if (ex) { const e = document.getElementById('ex-input'); e.value = ex; e.dispatchEvent(new Event('input', {bubbles: true})); }
+  const fits = [...document.querySelectorAll('[data-food]:not(.no):not(.skip)')], c = fits[Math.floor(pick * fits.length)];
+  if (!c) return null;
+  const name = getFoodById(c.dataset.food).name, early = _computing || _incComputing;
+  c.click();
+  return {name, early};
 };
 0;                                                      // a function as the last value would be called
 """
@@ -93,7 +102,23 @@ def main():
             trail[:] = ['%d ± %d cal%s, off: %s' % (day['cal'], day['range'], ', 2 meals' if day['meals'] else '', ' '.join(day['off']) or 'none')]
             did['days'] += 1
             tame = rng.random() < .4                         # taps only what fits, and never past a food's limit
-            now = rest()
+            if rng.random() < .6:
+                skip, ex = rng.sample(ids, rng.choice([0, 0, 2, 5])), rng.choice([0, 0, 150, 400])
+                h = pg.evaluate('([s, e, p]) => __hurry(s, e, p)', [skip, ex, rng.random()])
+                now = rest()
+                if h:
+                    trail.append('skip %d, exercise %d, and at once a tap on %s' % (len(skip), ex, h['name']))
+                    did['hurried' if h['early'] else 'hurried, but too late'] += 1
+                    if now['dialog']:
+                        did['hurried, asked'] += 1
+                        pg.evaluate('closeModal()')
+                        now = rest()
+                    elif now['ate'] != 1:
+                        fault('a hurried tap was not counted')
+                    elif now['score']:
+                        fault('a hurried first tap cost steps, unasked', '0 to %d' % now['score'])
+            else:
+                now = rest()
             for _ in range(40):
                 was = now
                 if was['met'] and rng.random() < .5 or not was['cards'] or 'cannot finish' in was['banner']:
@@ -107,7 +132,7 @@ def main():
                     trail.append('one off: ' + i)
                     pg.evaluate("id => document.querySelector(`#plate [data-act=less][data-id='${CSS.escape(id)}']`).click()", i)
                     now = rest()
-                    if now['score'] > was['score']:
+                    if now['score'] > was['score'] and not any(c['id'] == i and (c['over'] or c['skip']) for c in was['cards']):   # those no plan can put back
                         fault('a food taken off, and the score went up', '%d to %d' % (was['score'], now['score']))
                 elif not tame and r < .12:
                     if rng.random() < .5 and fit:

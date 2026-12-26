@@ -2480,22 +2480,18 @@ function renderBanner(st){
   const banner=document.getElementById('recompute-banner');
   if(S.trackingMode){banner.className='hidden';banner.textContent='';return;}
   if(!_computing && precompDue() && _precompFailed!==precompHash()) startPrecompute();
-  if(_computing){
+  const checking=text=>{ // and which food waits for the answer
+    const f=getFoodById(_waiting[0]);
     banner.className='computing';
-    banner.textContent='Working out the plans…';
-    return;
-  }
+    banner.textContent=f?`Checking what still fits, then adding ${f.name}${_waiting.length>1?` and ${_waiting.length-1} more`:''}…`:text;
+  };
+  if(_computing){ checking('Working out the plans…'); return; }
   // Same for the exact results: whatever changed (a goal, a food, exercise, a
   // reset), answers left over from another state are recomputed here, so no
   // caller has to remember to.
   const h=incFeasHash();
   if((S.incFeas&&S.incFeas.hash!==h)||(S.restrict&&S.restrict.hash!==h)) startIncFeasCompute();
-  if(_incComputing){
-    banner.className='computing';
-    const f=getFoodById(_waiting[0]);
-    banner.textContent=f?`Checking what still fits, then adding ${f.name}${_waiting.length>1?` and ${_waiting.length-1} more`:''}…`:'Checking what still fits…';
-    return;
-  }
+  if(_incComputing){ checking('Checking what still fits…'); return; }
   // No finished day can come of this → the goals are loosened, no question asked.
   // One can, with steps held → see whether fewer would do. canFinish is certain
   // even when the sweep over the foods was cut short.
@@ -2840,19 +2836,20 @@ function forceAddServing(id){
   dayChanged();
 }
 
-// Taps that came while the exact check was still running, in order. Each is
+// Taps that came while the planner was still at it, in order. Each is
 // taken as a fresh tap once the day before it has settled, so one that no longer
 // fits asks like any other. render() calls nextTap().
 let _waiting=[];
 function nextTap(){
   while(_waiting.length&&!allFoods().some(f=>f.id===_waiting[0]&&!f.archived)) _waiting.shift(); // deleted or put away meanwhile
-  if(!_waiting.length||_incComputing||dialogOpen()) return;
+  if(!_waiting.length||_computing||_incComputing||dialogOpen()) return;
   if(_fewest&&S.incFeas?.canFinish===false) return; // settleSteps() is at it, and renders when done
   tapFood(_waiting.shift());
 }
 function addServing(id){
-  // wait until exact feasibility is confirmed (not needed in tracking mode, nor for the first food)
-  if(!S.trackingMode&&_incComputing&&hasEaten()){ _waiting.push(id); render(); return; }
+  // Until the exact answer is in, a card goes by the rough estimate, which lets in too much: the
+  // first food of the day waits too, or it would loosen goals without asking.
+  if(!S.trackingMode&&(_computing||_incComputing)){ _waiting.push(id); render(); return; }
   forceAddServing(id);
 }
 function removeServing(id){

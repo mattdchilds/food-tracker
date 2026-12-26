@@ -39,6 +39,13 @@ Candidate free-time work, one line each.
 
 Newest first: date, item, what came of it.
 
+- **2026-12-26, Check, bugs: the first food of the day, tapped at once.** Until the plans of an empty day are ready, the cards go by a rough estimate, and the first food did not wait for them as every later one does. The calorie target moves most mornings, so the
+  plans are worked out anew then. With his foods 1 to 4 of 34 look as if they fit and do not: tapped in that moment, or just after a skip or exercise, they went in unasked and
+  loosened the goals by 1 to 7 steps. The first tap waits now too, named in the same line, and asks. The wait is short: under 0.1 s on the PC, 0.17 s with it slowed four times.
+  Proof: headless Chromium with his foods, each food tapped at once on an empty day, after ten skips and with exercise: 5 wrong before, 0 now; two quick taps both count. `plan-check` makes such hurried first taps now: seeds 2 and 3 found it 3 times each on
+  the build before, seeds 2 to 4 are clean. Seed 3 also gave one false alarm, "a food taken off, and the score went up": it was eaten past its daily limit, so no plan can put it back; the check knows that now.
+  `names-check`, `solver-check`, `body-sim` OK; `press-check` seeds 161 and 162, 1,190 presses, `days-check` seed 21 clean. `CACHE_VERSION` v68. Not measured on his phone.
+
 - **2026-12-26, free time: does eating by the cards always end in a finished day? Yes, with one hole, mended.** A food eaten up to its "Most servings a day" always looked as if it fitted, whatever the day: one more tap went in unasked and
   the goals were loosened without a word (14 steps to 17 in one made-up day). Its card now follows the rule of every other: it fits, or it shows its +N and asks. Compare offers it only when it fits. One more still can be added, as before.
   New: `python tools/plan-check.py SEED`, a hidden browser that eats whole days by real taps, his foods with other calories and goals of each day's own: what fits asks nothing and costs no step, +N moves the score by exactly N, who taps only what fits ends with every goal met.

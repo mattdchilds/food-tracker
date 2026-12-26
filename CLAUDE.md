@@ -149,7 +149,7 @@ and `render()` only fills the boxes around it, so a solver answer never takes a 
 action in `data-act` and one listener looks it up in `ACT`; a card is `data-food`. **Nothing may live in a hover text alone:**
 a phone has none. A dialog can stay open for days (the phone is put away with it), and `S` be loaded anew under it: at a new day or another window's save
 `refreshDialog()` draws again or closes what speaks of today, and what a dialog saves it looks up in `S` then (by id), never in what it held when it opened. `settleSteps()` waits while a dialog is open, so `closeModal()` ends with a `render()`.
-A tap made while the exact check runs is kept in `_waiting`, named in the banner, and taken as a fresh tap when the check is done (`nextTap`);
+A tap made while the exact check or the plans of an empty day are worked out (the first food too: the rough estimate lets in too much) is kept in `_waiting`, named in the banner, and taken as a fresh tap when the check is done (`nextTap`);
 Cancel in the loosen dialog (`_asking`) drops that food's other waiting taps, and a food deleted or archived meanwhile is passed over.
 
 **To buy** (to-do e88a) is a second kind of put away, beside Archive: `f.archived` is `'shop'` (`toBuy(f)`), `true` for archived, so whatever
@@ -442,7 +442,7 @@ It cuts functions out of the HTML by name, so a renamed one stops it with "not f
 at random and checks after each press that nothing broke, all is saved and a reload gives the same day. Run it after a change to a
 screen or to saving, with two seeds; a new button or dialog is in it by itself.
 `python tools/plan-check.py SEED` (35 s, hidden Chrome, his foods with other calories) eats whole days by the cards: one that fits asks nothing and costs no step,
-one with +N moves the score by exactly N, and who taps only what fits ends with every goal met. Run it after a change to tapping, loosening, `settleSteps` or the worker.
+one with +N moves the score by exactly N, and who taps only what fits ends with every goal met; the first tap often comes before the planner has answered. Run it after a change to tapping, loosening, `settleSteps` or the worker.
 `python tools/days-check.py SEED` (40 s, hidden Chrome) lives through one to three made-up months (days ended early, flights, clock
 changes, a second window, a backup brought back) and keeps its own books beside the app: past days, the week, `body.days`, the target.
 Run it after a change to the day boundary, `HIST`, the week, `syncBodyDays`, `applyAutoGoal` or the backup, with two seeds. The planner is not in it.
