@@ -43,6 +43,14 @@ Candidate free-time work, one line each.
 
 Newest first: date, item, what came of it.
 
+- **2026-12-26, to-do 8ce8: skip tracking a day.** Under the top, beside "Ate extra to sleep": Skip tracking opens the last four weeks as a calendar with the calories logged; a tap skips a day (dashed, "?"), another takes it back. So yesterday, or a week away, can still be marked.
+  Skipped today: nothing is planned and nothing is "to go", until Track today. A skipped day is out of the week. For the weight estimate it is a wide unknown around weight-neutral, no longer "a day like the others", and the burn learns nothing from it; the next weigh-ins say
+  what it did to the weight, and the chart's line is dashed there. How it works is in `CLAUDE.md`, Automatic calorie goal.
+  Proof: `body-sim`, made-up dieters. One day in seven not tracked, eaten at the burn: the burn comes out 4 cal too low when skipped, 101 when not marked. A week away at 800 over the burn: 45 against 109. The price: a skipped day is not taken back out of later targets, so the loss is slower by it (1.09 against 1.24 lb a week).
+  Honest limit: whoever eats far over the burn on every skipped day, week after week, still sees part of it end up in the burn (150 cal at 1,000 over, 250 unmarked). One weigh-in cannot say what one day held; it settles the weight, not the calories.
+  `names-check`, `solver-check` OK; `days-check` seeds 31 and 32 (it skips days now, by its own books), `plan-check` seed 5, `press-check` seeds 171 and 172 clean, after one false alarm in 172 (a goal's unused default rate back after a reload; that comparison knows it now too).
+  `CACHE_VERSION` v69. Not seen on his phone.
+
 - **2026-12-26, free time: does a wiped phone get everything back from the PC? Yes; and two faults on the PC's side, mended.** Tried until now only against a stand-in for the PC. New: `python tools/pc-copy/check.py` (11 s): the app in a hidden browser against `serve.py` itself, on a port and in a folder
   of its own. Changes arrive by themselves, on the return to the app and at the next launch after the PC was off; a wiped browser gets foods, goals, weigh-ins, past days, the week and the calorie target back, exactly; a food typed on it first does not cost the full copy.
   Mended in `serve.py`: (1) a copy damaged by a hard crash gave a wiped phone "The PC did not answer", and the phone's new copies were refused until the next day. (2) A save cut off between putting the old copy aside and the new one in place left none, and a wiped phone got nothing.

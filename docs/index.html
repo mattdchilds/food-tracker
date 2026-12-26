@@ -142,6 +142,11 @@ label.row{cursor:pointer}
 .days .t b{box-shadow:0 0 0 2px var(--primary)}
 
 /* ── Notices ── */
+.month{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin:12px 0;text-align:center;font-size:12px;color:var(--muted)}
+.month button{height:50px;border:2px solid transparent;border-radius:10px;background:var(--border);color:var(--muted);font-size:12px;line-height:1.3}
+.month b{display:block;min-height:17px;font-size:13px;color:var(--text)}
+.month .off{background:none;border:2px dashed var(--muted)}
+.month .t{box-shadow:0 0 0 2px var(--primary)}
 .note2,.lib-banner{margin:10px 12px 0;padding:10px 13px;border-radius:12px;background:#3a2806;color:#fbd38a;font-size:13px;line-height:1.45;display:flex;gap:10px;align-items:center;justify-content:space-between}
 .note2.few{background:var(--surface);color:var(--muted)}
 .note2.info,.lib-banner{background:var(--primary-lt);color:#cfe1ff}
@@ -241,6 +246,7 @@ body:has(#undo) #recompute-banner{bottom:calc(74px + env(safe-area-inset-bottom)
         <label>Exercise, cal<input type="number" id="ex-input" min="0" max="5000" step="10" inputmode="numeric" placeholder="0"></label>
         <button class="chip" data-act="presets">Pick activity</button>
         <button class="chip" id="btn-sleep" data-act="sleep"></button>
+        <button class="chip" data-act="skipdays">Skip tracking</button>
       </div>
       <p class="say" id="sleep-say"></p>
     </div>
@@ -367,6 +373,7 @@ let S = {
   push:     null,       // {map:{foodId→{n,steps}|{n,atLeast:true}}, key} — steps each non-fitting food would cost
   excluded: {},
   trackingMode: false,
+  skipDay: false,      // today is not tracked at all (then trackingMode is on too)
   relaxSteps: {},       // goalId→# of fixed relaxation steps taken today (see relaxStep)
 };
 
@@ -1247,6 +1254,7 @@ function loadDayState(){
   S.exCals       = day.exCals       || 0;
   S.excluded     = day.excluded     || {};
   S.trackingMode = day.trackingMode || false;
+  S.skipDay      = !!day.skipDay;
   S.relaxSteps   = day.relaxSteps   || {};
   S.temp         = Array.isArray(day.temp) ? day.temp : [];
 }
@@ -1289,7 +1297,7 @@ function saveState(){
 // The day, or a goal or food it is judged by, changed: saved, asked of the workers anew, drawn
 function dayChanged(){ saveState(); cancelPrecomp(); startIncFeasCompute(); render(); }
 function saveDayState(){
-  LS.set(dayKeyFor(S.dayDate||todayStr()), {servings:S.servings, exCals:S.exCals, calGoal:S.goals.find(g=>g.id==='cal')?.goal, excluded:S.excluded, trackingMode:S.trackingMode, relaxSteps:S.relaxSteps||{}, relaxScore:totalSteps(S.relaxSteps), temp:S.temp||[]});
+  LS.set(dayKeyFor(S.dayDate||todayStr()), {servings:S.servings, exCals:S.exCals, calGoal:S.goals.find(g=>g.id==='cal')?.goal, excluded:S.excluded, trackingMode:S.trackingMode, skipDay:S.skipDay, relaxSteps:S.relaxSteps||{}, relaxScore:totalSteps(S.relaxSteps), temp:S.temp||[]});
 }
 
 // ═══════════════════════════════════════════════
@@ -1454,7 +1462,7 @@ function allGoalsMet(sums, avgs){
 // ═══════════════════════════════════════════════
 //  WEEKLY HISTORY  (7-day qualifying window)
 // ═══════════════════════════════════════════════
-// HIST: date('YYYY-MM-DD') → {servings, temp, exCals, calGoal, relaxScore, completionPct}.
+// HIST: date('YYYY-MM-DD') → {servings, temp, exCals, calGoal, relaxScore, completionPct, skip}.
 // A backup holds it too, for a browser without past days (applyLibrary). Spend is recomputed live from the current
 // library so cost edits apply retroactively; foods deleted later are skipped.
 let HIST = {};
@@ -1502,6 +1510,7 @@ function finalizeHistory(){
       temp: [...(was?.temp||[]), ...(Array.isArray(day.temp) ? day.temp : [])],
       exCals: (day.exCals||0) + (was?.exCals||0),
       calGoal: day.calGoal || was?.calGoal || 0,
+      ...(day.skipDay||was?.skip||S.body?.days[date]?.s ? {skip:true} : {}),
     };
     next[date] = {...rec,
       relaxScore: Math.max(was?.relaxScore||0, day.relaxSteps ? totalSteps(day.relaxSteps) : (day.relaxScore||0)), // older keys stored a high-water mark
@@ -1560,7 +1569,7 @@ function completionPctFor(day){
 }
 
 // Dates in the current window, newest first: today plus the most recent
-// qualifying past days (non-qualifying days are skipped, so the window
+// qualifying past days (non-qualifying and skipped ones are left out, so the window
 // reaches back farther), up to 7 total. Lookback capped at HIST_LOOKBACK
 // days and never crosses the last "Reset week" marker.
 function weekWindowDates(){
@@ -1570,7 +1579,7 @@ function weekWindowDates(){
     const d = dateStrDaysAgo(i);
     if(reset && d < reset) break;
     const rec = HIST[d];
-    if(rec && rec.completionPct >= QUALIFY_PCT) dates.push(d);
+    if(rec && !rec.skip && rec.completionPct >= QUALIFY_PCT) dates.push(d);
   }
   return dates;
 }
@@ -1581,7 +1590,7 @@ function weekWindowDates(){
 // so it says nothing about whether the days are getting better).
 function weekRelaxDays(){
   const today=todayStr();
-  return weekWindowDates().reverse().map(d=>({
+  return weekWindowDates().reverse().filter(d=>d!==today||!S.skipDay).map(d=>({
     date : d,
     today: d===today,
     score: d===today ? totalSteps(S.relaxSteps) : (HIST[d]?.relaxScore||0),
@@ -1713,11 +1722,12 @@ function varietyWorkerCtx(goals){
 // ═══════════════════════════════════════════════
 // S.body = {on, heightIn, age, sex, activity, rate, floor, snack,
 //           weights:[{d,lb}]  one per date, oldest first,
-//           days:{date:{r,e,g,x}},  goal, goalDate, band}
+//           days:{date:{r,e,g,x,s}},  goal, goalDate, band}
 // days is the weight model's own calorie log, frozen as each day finalizes:
 // r raw calories eaten, e exercise burned, g that day's calorie target. x is
 // the one part added afterwards: calories eaten on top of r to get to sleep
-// (the 🌙 button, pressed the next day). A date can hold x alone, when the day
+// (the 🌙 button, pressed the next day). s is 1 for a day he skipped (Skip
+// tracking): what he ate is unknown. A date can hold x or s alone, when the day
 // itself was never tracked. (HIST prunes at HIST_KEEP days and re-prices from
 // the current library; a year of weight history can use neither. Records from
 // the feature's first week may carry an `i`: it is not read.)
@@ -1726,9 +1736,10 @@ function varietyWorkerCtx(goals){
 //   SD_SCALE  lb   one weigh-in vs true weight (water, clothes, the gym's scale)
 //   SD_LOG    cal  a logged day's calories vs what was really eaten
 //   SD_NOLOG  cal  a day with no usable log
+//   SD_SKIP   cal  a day he says he did not track
 //   SD_PRIOR  cal  the height/weight/age formula vs this person's real burn
 //   SD_DRIFT  cal  how far the real burn may wander per day
-const BODY = {LB_CAL:3500, SD_SCALE:2, SD_LOG:200, SD_NOLOG:500, SD_PRIOR:250, SD_DRIFT:8,
+const BODY = {LB_CAL:3500, SD_SCALE:2, SD_LOG:200, SD_NOLOG:500, SD_SKIP:1000, SD_PRIOR:250, SD_DRIFT:8,
               HABIT:0.15, HABIT_DAYS:14, LOGGED:0.45, SLEW:20, KEEP:365, CHART_DAYS:120};
 const BODY_DEF = {on:false, heightIn:0, age:0, sex:'m', activity:1.25, rate:1.25, floor:1500, snack:200,
                   weights:[], days:{}, goal:0, goalDate:'', band:null, wt:0, wtDate:''};
@@ -1760,6 +1771,11 @@ function bodyPrior(b, lb){
 // is absorbed into T and the goal still produces the intended loss. With no
 // recent log to go by, the day is assumed weight-neutral and — the a=0 branch —
 // teaches T nothing: a stretch without logs must not be read as a fast metabolism.
+// A skipped day (s) is not that: it was out of the ordinary, so it is not taken
+// for a usual one, whatever part of it was logged. It is an unknown around
+// weight-neutral (or around what was logged, if that is already more), wide
+// enough that the next weigh-ins say what it did to the weight, and T is left
+// out of it.
 // A sleep snack (x) is eaten on top of whichever of those the day is, and is
 // kept out of `habit`: it is the exception, not what a usual day looks like.
 // It is written off: counted so T stays honest, and never taken back out of a
@@ -1791,15 +1807,17 @@ function bodyFilter(b, today){
       PTT-=KT*PwT; PwT*=(1-Kw); Pww*=(1-Kw);
       gap=0;
     }
-    trace.push({d, w, T, lb:z});
+    const rec=b.days[d], skip=!!(rec&&rec.s), ok=!!rec && !skip && rec.r>=BODY.LOGGED*T;
+    trace.push({d, w, T, lb:z, skip});
     if(d>=today) break;
-    const rec=b.days[d], ok=!!rec && rec.r>=BODY.LOGGED*T;
     let I, q, a=-1/C;
     if(ok){ I=rec.r-(rec.e||0); habit=habit===null?I:habit+BODY.HABIT*(I-habit); stale=0; gap=0; q=BODY.SD_LOG**2; logged++; }
     else{
       if(habit!==null && ++stale>BODY.HABIT_DAYS) habit=null;
-      q=BODY.SD_NOLOG**2*(2*++gap-1);
-      if(habit===null){ I=T; a=0; } else I=habit;
+      q=(skip?BODY.SD_SKIP:BODY.SD_NOLOG)**2*(2*++gap-1);
+      const part=skip?(rec.r||0)-(rec.e||0):0;
+      if(part>T) I=part;
+      else if(skip||habit===null){ I=T; a=0; } else I=habit;
     }
     const c=1-k/C, dw=(I+(rec&&rec.x||0)-T)/C;
     w+=dw; T+=k*dw;
@@ -1826,7 +1844,7 @@ function syncBodyDays(){
   let changed=false;
   for(const [d,rec] of Object.entries(HIST)){
     const had=b.days[d]; if(had&&had.r!==undefined) continue;
-    b.days[d]={r:Math.round(addUp(plateOf(rec),[]).rawCal), e:rec.exCals||0, g:rec.calGoal||0, ...(had&&had.x?{x:had.x}:{})};
+    b.days[d]={r:Math.round(addUp(plateOf(rec),[]).rawCal), e:rec.exCals||0, g:rec.calGoal||0, ...(had&&had.x?{x:had.x}:{}), ...(rec.skip||had&&had.s?{s:1}:{})};
     changed=true;
   }
   const cutoff=dateStrDaysAgo(BODY.KEEP);
@@ -1887,9 +1905,42 @@ function applyAutoGoal(recalc){
 // A second tap takes it back.
 function toggleSleepSnack(){
   const b=S.body, d=addDays(todayStr(),-1), rec=b.days[d];
-  if(rec&&rec.x){ delete rec.x; if(rec.r===undefined) delete b.days[d]; }
+  if(rec&&rec.x){ delete rec.x; if(rec.r===undefined&&!rec.s) delete b.days[d]; }
   else b.days[d]={...rec, x:b.snack||BODY_DEF.snack};
   saveBody(); render();
+}
+
+// Skip tracking: nobody knows what he ate that day. It is out of the week, and
+// an unknown for the weight estimate (bodyFilter). Today it goes with the day's
+// slate and the planner rests; a past day has it in the weight log and in HIST.
+function toggleSkipDay(d){
+  if(d===todayStr()){ S.skipDay=S.trackingMode=!S.skipDay; if(S.skipDay) S.relaxSteps={}; }
+  else{
+    const days=S.body.days, {s, ...rec}=days[d]||{};
+    if(!s) rec.s=1;
+    if(Object.keys(rec).length) days[d]=rec; else delete days[d];
+    if(HIST[d]){
+      if(s) delete HIST[d].skip; else HIST[d].skip=true;
+      LS.set(lk('hist'),HIST);
+    }
+    _bodyEst=null;
+    applyAutoGoal(!hasEaten());
+  }
+  dayChanged();
+}
+// The last four weeks, by calendar week: what was logged, and a tap skips a day or takes that back
+function openSkipDays(){
+  const today=todayStr(), wd=new Date(today+'T12:00:00Z').getUTCDay(), from=addDays(today,-21-wd);
+  let h='SMTWTFS'.split('').map(c=>`<span>${c}</span>`).join('');
+  for(let d=from;d<=today;d=addDays(d,1)){
+    const now=d===today, rec=S.body.days[d], off=now?S.skipDay:!!rec?.s, cal=now?computeStats().rawCal:rec?.r||0;
+    h+=`<button type="button" class="${off?'off':''}${now?' t':''}" data-skip="${d}" aria-pressed="${off}" aria-label="${fmtDay(d)}, ${off?'skipped':cal?`${num(cal)} cal`:'nothing logged'}">${+d.slice(8)}<b>${off?'?':cal?num(cal):''}</b></button>`;
+  }
+  openModal(`<h2>Skip tracking</h2>
+    <p class="say">Tap a day you did not track. Your next weigh-ins fill it in.</p>
+    <div class="month">${h}</div>
+    <div class="mactions"><button type="button" class="btn btn-cancel">Close</button></div>`);
+  document.querySelectorAll('[data-skip]').forEach(b=>b.addEventListener('click',()=>{ toggleSkipDay(b.dataset.skip); openSkipDays(); }));
 }
 
 function fmtDay(d){ return new Date(d+'T12:00:00').toLocaleDateString(undefined,{month:'short',day:'numeric'}); }
@@ -1921,7 +1972,10 @@ function bodyChart(est){
     const v=lo+i*step, yy=y(v).toFixed(1);
     grid+=`<line x1="${L}" x2="${W-Rt}" y1="${yy}" y2="${yy}" stroke="var(--border)" stroke-width="1"/><text x="${L-6}" y="${+yy+3.5}" text-anchor="end" font-size="11.5" fill="var(--muted)">${lbl(v)}</text>`;
   }
-  const path=tr.map((p,i)=>`${i?'L':'M'}${x(i).toFixed(1)},${y(p.w).toFixed(1)}`).join('');
+  // Over a skipped day the line is dashed: that part is only what the weigh-ins make of it
+  const at=i=>`${x(i).toFixed(1)},${y(tr[i].w).toFixed(1)}`;
+  let path='M'+at(0), gaps='';
+  for(let i=1;i<n;i++) if(tr[i-1].skip){ gaps+=`${i>1&&tr[i-2].skip?'':'M'+at(i-1)}L${at(i)}`; path+='M'+at(i); } else path+='L'+at(i);
   const dots=tr.map((p,i)=>p.lb===undefined?'':`<circle cx="${x(i).toFixed(1)}" cy="${y(p.lb).toFixed(1)}" r="4" fill="var(--text)" stroke="var(--surface)" stroke-width="2"/>`).join('');
   const last=tr[n-1];
   const html=`<div class="body-chart">
@@ -1929,6 +1983,7 @@ function bodyChart(est){
       ${grid}
       <line id="bc-x" y1="${Tp}" y2="${H-Bt}" stroke="var(--muted)" stroke-width="1" visibility="hidden"/>
       <path d="${path}" fill="none" stroke="var(--primary)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+      ${gaps?`<path d="${gaps}" fill="none" stroke="var(--primary)" stroke-width="2" stroke-dasharray="2 3"/>`:''}
       ${dots}
       <circle id="bc-dot" r="4" fill="var(--primary)" stroke="var(--surface)" stroke-width="2" visibility="hidden"/>
       <text x="${W-Rt+7}" y="${(y(last.w)+4).toFixed(1)}" font-size="12.5" font-weight="700" fill="var(--text)">${last.w.toFixed(1)}</text>
@@ -1948,7 +2003,7 @@ function bodyChart(est){
       const p=tr[i], px=x(i);
       cx.setAttribute('x1',px); cx.setAttribute('x2',px); cx.setAttribute('visibility','visible');
       cd.setAttribute('cx',px); cd.setAttribute('cy',y(p.w)); cd.setAttribute('visibility','visible');
-      tip.textContent=`${fmtDay(p.d)} · est ${p.w.toFixed(1)} lb${p.lb!==undefined?` · weighed ${p.lb}`:''}`;
+      tip.textContent=`${fmtDay(p.d)} · est ${p.w.toFixed(1)} lb${p.lb!==undefined?` · weighed ${p.lb}`:''}${p.skip?' · not tracked':''}`;
       tip.style.display='block';
       tip.style.left=Math.max(0,Math.min(r.width-tip.offsetWidth, px/W*r.width-tip.offsetWidth/2))+'px';
     };
@@ -2382,7 +2437,7 @@ function renderTop(st){
   const gs=goalsOn(), cal=goalInfo(gs.find(g=>g.type==='range'),st), n=totalSteps(S.relaxSteps);
   const rest=gs.filter(g=>g!==cal.g).slice(0,7).map(g=>goalInfo(g,st)); // more would not fit across a phone: they are in #day
   document.getElementById('top-cal').innerHTML=`<span class="big">${cal.now}</span><span class="of"><b>of ${cal.aim} cal</b><br>${
-    allGoalsMet(st.sums,st.avgs)?'<span class="c-ok">all goals met ✓</span>':`<span class="c-${cal.tone}">${cal.say}</span>`}${n?` <span class="${stepTone(n)}">· 🔓 ${n}</span>`:''}</span>`;
+    S.skipDay?'':allGoalsMet(st.sums,st.avgs)?'<span class="c-ok">all goals met ✓</span>':`<span class="c-${cal.tone}">${cal.say}</span>`}${n?` <span class="${stepTone(n)}">· 🔓 ${n}</span>`:''}</span>`;
   document.getElementById('top-goals').innerHTML=goalBar(cal)+`<div class="a-g">${rest.map(i=>
     `<div><span${i.steps?` class="${stepTone(n)}"`:''}>${esc(shortName(i.g))}</span><b class="${i.tone==='go'?'':'c-'+i.tone}">${i.now}</b>${goalBar(i)}</div>`).join('')}</div>`;
   const b=document.getElementById('btn-day');
@@ -2395,7 +2450,7 @@ function renderDay(st){
   const gs=goalsOn(), cal=goalInfo(gs.find(g=>g.type==='range'),st);
   const line=i=>`<div class="a-line"><span>${esc(i.g.name)}${i.steps?' 🔓':''} <span class="mut">${i.now}${isAvg(i.g)?'':` of ${i.aim}`}${i.g.unit?' '+esc(i.g.unit):''}${
     i.g.weekly?` (${fmtBig(i.g.threshold,i.g)} a week)`:''}</span></span><b class="c-${i.tone}">${i.say}</b></div>`;
-  document.getElementById('day-goals').innerHTML=[cal,...gs.filter(g=>g!==cal.g).map(g=>goalInfo(g,st))].map(line).join('')
+  document.getElementById('day-goals').innerHTML=S.skipDay?'':[cal,...gs.filter(g=>g!==cal.g).map(g=>goalInfo(g,st))].map(line).join('')
     +`<p class="say">Finish between ${num(cal.lo)} and ${num(cal.hi)} calories${S.exCals?`, ${num(S.exCals)} of them for exercise`:''}.${S.body.on?' The target comes from your weigh-ins.':''}</p>`;
 
   const d=addDays(todayStr(),-1), x=S.body.days[d]?.x||0, sl=document.getElementById('btn-sleep');
@@ -2441,7 +2496,8 @@ function renderNotices(){
       :`${esc(shortName(g))} ${fmtBig(r.threshold,g)} (was ${fmtBig(baseThr(g),g)})`; }).join(', ');
   document.getElementById('notices').innerHTML=
     (_unsaved.size?'<div class="note2"><span><b>Not saved.</b> This browser has no room left for the app’s data: what you change now is gone when the app closes. Library can export a copy.</span><button data-act="library">Library</button></div>':'')
-    +(S.trackingMode?'<div class="note2 info"><span>Only tracking: planning is paused, any food can be added.</span><button data-act="plan">Plan again</button></div>':'')
+    +(S.skipDay?'<div class="note2 info"><span>Today is not tracked.</span><button data-act="track">Track today</button></div>'
+      :S.trackingMode?'<div class="note2 info"><span>Only tracking: planning is paused, any food can be added.</span><button data-act="plan">Plan again</button></div>':'')
     +(n?`<div class="note2${relaxTone(n)?'':' few'}"><span><b>${n} step${n===1?'':'s'} loosened today.</b> ${what}</span><button data-act="restore">Restore</button></div>`:'');
 }
 
@@ -2983,6 +3039,7 @@ function refreshDialog(){
   if(sheet){ if(getFoodById(sheet.dataset.id)) openFoodSheet(sheet.dataset.id); else closeModal(); }
   else if(date){ if(_typed) date.max=todayStr(); else openBodyModal(); }
   else if(has('[data-pid]')) showPresetPicker();
+  else if(has('[data-skip]')) openSkipDays();
   else if(has('#btn-track-add,.cmp,[data-cmp-cat]')) closeModal(); // does not fit, Compare
 }
 document.getElementById('mbox').addEventListener('input',ev=>{
@@ -3477,7 +3534,7 @@ function endDayNow(){
 // ── Reset Day ─────────────────────────────────
 function resetDay(){
   if(!confirm('Clear all eaten foods for today?')) return;
-  S.servings={}; S.exCals=0; S.temp=[]; S.excluded={}; S.trackingMode=false; S.relaxSteps={}; _waiting=[];
+  S.servings={}; S.exCals=0; S.temp=[]; S.excluded={}; S.trackingMode=S.skipDay=false; S.relaxSteps={}; _waiting=[];
   document.getElementById('ex-input').value='';
   dayChanged();
 }
@@ -3844,8 +3901,9 @@ const ACT={
   add:tapFood, less:removeServing, skip:toggleExclude, edit:openEditModal, del:deleteTempFood, sheet:openFoodSheet,
   buy:needToBuy, bought:id=>setToBuy([id],false), tobuy:openToBuy,
   fold:toggleCategory, day:()=>{ _dayOpen=!_dayOpen; render(); if(_dayOpen) scrollTo(0,0); },
-  presets:showPresetPicker, sleep:toggleSleepSnack, variety:openVarietyModal,
+  presets:showPresetPicker, sleep:toggleSleepSnack, skipdays:openSkipDays, variety:openVarietyModal,
   plan:()=>{ S.trackingMode=false; saveState(); render(); },
+  track:()=>{ if(S.skipDay) toggleSkipDay(todayStr()); },
   restore:()=>{ S.relaxSteps={}; dayChanged(); },
   menu:openMenu, newfood:openAddModal, ai:openAIModal, compare:openCompare, goals:openSettings, weight:openBodyModal,
   tabs:openCategoriesModal, library:openLibraryModal, endday:endDayNow, resetweek:resetWeek, resetday:resetDay,

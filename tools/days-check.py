@@ -2,7 +2,7 @@
 
     python tools/days-check.py [SEED] [--seconds 35] [--page docs/index.html]
 
-Meals, exercise, sleep snacks, weigh-ins, days ended early, midnights with the app open or closed, days not opened at all, the
+Meals, exercise, sleep snacks, days he does not track (today's and past ones, and taken back), weigh-ins, days ended early, midnights with the app open or closed, days not opened at all, the
 clock going forward and back, a flight west, a second window, a food that gets other calories or is put away, temporary foods, and now and then a wiped browser
 that gets its backup back. After each step, against the books: today's plate, every past day (servings, exercise, steps), the
 week, the calories the weight estimate goes by, and the calorie target, which moves at most 20 a day and never once he has eaten.
@@ -42,7 +42,7 @@ class Books:
         self.clear()
 
     def clear(self):
-        self.plate, self.ex, self.steps = {}, 0, 0
+        self.plate, self.ex, self.steps, self.skip = {}, 0, 0, False
 
     def real(self):
         return self.now.astimezone(ZoneInfo(self.zone)).date()
@@ -61,17 +61,20 @@ class Books:
                 rec['ex'] += self.ex
                 rec['steps'] = max(rec['steps'], self.steps)
                 self.log.setdefault(self.day, {}).update(r=round(self.kcal(rec['plate'])), e=rec['ex'])
+                if self.skip or 's' in self.log[self.day]:
+                    rec['skip'] = self.log[self.day]['s'] = 1
             self.clear()
         self.day = day                                           # an earlier date than it was: the plate comes along
         self.past = {d: r for d, r in self.past.items() if d >= day - timedelta(60)}
 
     def week(self, pct):
-        out = [(self.day, self.steps)]
+        out, n = [(self.day, self.steps)], 1                     # today has its place in the seven, also when it is not tracked
         for i in range(1, 31):
             d = self.day - timedelta(i)
-            if len(out) < 7 and d in self.past and pct[d] >= .9 and str(d) >= self.reset:
+            if n < 7 and d in self.past and pct[d] >= .9 and str(d) >= self.reset and not self.past[d].get('skip'):
                 out.append((d, self.past[d]['steps']))
-        return [[str(d), n] for d, n in reversed(out)]
+                n += 1
+        return [[str(d), n] for d, n in reversed(out[1:] if self.skip else out)]
 
 
 def main():
@@ -150,7 +153,7 @@ def main():
                 week = books.week({d: r['pct'] for d, r in iso.items()})
                 same('the week', s['week'], week)
                 same('the week as drawn', s['drawn'], [n for _, n in week])
-                same('the average of the week', round(s['avg'], 6), round(sum(n for _, n in week) / len(week), 6))
+                same('the average of the week', round(s['avg'], 6), round(sum(n for _, n in week) / max(1, len(week)), 6))
             same('days that were not put away', [k for k in s['keys'] if k != str(books.day)], [])
             if settled:
                 day, was, ate = settled
@@ -209,7 +212,23 @@ def main():
                     del books.log[d]
                 pg.evaluate('() => ACT.sleep()')
                 did('sleep snack')
-            elif r < .76:
+            elif r < .73:
+                d = books.day - timedelta(rng.choice([0, 0, 1, 1, 2, 9, 20]))
+                if d == books.day:
+                    books.skip = not books.skip
+                    if books.skip:
+                        books.steps = 0
+                else:
+                    rec, past = books.log.setdefault(d, {}), books.past.get(d, {})
+                    if rec.pop('s', None) is None:
+                        rec['s'] = past['skip'] = 1
+                    else:
+                        past.pop('skip', None)
+                        if not rec:
+                            del books.log[d]
+                pg.evaluate('d => { ACT.skipdays(); document.querySelector(`[data-skip="${d}"]`).click(); closeModal(); }', str(d))
+                did('skips tracking ' + ('today' if d == books.day else 'a past day'))
+            elif r < .77:
                 d = books.day - timedelta(rng.choice([0, 0, 0, 1, 4]))
                 if d >= start.date():
                     pg.evaluate("([d, lb]) => { logWeight(d, lb); if (d === todayStr() && !hasEaten()) applyAutoGoal(true); dayChanged(); }", [str(d), round(180 + rng.gauss(0, 3), 1)])

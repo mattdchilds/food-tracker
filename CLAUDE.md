@@ -284,6 +284,12 @@ the solver just sees a different number.
   and teaches `T` nothing (the `a=0` branch) — without that, weight lost during a
   stretch of no logging reads as a fast metabolism and the goal runs away upward.
   Runs of unlogged days widen the weight variance quadratically (`gap`).
+- **Skip tracking** (to-do 8ce8; the button under the top opens four weeks as a calendar, a tap skips a day or takes that back,
+  `toggleSkipDay`) is for a day out of the ordinary, so it is **not** the unlogged day above: `s:1` in `body.days` makes it an
+  unknown around weight-neutral, `SD_SKIP` wide (around what was logged, if that is already more than `T`), outside `habit`, and it teaches `T` nothing.
+  The next weigh-ins say what it did to the weight. Like the snack it is not taken back out of a later target. The chart's line is dashed there.
+  A skipped day is out of the week (`HIST[d].skip`), whatever was logged. Today it is `S.skipDay` in the day's slate: `trackingMode` goes on with it
+  and the steps held are let go. A change of a past day moves today's target only while nothing is eaten, as a weigh-in does.
 - **Target.** `bodyEstimate()` = `T − rate·3500/7`, to
   the nearest 10, never under `body.floor`. `applyAutoGoal()` settles it **when
   a day starts** and re-asserts it on launch and after the library file loads.
@@ -292,7 +298,7 @@ the solver just sees a different number.
   shifts under food already eaten can strand the day and charge a relaxation.
   Saving a changed setting clears `goal/goalDate/band`, which makes the next call a jump;
   Save (or Enter) with only a weigh-in typed does what Log does.
-- **`body.days`** (`{r,e,g,x}` per date) is filled by `syncBodyDays()` at the end
+- **`body.days`** (`{r,e,g,x,s}` per date) is filled by `syncBodyDays()` at the end
   of `finalizeHistory()`, whether or not the feature is on. It exists because
   `HIST` prunes at 60 days and re-prices from the current library; the weight
   model needs a year of calories frozen as eaten.
@@ -307,8 +313,8 @@ the solver just sees a different number.
   did so was removed). Counting it is what makes that true — an unmarked snack
   is absorbed into `T` like any unlogged food and the target quietly comes down
   to repay it. A second tap removes it.
-  `x` is the one field written after a day is frozen: a date can hold `x` alone
-  (yesterday never tracked), and `syncBodyDays` keeps it when the day's food
+  `x` and `s` are the fields written after a day is frozen: a date can hold them alone
+  (never tracked), and `syncBodyDays` keeps them when the day's food
   arrives later.
 - Weigh-ins can't be recomputed, so `body` rides in the library file and the
   JSON export — but `applyLibrary` only adopts a file's copy when this browser
@@ -338,7 +344,7 @@ one-time migration that adopts a future-dated (UTC) key as today.
 ## Weekly window
 
 `weekWindowDates()` = today plus the most recent days tracked to
-`QUALIFY_PCT` (90%) of goals, up to 7, skipping untracked days and never
+`QUALIFY_PCT` (90%) of goals, up to 7, leaving out untracked and skipped days and never
 crossing the last "Start the week over" marker. `HIST` (localStorage, per date) keeps raw
 servings so weekly budgets re-price against the current library, plus a frozen
 `completionPct` and that day's `relaxScore`.
@@ -416,7 +422,7 @@ edit instead of dropping it. A slider stops at every .05, so it counts only once
   `tools/pc-copy/setup.cmd` is the one-time switch-on (Startup shortcut plus
   `tailscale serve`), and the user runs it himself.
 - Day state is ephemeral by design: `servings`, `exCals`, `excluded`,
-  `trackingMode`, `relaxSteps`, `relaxScore`, `temp` foods.
+  `trackingMode`, `skipDay`, `relaxSteps`, `relaxScore`, `temp` foods.
 - Temp foods (`isTemp(f)`) carry `tempTag(f)` wherever their name shows, and a 🗑 on the card beside ⋯
   (to-do 5ca8): skipping a food that is gone tomorrow is deleting it. `deleteTempFood()` asks nothing and leaves
   an 8 s Undo bar (`showUndo`). The bin stays bright on a dimmed card.

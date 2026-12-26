@@ -33,7 +33,7 @@ PAGE = r"""
 window.__rnd = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 window.__kcal = () => allFoods().reduce((n, f) => n + f.cal * servingsOf(f.id), 0);
 window.__hist = d => { const r = HIST[d]; return r ? plateOf(r).reduce((n, [f, s]) => n + f.cal * s, 0) : 0; };
-window.__state = () => JSON.stringify([S.goals, S.overrides, S.custom, S.exercisePresets, S.categories, S.sort, S.body, S.servings, S.exCals, S.excluded, S.trackingMode, S.relaxSteps, S.temp, S.dayDate]);
+window.__state = () => JSON.stringify([S.goals, S.overrides, S.custom, S.exercisePresets, S.categories, S.sort, S.body, S.servings, S.exCals, S.excluded, S.trackingMode, S.skipDay, S.relaxSteps, S.temp, S.dayDate]);
 window.__idle = () => {
   if (_waiting.length && !document.getElementById('overlay').classList.contains('h')) closeModal();   // each tap that waits may ask something: no to all
   return !_computing && !_incComputing && !_restrictWorker && !_pushWorker && !_fewest && !_waiting.length;
@@ -50,8 +50,9 @@ window.__faults = () => {
   for (const [k, v] of Object.entries(keep)) { const was = localStorage.getItem(lk(k));
     if (was !== null && was !== JSON.stringify(v) && !(k === 'goals' && flat(JSON.parse(was)) === flat(v))) out.push('not saved: ' + k); }
   const day = LS.get(dayKeyFor(S.dayDate), null);
-  if (day) for (const k of ['servings', 'exCals', 'excluded', 'trackingMode', 'relaxSteps', 'temp'])
+  if (day) for (const k of ['servings', 'exCals', 'excluded', 'trackingMode', 'skipDay', 'relaxSteps', 'temp'])
     if (JSON.stringify(day[k]) !== JSON.stringify(S[k])) out.push('not saved: today, ' + k);
+  if (S.skipDay && (!S.trackingMode || totalSteps(S.relaxSteps))) out.push('a day not tracked is still planned');
   const all = new Set(allFoods().map(f => f.id)), any = new Set(allFoods({includeArchived: true}).map(f => f.id));
   for (const [id, n] of Object.entries(S.servings)) if (!(Number.isInteger(n) && n > 0)) out.push('servings of ' + id + ': ' + n); else if (!all.has(id)) out.push('eaten, but not among the foods');
   for (const id in S.excluded) if (!any.has(id)) out.push('skipped, but not among the foods');
@@ -70,7 +71,7 @@ window.__step = async (rnd) => {
     const h = pick([5, 24, 24, 24, 72]); localStorage.setItem('__off', +(localStorage.getItem('__off') || 0) + h * 36e5);
     said = `${h} hours later`; window.dispatchEvent(new Event('focus'));
   } else if (!open && rnd() < .14) {                                     // straight to what is behind the menu
-    const act = pick(['goals', 'goals', 'weight', 'weight', 'tabs', 'library', 'compare', 'presets', 'variety', 'sleep', 'day', 'endday', 'resetday', 'resetweek']);
+    const act = pick(['goals', 'goals', 'weight', 'weight', 'tabs', 'library', 'compare', 'presets', 'variety', 'sleep', 'skipdays', 'day', 'endday', 'resetday', 'resetweek']);
     said = 'menu, ' + act; ACT[act]();
   } else if (open && rnd() < .06) { said = 'beside the dialog'; over.click(); }
   else {
@@ -120,7 +121,8 @@ window.__rest = () => new Promise(done => {                                  // 
 window.__looks = () => { const h = id => { const c = document.getElementById(id).cloneNode(true); c.querySelectorAll('.edge').forEach(e => e.remove());
   c.querySelectorAll('.push').forEach(e => { if (/^≥|^$/.test(e.textContent)) e.remove(); }); return c.innerHTML; };
   const sorted = (k, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort()) : v;
-  return {state: JSON.stringify(JSON.parse(__state()), sorted), top: h('top-cal') + h('top-goals'), plate: h('plate'), foods: h('foods'), notices: h('notices'), banner: document.getElementById('recompute-banner').textContent}; };
+  const state = JSON.parse(__state()); state[0] = mergeGoals(state[0]);       // opening gives a goal its unused defaults back
+  return {state: JSON.stringify(state, sorted), top: h('top-cal') + h('top-goals'), plate: h('plate'), foods: h('foods'), notices: h('notices'), banner: document.getElementById('recompute-banner').textContent}; };
 """
 
 

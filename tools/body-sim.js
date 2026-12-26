@@ -34,7 +34,10 @@ const gauss = () => { let u = 0; for (let i = 0; i < 12; i++) u += rnd(); return
 // A marked snack is written off: the burn estimate stays true and the loss is
 // slower by exactly what was eaten. Unmarked, it is absorbed into the burn and
 // the target quietly comes down to repay it.
-function sim({ trueT0, weeks = 16, weighEvery = 3.5, under = 0, weekendSkip = false, noLog = false, scaleSd = 1.5, rate = 1.25, floor = 1500, snackOdds = 0, mark = true, s = 1 }) {
+// skipOdds: chance of a day he does not track, eating skipOver above his burn on
+// it, with half of a day's food logged before he gave up on it. trip: a week away
+// like that, the tenth, nothing logged. mark: whether Skip tracking is set for them (s).
+function sim({ trueT0, weeks = 16, weighEvery = 3.5, under = 0, weekendSkip = false, noLog = false, scaleSd = 1.5, rate = 1.25, floor = 1500, snackOdds = 0, mark = true, skipOdds = 0, skipOver = 0, trip = false, s = 1 }) {
   seed = s;
   const b = { heightIn: 68, age: 40, sex: 'm', activity: 1.3, weights: [], days: {} };
   const k = 4.536 * b.activity, W0 = 185;
@@ -52,10 +55,12 @@ function sim({ trueT0, weeks = 16, weighEvery = 3.5, under = 0, weekendSkip = fa
     // is really eaten is that plus whatever never gets logged.
     const weekend = day % 7 >= 5, logged = goal + gauss() * 120;
     const snack = snackOdds && rnd() < snackOdds ? 300 : 0;
-    const eat = logged / (1 - under) + (weekend && weekendSkip ? 400 : 0) + snack;
+    const away = trip && day >= 63 && day < 70, skip = away || skipOdds && rnd() < skipOdds, burn = trueT0 + k * (w - W0);
+    const eat = skip ? burn + skipOver + gauss() * 400 : logged / (1 - under) + (weekend && weekendSkip ? 400 : 0) + snack;
     if (!noLog && !(weekend && weekendSkip)) b.days[d] = { r: Math.round(logged), e: 0, g: goal };
+    if (skip) b.days[d] = { r: away ? 0 : Math.round(logged / 2), e: 0, g: goal, ...(mark ? { s: 1 } : {}) };
     if (snack && mark) b.days[d] = { ...b.days[d], x: snack };
-    w += (eat - (trueT0 + k * (w - W0))) / BODY.LB_CAL;
+    w += (eat - burn) / BODY.LB_CAL;
     d = addDays(d, 1);
     if (day + 1 >= next) { b.weights.push({ d, lb: Math.round((w + gauss() * scaleSd) * 10) / 10 }); next += weighEvery * (0.6 + 0.8 * rnd()); }
     if (day + 1 === 56) w8 = w;
@@ -90,6 +95,12 @@ const snacky = mc('300 cal sleep snack 2 nights in 7, marked', { trueT0: 2300, s
 const writtenOff = 1.25 - 300 * 2 / BODY.LB_CAL;   // 2 nights in 7 at 300 cal
 if (Math.abs(snacky.errT) > 25 || Math.abs(snacky.late - writtenOff) > 0.1) fails.push(`marked sleep snacks: burn err ${Math.round(snacky.errT)}, lost ${snacky.late.toFixed(2)}/wk, want ${writtenOff.toFixed(2)}`);
 mc('  the same nights, never marked', { trueT0: 2300, snackOdds: 2 / 7, mark: false, floor: 0 });
+const off = { trueT0: 2300, skipOdds: 1 / 7, floor: 0 }, away = { trueT0: 2300, trip: true, skipOver: 800, weeks: 12, floor: 0 };
+const skipped = mc('one day in 7 not tracked, at burn, skipped', off);
+mc('  the same days, not marked', { ...off, mark: false });
+if (Math.abs(skipped.errT) > 25 || Math.abs(skipped.late - 1.25 * 6 / 7) > 0.1) fails.push(`skipped days: burn err ${Math.round(skipped.errT)}, lost ${skipped.late.toFixed(2)}/wk`);
+const trip = mc('a week away, 800 over the burn, skipped', away), tripUnmarked = mc('  the same week, not marked', { ...away, mark: false });
+if (Math.abs(trip.errT) > 0.7 * Math.abs(tripUnmarked.errT)) fails.push(`a skipped week away: burn err ${Math.round(trip.errT)}, not marked ${Math.round(tripUnmarked.errT)}`);
 mc('formula 650 too low (true burn 2900), ~10 d', { trueT0: 2900, weighEvery: 10, floor: 0 });
 mc('very noisy scale (sd 3 lb)', { trueT0: 2300, scaleSd: 3, floor: 0 });
 const none = sim({ trueT0: 2100, noLog: true, floor: 0 });
