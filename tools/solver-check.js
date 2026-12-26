@@ -160,19 +160,23 @@ function check(at) {
   const ams = new Map(plates.map(p => [p, S.goals.map(g => amount(g, p, d))]));
   const ok = plates.filter(p => met(goals, ams.get(p)));
   const adds = i => p => p[i] > eaten[i], fits = foods.map((f, i) => ok.some(adds(i)));
+  // A food at its limit is in no plan, but a tap still asks for one more: those plates, by food
+  const over = foods.map((f, i) => !S.excluded[f.id] && eaten[i] > 0 && eaten[i] >= (f.maxServings || 2)
+    && plates.map(p => S.goals.map(g => amount(g, p.map((x, j) => j === i ? x + 1 : x), d))));
+  const goesIn = foods.map((f, i) => over[i] ? ok.length > 0 && over[i].some(am => met(goals, am)) : fits[i]);
   const base = { foods: foods.map(f => ({ ...f, _cat: app.getFoodCategory(f), _vt: app.vtagsOf(f) })), goals, exCals: S.exCals,
     currentServings: S.servings, excludedIds: Object.keys(S.excluded), variety: app.varietyWorkerCtx(goals) };
 
   same('the plate is done', app.done(), met(goals, S.goals.map(g => amount(g, eaten, d))), at);
   const [feas] = ask(base);
   same('the day can finish', feas.canFinish, ok.length > 0, at);
-  foods.forEach((f, i) => same('a food still fits', feas.feasMap[f.id], fits[i], at));
+  foods.forEach((f, i) => same(over[i] ? 'one more of a food at its limit fits' : 'a food still fits', feas.feasMap[f.id], goesIn[i], at));
   const rough = app.rough(); // the cards while the worker is at it: may let in too much, never too little
-  foods.forEach((f, i) => { if (fits[i]) same('what fits passes the rough estimate', rough[f.id], true, at); });
+  foods.forEach((f, i) => { if (goesIn[i]) same('what fits passes the rough estimate', rough[f.id], true, at); });
   const [bars] = ask({ ...base, mode: 'restrict' });
   if (fits.some(Boolean)) foods.forEach((f, i) => { if (fits[i])
     same('what a food rules out', bars.restrict?.[f.id], foods.filter((_, j) => j !== i && fits[j] && !ok.some(p => adds(i)(p) && adds(j)(p))).length, at); });
-  const ids = foods.filter((f, i) => !fits[i] && !S.excluded[f.id] && eaten[i] < (f.maxServings || 2)).map(f => f.id);
+  const ids = foods.filter((f, i) => !goesIn[i] && !S.excluded[f.id]).map(f => f.id);
   const sweep = { ...base, mode: 'push', goals: S.goals.map(g => ({ ...g, base: g.type === 'range' ? g.range : app.baseThr(g), step: app.relaxStep(g) })) };
   const rungs = S.goals.map(g => Object.assign([], { g }));
   // The answer m for the days that end on one of these plates' amounts
@@ -181,7 +185,10 @@ function check(at) {
     if (m?.steps) { const g = app.goalsWithSteps(m.steps); same('those steps are enough', days.some(am => met(g, am)), true, at); }
   };
   const push = ask({ ...sweep, ids });
-  for (const id of ids) fewest('the +N of a food', push.filter(x => x.id === id).pop(), plates.filter(adds(foods.findIndex(f => f.id === id))).map(p => ams.get(p)));
+  for (const id of ids) {
+    const i = foods.findIndex(f => f.id === id);
+    fewest('the +N of a food', push.filter(x => x.id === id).pop(), over[i] || plates.filter(adds(i)).map(p => ams.get(p)));
+  }
   fewest('the fewest steps of the day', ask({ ...sweep, ids: [null], budgetMs: Infinity })[0], [...ams.values()]);
 }
 

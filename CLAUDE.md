@@ -33,7 +33,7 @@ the repo's Pages URL; the user installs it on their phone.
 - Root-level `meal-planner*.html` files were the pre-PWA prototypes; deleted
   2026-08-04. They're in git history if a v-number is ever wanted back.
 
-There is no build step and no package.json. Edit the HTML, reload. Three checks run in node (Testing, below).
+There is no build step and no package.json. Edit the HTML, reload. Three checks run in node, three in a hidden browser (Testing, below).
 
 The screens are HTML strings, so every name that lands in one goes through `esc()`: foods,
 goals and their units, tabs, presets, tags. The assistant names foods from web pages, and
@@ -122,6 +122,9 @@ The two variety goals can go wrong only on a whole plate, so the search has to l
 plate there is (until 2026-12-24 it did, and an unreachable one never ended): `weekOfFamilies()` keeps the week's families
 for `search()` and `pushSweep` both, and `most()` / `tooMuch()` say the best that the calories left can still make of it. A bound
 there may be too hopeful, never too strict. The question whether the day can finish has no time limit, so a new goal type needs such a bound too.
+
+**A food at its `maxServings`** is in no plan, but he may still tap it, and that tap follows the rule of every card: it fits, or it asks with its +N.
+So the check asks for one more of it (`full` in `setUp()`), and only that food's own answer counts: what else such a plan holds may fit no other day.
 
 Decimals add up a hair off in floating point, so a plate exactly at a limit is **within** it: the worker, `allGoalsMet`,
 `goalInfo` and the rough estimates all allow 1e-9. A new comparison with a limit needs the same, or the screen says done
@@ -438,6 +441,8 @@ It cuts functions out of the HTML by name, so a renamed one stops it with "not f
 `python tools/press-check.py SEED` (a minute, hidden Chrome, his foods from the PC copy when they are there) presses everything
 at random and checks after each press that nothing broke, all is saved and a reload gives the same day. Run it after a change to a
 screen or to saving, with two seeds; a new button or dialog is in it by itself.
+`python tools/plan-check.py SEED` (35 s, hidden Chrome, his foods with other calories) eats whole days by the cards: one that fits asks nothing and costs no step,
+one with +N moves the score by exactly N, and who taps only what fits ends with every goal met. Run it after a change to tapping, loosening, `settleSteps` or the worker.
 `python tools/days-check.py SEED` (40 s, hidden Chrome) lives through one to three made-up months (days ended early, flights, clock
 changes, a second window, a backup brought back) and keeps its own books beside the app: past days, the week, `body.days`, the target.
 Run it after a change to the day boundary, `HIST`, the week, `syncBodyDays`, `applyAutoGoal` or the backup, with two seeds. The planner is not in it.

@@ -39,6 +39,12 @@ Candidate free-time work, one line each.
 
 Newest first: date, item, what came of it.
 
+- **2026-12-26, free time: does eating by the cards always end in a finished day? Yes, with one hole, mended.** A food eaten up to its "Most servings a day" always looked as if it fitted, whatever the day: one more tap went in unasked and
+  the goals were loosened without a word (14 steps to 17 in one made-up day). Its card now follows the rule of every other: it fits, or it shows its +N and asks. Compare offers it only when it fits. One more still can be added, as before.
+  New: `python tools/plan-check.py SEED`, a hidden browser that eats whole days by real taps, his foods with other calories and goals of each day's own: what fits asks nothing and costs no step, +N moves the score by exactly N, who taps only what fits ends with every goal met.
+  Proof: seed 1 on the build before, 5 of 5 taps past a limit wrong; now seeds 1 to 3, 54 days, some 575 taps, nothing wrong. `solver-check` asks for that one more too: 1,500 days, 1,089 such foods, 0 wrong.
+  `names-check`, `body-sim` OK; `press-check` seeds 151 and 152, 552 presses, clean. `CACHE_VERSION` v67. Not in it: the coloured edges, the variety goals (off for him), a tap made while the plans of an empty day are still being worked out. Not seen on his phone.
+
 - **2026-12-25, free time: do the days, the week and the weight log add up over months? They do.** Until now only assumed: the other checks look at one day, or at one midnight's calories. New: `python tools/days-check.py SEED`,
   a hidden browser that lives through one to three made-up months in 40 s and keeps its own books beside the app: meals, exercise, steps, sleep snacks, weigh-ins, temporary and archived foods, new calories for a food, days ended early,
   days not opened, both clock changes, a flight west and back, a second window, a wiped browser with its backup brought back. After each step it compares today's plate, every past day, the week (also as drawn) and its average, the calories the

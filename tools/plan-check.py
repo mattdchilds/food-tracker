@@ -1,0 +1,176 @@
+"""Eats made-up days by the cards, in a hidden browser, and holds the app to what each card said.
+
+    python tools/plan-check.py [SEED] [--seconds 30] [--page docs/index.html] [--lib FILE]
+
+A tap on a card that fits asks nothing and costs no step; one with +N asks, and the score moves by exactly N; and who only
+taps what fits ends the day with every goal met. In between a food is taken off or skipped, exercise typed. Each day has a calorie
+target, goals and food values of its own, made up around his library (the PC copy, when it is there). Real taps on the real page: solver-check looks at
+the planner by itself. Two seeds at a time, each a process of its own.
+"""
+import argparse
+import json
+import os
+import random
+import sys
+import time
+from collections import Counter
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+COPY = os.path.join(HERE, 'pc-copy', 'data', 'food-library-copy.json')     # his foods as the phone last sent them; not in git
+URL = 'https://meals.test/'      # no such place: the page is handed over below, nothing leaves the PC
+
+PAGE = r"""
+window.__open = () => !document.getElementById('overlay').classList.contains('h');
+window.__settle = async () => {                         // the cards, their +N and the steps have come to rest
+  const end = performance.now() + 60000, busy = () => _computing || _incComputing || _pushWorker || _fewest || _waiting.length;
+  for (let calm = 0; calm < 2; calm = busy() ? 0 : calm + 1) { if (performance.now() > end) return false; await new Promise(r => setTimeout(r, 15)); }
+  return true;
+};
+window.__look = () => {
+  const st = computeStats();
+  return {score: totalSteps(S.relaxSteps), met: hasEaten() && allGoalsMet(st.sums, st.avgs), cal: st.rawCal, ate: Object.values(S.servings).reduce((a, b) => a + b, 0),
+    plate: Object.keys(S.servings), banner: document.getElementById('recompute-banner').textContent,
+    dialog: __open() ? document.getElementById('mbox').innerText.replace(/\s+/g, ' ') : '',
+    cards: [...document.querySelectorAll('[data-food]')].map(c => { const f = getFoodById(c.dataset.food), n = servingsOf(f.id);
+      return {id: f.id, name: f.name, fits: !c.matches('.no'), skip: c.matches('.skip'), push: c.querySelector('.push')?.textContent || '', full: n >= maxServingsOf(f)}; })};
+};
+window.__day = (lib, d) => {                            // a fresh day with goals and foods of its own
+  if (__open()) closeModal();
+  applyLibrary(lib);
+  S.servings = {}; S.exCals = 0; S.excluded = {}; S.relaxSteps = {}; S.trackingMode = false; S.temp = []; S.body.on = false;
+  LS.set(lk('barMode'), 'health');                      // the edges are not looked at here
+  S.categories.forEach(c => c.collapsed = false);
+  for (const g of S.goals) { if (g.id === 'cal') { g.goal = d.cal; g.range = d.range; } if (g.id === 'meals') g.enabled = d.meals; else if (d.off.includes(g.id)) g.enabled = false; }
+  for (const [id, by] of Object.entries(d.foods)) { const f = getFoodById(id); if (f) patchFood(id, x => ({...x, cal: Math.round(f.cal * by), maxServings: d.most[id]})); }
+  dayChanged();
+};
+0;                                                      // a function as the last value would be called
+"""
+
+
+def main():
+    a = argparse.ArgumentParser()
+    a.add_argument('seed', nargs='?', type=int, default=1)
+    a.add_argument('--seconds', type=float, default=30)
+    a.add_argument('--page', default=os.path.join(HERE, '..', 'docs', 'index.html'))
+    a.add_argument('--lib', default=COPY if os.path.exists(COPY) else '')
+    a = a.parse_args()
+    sys.stdout.reconfigure(encoding='utf-8')
+    html = open(a.page, encoding='utf-8').read()
+
+    from playwright.sync_api import sync_playwright
+    rng, trail, found, did = random.Random(a.seed), [], {}, Counter()
+
+    def fault(what, more=''):
+        did['faults'] += 1
+        found.setdefault(what, [0, list(trail), more])[0] += 1
+
+    with sync_playwright() as p:
+        b = p.chromium.launch()
+        ctx = b.new_context(viewport={'width': 412, 'height': 840}, service_workers='block')
+        ctx.route('**/*', lambda r: r.fulfill(body=html, content_type='text/html; charset=utf-8') if r.request.url == URL else r.abort())
+        pg = ctx.new_page()
+        pg.on('pageerror', lambda e: fault('error: ' + str(e)[:200]))
+        pg.goto(URL)
+        pg.evaluate(PAGE)
+        lib = json.load(open(a.lib, encoding='utf-8')) if a.lib else pg.evaluate('libraryData()')
+
+        def rest():
+            if not pg.evaluate('__settle()'):
+                fault('never settles')
+            return pg.evaluate('__look()')
+
+        def tap(card):
+            pg.evaluate("id => document.querySelector(`[data-food='${CSS.escape(id)}']`).click()", card['id'])
+
+        start = time.time()
+        while time.time() - start < a.seconds:
+            ids = pg.evaluate('allFoods().map(f => f.id)')
+            day = {'cal': rng.randrange(1500, 2600, 10), 'range': rng.choice([25, 75, 75, 150]), 'meals': rng.random() < .3,
+                   'off': rng.sample(['sugar', 'fiber', 'satfat', 'sodium'], rng.choice([0, 0, 1, 2])),
+                   'foods': {i: rng.uniform(.7, 1.4) for i in ids}, 'most': {i: rng.choice([1, 2, 2, 3]) for i in ids}}
+            pg.evaluate('([l, d]) => __day(l, d)', [lib, day])
+            trail[:] = ['%d ± %d cal%s, off: %s' % (day['cal'], day['range'], ', 2 meals' if day['meals'] else '', ' '.join(day['off']) or 'none')]
+            did['days'] += 1
+            tame = rng.random() < .4                         # taps only what fits, and never past a food's limit
+            now = rest()
+            for _ in range(40):
+                was = now
+                if was['met'] and rng.random() < .5 or not was['cards'] or 'cannot finish' in was['banner']:
+                    break
+                r = rng.random()
+                fit = [c for c in was['cards'] if c['fits'] and not c['skip'] and not c['full']]
+                full = [c for c in was['cards'] if c['fits'] and not c['skip'] and c['full']]
+                no = [c for c in was['cards'] if not c['fits']]
+                if not tame and r < .06 and was['plate']:
+                    i = rng.choice(was['plate'])
+                    trail.append('one off: ' + i)
+                    pg.evaluate("id => document.querySelector(`#plate [data-act=less][data-id='${CSS.escape(id)}']`).click()", i)
+                    now = rest()
+                    if now['score'] > was['score']:
+                        fault('a food taken off, and the score went up', '%d to %d' % (was['score'], now['score']))
+                elif not tame and r < .12:
+                    if rng.random() < .5 and fit:
+                        c = rng.choice(fit)
+                        trail.append('skip ' + c['name'])
+                        pg.evaluate("id => { ACT.skip(id); if (__open()) closeModal(); }", c['id'])
+                    else:
+                        ex = rng.choice([0, 150, 400])
+                        trail.append('exercise %d' % ex)
+                        pg.evaluate("v => { const e = document.getElementById('ex-input'); e.value = v; e.dispatchEvent(new Event('input', {bubbles: true})); e.dispatchEvent(new Event('change', {bubbles: true})); }", ex)
+                    now = rest()
+                elif not tame and r < .3 and no:
+                    c = rng.choice(no)
+                    trail.append('tap %s (%s)' % (c['name'], c['push']))
+                    tap(c)
+                    now = rest()
+                    did['+N'] += 1
+                    if not now['dialog']:
+                        fault('a card that does not fit went in unasked')
+                        continue
+                    n = pg.evaluate("document.getElementById('btn-relax-add')?.innerText || ''")
+                    if not n:
+                        trail.append('cannot go in at all')
+                        pg.evaluate('closeModal()')
+                    else:
+                        if c['push'] and '≥' not in c['push'] and '(%s)' % c['push'] not in n:
+                            fault('the card and its button do not agree', c['push'] + ' / ' + n)
+                        pg.evaluate("document.getElementById('btn-relax-add').click()")
+                        n = int(n.split('(')[1].strip(')').replace('−', '-'))
+                    now = rest()
+                    if n != '' and now['score'] != was['score'] + n:
+                        fault('the score moved by another number than the card said', '%d %+d, is %d' % (was['score'], n, now['score']))
+                elif fit or full:
+                    c = rng.choice(full if full and not tame and rng.random() < .1 or not fit else fit)
+                    if tame and c['full']:
+                        break
+                    trail.append('tap %s%s' % (c['name'], ' (past its limit)' if c['full'] else ''))
+                    tap(c)
+                    now = rest()
+                    kind = ' past its limit' if c['full'] else ''
+                    did['fits' + kind] += 1
+                    if now['dialog']:
+                        if c['fits']:
+                            fault('a card%s that fits asked something' % kind, now['dialog'][:150])
+                        pg.evaluate('closeModal()')
+                        now = rest()
+                    elif now['ate'] != was['ate'] + 1:
+                        fault('a tap was not counted')
+                    if now['score'] > was['score']:
+                        fault('a card%s that fits cost steps, unasked' % kind, '%d to %d' % (was['score'], now['score']))
+                else:
+                    break
+            if now['met']:
+                did['finished'] += 1
+            elif tame and now['ate'] and not any(c['fits'] and not c['full'] and not c['skip'] for c in now['cards']):
+                fault('nothing fits any more, and the goals are not met')
+        print('seed %d: %s' % (a.seed, ', '.join('%s %d' % x for x in did.items())))
+        for what, (n, how, more) in found.items():
+            print('\n* %s (%d times)  %s' % (what, n, more))
+            for h in how:
+                print('    ' + h)
+        sys.stdout.flush()
+        os._exit(1 if found else 0)      # closing the browser can take 15 s
+
+
+main()
