@@ -113,6 +113,8 @@ label.row{cursor:pointer}
 #top-cal .big{font-size:27px;font-weight:800;letter-spacing:-.02em;line-height:1}
 #top-cal .of{font-size:12.5px;line-height:1.3}
 #app .ib{width:40px;height:40px;display:grid;place-items:center;border-radius:11px;background:var(--surface);flex-shrink:0}
+#home{width:44px;height:44px;margin:-2px -8px -2px -10px;display:grid;place-items:center;color:inherit;flex-shrink:0}
+#home[hidden]{display:none}
 .bar{height:6px;border-radius:3px;background:var(--border);position:relative;overflow:hidden}
 .bar i{position:absolute;left:0;top:0;bottom:0;border-radius:3px;transition:width .3s}
 .bar u{position:absolute;top:0;bottom:0;background:rgba(255,255,255,.28)} /* the calorie window */
@@ -230,6 +232,7 @@ body:has(#undo) #recompute-banner{bottom:calc(74px + env(safe-area-inset-bottom)
 <div id="app">
   <header id="top">
     <div class="a-cal">
+      <a id="home" hidden aria-label="Home"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5M5.5 9.5V20h13V9.5M10 20v-6h4v6"/></svg></a>
       <div id="top-cal"></div>
       <button class="ib" data-act="ai" aria-label="Ask the assistant"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg></button>
       <button class="ib" data-act="newfood" aria-label="Add a food"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
@@ -3925,6 +3928,17 @@ document.getElementById('ex-input').addEventListener('input', ev=>{
   S.exCals=Math.max(0,parseInt(ev.target.value)||0);
   dayChanged();
 });
+
+// Home, his front page of all apps (I:/hub/home-button.html on the PC): the button shows only
+// on a device where Home has opened this app, so nobody else who has the app sees it.
+{ const ok=/^(http:\/\/localhost:8780|https:\/\/[\w-]+\.[\w-]+\.ts\.net:8448)\/$/, a=document.getElementById('home');
+  let to=['localhost','127.0.0.1'].includes(location.hostname)?'http://localhost:8780/':'';
+  try{
+    if(ok.test(document.referrer)) localStorage.setItem('home-page',document.referrer);
+    const kept=localStorage.getItem('home-page'); if(!to&&ok.test(kept)) to=kept;
+  }catch{}
+  if(to){ a.href=to; a.hidden=false; }
+}
 
 // ═══════════════════════════════════════════════
 //  INIT

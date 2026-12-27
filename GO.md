@@ -13,13 +13,25 @@ What waits on your eyes or a decision. Delete an entry once answered.
   2. Exercise first under the top, the three explanations gone: what "Ate extra to sleep" does stands on its button. 3. Eaten today counts the foods and begins with the last one tapped, so a wrong tap is one press from gone;
   a second serving is a tap on the card or the name. `I:/go/data/shown/meals-design-20261225/` (your foods, a made-up week). Yes, or which ones.
 
+## Projects
+
+### Your planner on the big screen (to-do c1a4)
+"Make a desktop version of app (I'd use thru home app)" (2026-12-26)
+**Fixed:** one app, one file: the phone keeps its one column (his choice, 4f30), the wide look is for wide windows only. Opened from Home, in the same tab.
+**Steps**
+- The same day on phone and PC: today, the "To buy" marks and food changes on one show on the other. Today a browser on the PC has its own day and foods, so a desktop version alone would plan from an empty plate. Over the PC's own server
+  (`tools/pc-copy`), which now only takes a copy; decide first what wins when both changed. Proof: two hidden browsers against `serve.py`, taps on both, one of them away for a while. It works for him only while that server is on (For Matthew).
+- The look he picks, on a window from some 1,100 pixels. Waits: which of the three (asked 2026-12-27). Proof: 1600 x 900 and 1100 wide with his foods, `press-check` at that size too, the phone pixel for pixel as before.
+- Mouse and keys: Escape closes a dialog, typing finds a food. Proof: a hidden browser, by keys only.
+**Done**
+- 2026-12-27: three pictures with his foods, `I:/go/data/shown/meals-desktop-20261227/` (`mock.py` there draws them over the real page: a start for the CSS).
+
 ## Menu
 
 Candidate free-time work, one line each.
 
 - **The app does not say when the PC stops keeping its copy.** Seen 2026-12-26: off for six hours, and only the line in Library and backup would have shown it. A notice after, say, three days without a copy: he would see it, a proposal.
 - **Import replaces all foods and goals without asking first.** Read in the code, 2026-12-25: a wrong pick (an old export) takes the place of what is there, with no way back in the app. A question first, or Undo: he would see it, a proposal.
-- **The Escape key does not close a dialog on the PC.** Read in the code, 2026-12-25: only Close, Cancel or a click beside it do. Goes with the Back button below.
 - **The foods that still fit are scattered down the page.** Seen 2026-12-25 with three foods eaten: 6 of 33 fit, over three and a half screens. A sort "Fits first" would gather them, but must not move cards under his finger after each tap: a proposal.
 - Proposal: the phone's Back button closes an open dialog. Today it leaves the app, whatever is open (`openModal` pushing a history entry, `popstate` closing; look first at Chrome's `CloseWatcher`, made for this).
 - Proposal: Edit opened from Library and backup goes back to that list on Save, not to the food page, for going through many foods.
@@ -42,6 +54,12 @@ Candidate free-time work, one line each.
 ## Done and dead ends
 
 Newest first: date, item, what came of it.
+
+- **2026-12-27, to-dos 483e and c1a4, and the Home button (0097, sent by Home's go: true, done).** Home button: a house before the calories, back to his front page in the same tab; unseen until Home has opened the app on that device.
+  Proof: hidden Chromium with his foods, 412 x 840 and 1600 x 900: hidden for a stranger, there after coming from Home and after a reload, lands on Home, no line of the top wraps for it at 412.
+  483e, "can I mark the 25th to 27th afterwards?": yes, no change needed. Tried by taps on both sizes: the two past days with nothing logged and today, still marked after a reload.
+  c1a4 is a project now (Projects): three pictures, asked which.
+  `names-check`, `body-sim`, `solver-check` OK; `press-check` seeds 181 and 182, 1,173 presses, `plan-check` seed 11, `days-check` seed 41 clean. `CACHE_VERSION` v70. Not seen: the real Home on his phone.
 
 - **2026-12-26, to-do 8ce8: skip tracking a day.** Under the top, beside "Ate extra to sleep": Skip tracking opens the last four weeks as a calendar with the calories logged; a tap skips a day (dashed, "?"), another takes it back. So yesterday, or a week away, can still be marked.
   Skipped today: nothing is planned and nothing is "to go", until Track today. A skipped day is out of the week. For the weight estimate it is a wide unknown around weight-neutral, no longer "a day like the others", and the burn learns nothing from it; the next weigh-ins say

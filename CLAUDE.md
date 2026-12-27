@@ -139,6 +139,8 @@ One column, phone first. The skeleton in the HTML holds everything a finger can 
 and `render()` only fills the boxes around it, so a solver answer never takes a field away while he types. Top to bottom:
 
 - `#top`, always in view: calories, the other goals (the first 7), three buttons (assistant, add, menu). `renderTop`.
+  Before the calories, the way back to Home, his front page of all apps (to-do 0097; copied from `I:/hub/home-button.html`):
+  hidden until Home has opened the app on that device (`home-page` in localStorage), so nobody else sees it.
 - `#day`, opened by the button under it: the goals in words, exercise, sleep, the week. `renderDay`, `weekHtml`.
 - `#notices` (tracking only, steps loosened), `#plate`, `#foods`. A card shows every goal's number; `foodTone` colours
   only what stands out per calorie over the library.
