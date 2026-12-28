@@ -144,7 +144,7 @@ last number that is still a miss. A button names its action in `data-act`, looke
 holds its control), `.row`, `.picks`, a checkbox is a switch, `.mactions` last, always in view, with what saves or closes. Delete sits in the Edit of a thing, not in the
 list, and asks first; only a temporary food goes unasked, with Undo. A dialog is called what the menu calls it. `foodFields()` is the one form for Add and Edit; Compare uses `valsHtml()`.
 - **One can stay open for days**, and `S` be loaded anew under it: at a new day or another window's save `refreshDialog()` draws again or closes what speaks of today.
-  What a dialog saves it looks up in `S` then, by id, never by place in a list or from what it held when it opened.
+  What a dialog saves it looks up in `S` then, by id, never by place in a list; Edit food writes only the fields that were changed.
 - `settleSteps()` waits while one is open, so `closeModal()` ends with a `render()`.
 
 **Taps that wait.** A tap made while the check runs, the first food of a day too, is kept in `_waiting`, named in the banner, and taken as a fresh tap after (`nextTap`).

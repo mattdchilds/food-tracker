@@ -3535,7 +3535,7 @@ function closeModal(){
 function refreshDialog(){
   const box=document.getElementById('mbox'), has=q=>box.querySelector(q), sheet=has('#sheet-say'), date=has('#wt-date');
   if(!dialogOpen()) return;
-  if(sheet){ if(getFoodById(sheet.dataset.id)) openFoodSheet(sheet.dataset.id); else closeModal(); }
+  if(sheet){ const f=getFoodById(sheet.dataset.id); if(f&&(!f.archived||toBuy(f))) openFoodSheet(f.id); else closeModal(); } // archived elsewhere, it could still be added there
   else if(date){ if(_typed) date.max=todayStr(); else openBodyModal(); }
   else if(has('[data-pid]')) showPresetPicker();
   else if(has('[data-skip]')) openSkipDays();
@@ -3797,8 +3797,10 @@ function openEditModal(id){
       <div class="mactions"><button type="submit" class="btn pri">Save</button><button type="button" class="btn btn-cancel">Cancel</button></div>
     </form>`,
     form=>{
-      const upd=foodFromForm(form,{extras:{},...f});
-      patchFood(id, o=>({...o,...upd})); // over what is there: a parked goal's number has no field here
+      // Only what he changed: the assistant or another device may have changed the rest while this was open
+      const had={extras:{},...f}, news=(a,b)=>Object.fromEntries(Object.entries(a).filter(([k,v])=>!same(v,b[k])));
+      const {extras,...upd}=news(foodFromForm(form,had),had), ex=extras?news(extras,had.extras):{};
+      patchFood(id, o=>({...o,...upd,...(some(ex)?{extras:{...o.extras,...ex}}:{})}));
       saveState(); closeModal(); render();
     });
   document.getElementById('btn-rfood')?.addEventListener('click',()=>{

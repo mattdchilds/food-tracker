@@ -275,6 +275,31 @@ def put_away(phone):
          [pg.evaluate(see) for pg in (p, q)], [[[[0, False], [1, True]], True]] * 2)
 
 
+def open_meanwhile(phone):
+    """A food's Edit or its page open on one device while the other changes or archives that food."""
+    p, q = phone(), phone()
+    for pg in (p, q):
+        pg.on('dialog', lambda d: d.accept())
+        pg.evaluate('() => setPcCopy(true)')
+    p.evaluate("""() => { for (const id of ['both', 'gone']) S.custom.push({id, name: id, cal: 100, category: 'meals', maxServings: 2, extras: {pro: 1, health: .62, cost: 3}}); dayChanged(); }""")
+    for pg in (p, q, p, q):
+        pg.evaluate(SETTLE)
+    q.evaluate("() => { openEditModal('both'); document.querySelector('#mbox [name=cal]').value = 150; }")
+    p.evaluate("() => { patchFood('both', f => ({...f, name: 'Both', extras: {...f.extras, pro: 30, cost: 4}})); dayChanged(); }")
+    for pg in (p, q):
+        pg.evaluate(SETTLE)
+    q.evaluate("() => document.querySelector('#mbox form').requestSubmit()")
+    for pg in (q, p):
+        pg.evaluate(SETTLE)
+    same('a food changed there while Edit is open here: Save changes only what was typed',
+         [pg.evaluate("() => { const f = getFoodById('both'); return [f.name, f.cal, f.extras]; }") for pg in (p, q)], [['Both', 150, {'pro': 30, 'health': .62, 'cost': 4}]] * 2)
+    q.evaluate("() => openFoodSheet('gone')")
+    p.evaluate("() => { archiveFood('gone'); dayChanged(); }")
+    for pg in (p, q):
+        pg.evaluate(SETTLE)
+    same('a food archived there while its page is open here: the page closes, nothing can be added on it', q.evaluate('() => dialogOpen()'), False)
+
+
 def together(phone, up, down, data):
     """Three devices, each with a book of its own taps by date and food; now and then one is out of reach, unheard, closed, or a day on."""
     seed = int(sys.argv[1]) if len(sys.argv) > 1 else 1
@@ -561,6 +586,7 @@ def main():
         still_waiting(phone)
         closed_waiting(phone)
         put_away(phone)
+        open_meanwhile(phone)
 
         with open(kept, encoding='utf-8') as f:
             was = {k: v for k, v in json.load(f).items() if k not in ('rev', 'acks', 'day', 'at')}
