@@ -3460,7 +3460,7 @@ function openModal(html, onSubmit){
   const title=()=>box.querySelector('h2')?.textContent, was=dialogOpen()?title():null, at=box.scrollTop;
   box.innerHTML=html;
   over.classList.remove('h');
-  if(!was){ _back=_byKey?document.activeElement:null; document.getElementById('app').inert=true; } // Tab stays in the dialog
+  if(!was){ const on=document.activeElement; _back=_byKey?on:null; if(!box.contains(on)) on?.blur(); } // or Enter would press what is behind
   box.scrollTop=title()===was?at:0;
   if(onSubmit){
     const form=box.querySelector('form');
@@ -4413,6 +4413,8 @@ function findFood(text){
 document.addEventListener('pointerdown',()=>{ _byKey=false; },true);
 document.addEventListener('keydown',ev=>{
   const wasKey=_byKey, k=ev.key, el=ev.target; _byKey=true;
+  // Tab stays in the dialog. Not at each opening: inert styles every card anew, as closing then does too
+  if(k==='Tab'&&dialogOpen()) document.getElementById('app').inert=true;
   if(ev.isComposing||ev.ctrlKey||ev.metaKey||ev.altKey) return;
   if(k==='Escape'){ _find=''; if(dialogOpen()) closeModal(); else document.activeElement.blur(); return; }
   if(k==='Enter'&&el.matches('.fc')){ _find=''; if(!ev.repeat) el.click(); return; } // Compare's cards too

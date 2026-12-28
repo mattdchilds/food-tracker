@@ -56,6 +56,14 @@ Candidate free-time work, one line each.
 
 Newest first: date, item, what came of it. Older than these: **In short**, below.
 
+- **2026-12-28, Check, speed: what changed since yesterday's (v76): taps, dialogs, opening.** Measured in a hidden browser with his foods and a made-up year, slowed 4 times, the old build beside the new.
+  Taps, exercise, sorting: as quick as then. **One thing had become slower, mended: every dialog.** Since the keys on the PC, opening one switched the whole page behind it off (`inert`) and closing switched it on, which styled every card anew.
+  Now only Tab does that. In ms, v100 and v101: a food's page 59 and 21, the menu 46 and 12, Weight 179 and 78, closing 60 and 25 (taken in two runs; the old build stood at 27, 23, 90, 31 in the first).
+  Proof: real keys at phone and PC size: Tab stays in the dialog, Enter and Space press nothing behind it, the focus comes back. `press-check` holds the page to that now. `CACHE_VERSION` v101.
+  All other checks once, clean: `press-check` 491 and 492 `--wide`, `plan-check` 521, `days-check` 321 and 322, `ai-check` 36, `open-check`, `file-check`, `pc-copy/check.py` 321, `both-check` 211, `names-check`, `body-sim`, `solver-check`.
+  `days-check` 321 did report one at first, on v100 too: "target jumped" by 50. Its own mistake: after a flight west three days had begun, each moved it by 20 at most, and it counted two. It counts the beginnings now.
+  Not covered: his phone.
+
 - **2026-12-28, free time, test: goals he adds himself.** No check had ever eaten a day with one. `plan-check` now types them into the dialog on a third of its days: every kind, from 0.9 to 3,400, by weight and calories too.
   Cards, +N and food pages kept their word. **One fault, mended:** a small goal loosened by a whole 1 at each step, so 2.4 µg of B12 fell to 1.4 and a limit of 0.9 doubled, where a step is a tenth. Now it is 0.2 and 0.1.
   A whole number under 10 keeps its step of 1, as it may be a count (3 coffees). None of his goals today is that small, so nothing moves for him.
@@ -120,16 +128,9 @@ Newest first: date, item, what came of it. Older than these: **In short**, below
   All eleven checks once, clean: `press-check` 401 and 402 `--wide`, `plan-check` 191, `days-check` 241, `ai-check` 25, `pc-copy/check.py` 241, `both-check` 131. `CACHE_VERSION` v92.
   Not covered: his phone (Chrome there helps a finger that just misses, so it may have gone wrong less often), and the look of a long chat: my made-up one was drawn without its words.
 
-- **2026-12-28, Check, bugs: the library file, Export and Import** (no check had ever pressed them). Two faults, both older than this go, both made to happen on v90 and right on v91:
-  (1) **An import could wipe what another window had just saved.** With this window out of view while a file was chosen or read, food eaten in the other one was gone (2 servings, then none). The same when a linked file was opened, or read at launch. All three load first now.
-  (2) **A library file that could not be written said nothing:** its folder gone, Library went on with "Every change is also saved to your library file". Now it says that the file cannot be saved, and goes back by itself once a save gets through.
-  Held: the export is what is here and comes back the same in an empty browser; an empty, wrong or half file is refused; a damaged linked file is left alone; one written elsewhere comes in.
-  New: `tools/file-check.py`, 15 s, 18 things, all right. The rest: `names-check`, `body-sim`, `solver-check` OK; `press-check` 391 and 392 `--wide`, `plan-check` 181, `days-check` 231, `ai-check` 24, `pc-copy/check.py` 231, `both-check` 121 clean. `CACHE_VERSION` v91.
-  Not covered: the real file picker and a file on his disk (the file was a real one, in the browser's own storage).
-
 ## In short
 
-What the entries before those say that still counts. The whole story: `git show 073bc19:GO.md`. The quick second press and the day counted twice (v85): `git show ed0d279:GO.md`; old once more after an update (v86): `git show b390124:GO.md`; no copy from the phone since Dec 25, neither the PC's fault nor the app's (v87): `git show 779b5e5:GO.md`; the year of the weight estimate (v88): `git show ef845e8:GO.md`; Weight and the styles tidied (v89): `git show 4132b02:GO.md`; the food form that refused what the assistant had given (v90): `git show b02a892:GO.md`. How things work is in `CLAUDE.md`.
+What the entries before those say that still counts. The whole story: `git show 073bc19:GO.md`. The quick second press and the day counted twice (v85): `git show ed0d279:GO.md`; old once more after an update (v86): `git show b390124:GO.md`; no copy from the phone since Dec 25, neither the PC's fault nor the app's (v87): `git show 779b5e5:GO.md`; the year of the weight estimate (v88): `git show ef845e8:GO.md`; Weight and the styles tidied (v89): `git show 4132b02:GO.md`; the food form that refused what the assistant had given (v90): `git show b02a892:GO.md`; an import that wiped what another window had saved (v91): `git show 49d77ce:GO.md`. How things work is in `CLAUDE.md`.
 
 **What Matthew settled**
 - The look: one page (4f30); cards and table on the PC "as different screens" (c1a4); the shorter menu, exercise first, last tapped first, "Add to today" (15a5, c36d).
@@ -137,7 +138,7 @@ What the entries before those say that still counts. The whole story: `git show 
 - The sleep snack is 200, counts on yesterday and is a loss, never taken back (ba96). A day can be skipped, afterwards too (8ce8, 483e). Pace is a number he types, 0 to 2 lb a week (4d7a). The first automatic target looked good to him (ad09).
 - Temporary foods go in one tap (5ca8); To buy stands beside Archive (e88a); health of .20 and under is red (9acd). To-dos are on the Go page, not in this app (3d67).
 
-**Last checks of each kind:** bugs, security 12-28; speed 12-27, 12-28 (the planner with more foods); stranger 12-27; design 12-25 (daily screens), 12-28 (the rest); simplify 12-24 (planner), 12-25 (dialogs, assistant, saving), 12-28 (Weight, the styles): all of the app once.
+**Last checks of each kind:** bugs, security 12-28; speed 12-27, 12-28 (the planner with more foods; taps, dialogs, opening); stranger 12-27; design 12-25 (daily screens), 12-28 (the rest); simplify 12-24 (planner), 12-25 (dialogs, assistant, saving), 12-28 (Weight, the styles): all of the app once.
 
 **Never looked at, or not tried**
 - His phone: nothing here was seen or measured on it. Nor his phone sharing its day with the PC (the one-way copy before it did arrive, last on 12-25), nor the real assistant (always a stand-in) and what a web page it reads could talk it into (at worst wrong numbers on his foods).
@@ -160,6 +161,7 @@ What the entries before those say that still counts. The whole story: `git show 
 - `body-sim`: a pace of 1.25 gives 1.17 to 1.32 lb a week with a true burn 300 either side of the formula. The copy for the PC was 31 KB on 12-25; 60 past days add 10 to 15.
 
 **Dead ends**
+- Opening faster by leaving out cards below the screen (`content-visibility`): no gain. Half of the first drawing is the PC looking up its fonts, the symbols' too; it takes nearly as long with no card at all.
 - Counting plans, or the first 2,000 or 20,000 and then asking: no better than asking at once, and more code.
 - Eaten today over several lines: each tap on a card moves the cards under his finger. So does anything new that opens above them.
 - Asking GitHub past the browser's cache at every opening: each quick return would wait for the network.

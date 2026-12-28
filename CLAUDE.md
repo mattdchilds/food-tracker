@@ -161,7 +161,7 @@ one block at the end of the styles. `rowHtml()` is `cardHtml()` as a line: what 
 A column's head sorts (`sortBy`, `sortCol`): `S.sort` can be any goal, each way (`fiber_asc`). `showSort()` keeps the list of orders right and touches it only when wrong: he may have it open.
 
 **Keys, on the PC:** letters typed on the page find the food (`findFood`: the start of its name, else of its words), Enter adds it, Escape lets go or closes a dialog.
-Nothing on the screen says so. While a dialog is open `#app` is `inert`. A card's `scroll-margin` keeps a found one clear of `#top`, a row's clear of the table's head.
+Nothing on the screen says so. Tab in a dialog makes `#app` `inert` (never the opening: that styles every card anew). A card's `scroll-margin` keeps a found one clear of `#top`, a row's clear of the table's head.
 
 **To buy** is a second kind of put away: `f.archived` is `'shop'` (`toBuy(f)`), `true` for archived, so whatever hides an archived food hides it too. He marks a food when he
 has just eaten the last of it, so what was eaten stays: `allFoods()` still gives it, `archiveFood` marks it skipped for the day. Archive does take a food off
