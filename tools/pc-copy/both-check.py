@@ -91,6 +91,7 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as data, sync_playw
     for i, (w, h) in enumerate([(412, 840), (1600, 900)]):
         c = b.new_context(viewport={'width': w, 'height': h}, service_workers='block')
         c.route('**/*', route(i))
+        c.add_init_script("localStorage.getItem('mpv7_pcCopy') ?? localStorage.setItem('mpv7_pcCopy', '\"off\"')")     # switched on below
         pg = c.new_page()
         pg.on('pageerror', lambda e, i=i: fault('error on %d: %s' % (i, str(e)[:200])))
         pg.on('dialog', lambda d: d.accept())

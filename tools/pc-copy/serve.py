@@ -11,6 +11,8 @@ Another device was first: nothing is written, the app gets that copy, puts the t
     GET  /copy?have=REV     the same, without lib when REV is still the newest
     POST /copy              {rev, by, id, lib}: the copy it was made from, the device, a name for this save
                             {ok, taken: true, saved, rev}, or what GET gives when rev is not the newest any more
+    POST /copy              {aside: lib}: what a browser held before it took the shared copy; kept under aside/, never handed out
+                            {ok, saved}
 rev: a number that only grows, 0 for a copy from before they were shared. acks: the last save taken of each device, so
 one that never heard the answer can tell. Both are kept in the file, beside the library.
 
@@ -125,6 +127,18 @@ class Store:
             if lib:
                 return {'saved': int(os.path.getmtime(path) * 1000), 'rev': lib.pop('rev', 0), 'acks': lib.pop('acks', {}), 'lib': lib}
         return {'saved': None, 'rev': 0, 'acks': {}, 'lib': None}
+
+    def aside(self, lib):
+        folder = os.path.join(self.folder, 'aside')
+        os.makedirs(folder, exist_ok=True)
+        with MU:
+            name = 'food-library-%s' % datetime.datetime.now().strftime('%Y-%m-%d-%H%M%S-%f')
+            with open(os.path.join(folder, name + '.json'), 'w', encoding='utf-8') as f:
+                json.dump(lib, f, indent=1)
+                f.flush()
+                os.fsync(f.fileno())
+            for gone in sorted(os.listdir(folder))[:-KEEP]:
+                os.remove(os.path.join(folder, gone))
 
     def write(self, lib, rev, by, name_of_save):
         """The new rev, or None: another device saved since the copy `rev`."""
@@ -265,7 +279,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(404, {'ok': False, 'error': 'not found'})
         try:
             d = json.loads(raw.decode('utf-8'))
-            lib, rev, by, name = d['lib'], d['rev'], d['by'], d['id']
+            aside = 'aside' in d
+            lib, rev, by, name = (d['aside'], 0, '', '') if aside else (d['lib'], d['rev'], d['by'], d['id'])
             good = all(isinstance(lib[k], list) for k in ('goals', 'custom')) and type(rev) is int and type(by) is type(name) is str
             ahead = datetime.date.fromisoformat(lib['day']['date']) - datetime.date.today()
         except (ValueError, RecursionError, KeyError, TypeError):
@@ -276,6 +291,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(400, {'ok': False, 'error': 'The clock of that device is wrong'})
         store = self.server.store
         try:
+            if aside:
+                store.aside(lib)
+                return self.send(200, {'ok': True, 'saved': store.saved()})
             new = store.write(lib, rev, by[:60], name[:60])
             if new:
                 return self.send(200, {'ok': True, 'taken': True, 'saved': store.saved(), 'rev': new})

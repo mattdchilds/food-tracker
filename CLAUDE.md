@@ -220,7 +220,8 @@ A slate is `servings`, `exCals`, `excluded`, `trackingMode`, `skipDay`, `relaxSt
 
 ### Shared with the PC
 
-Library and backup, "Same on phone and PC", off until ticked: every browser with it on holds the same foods, goals, weigh-ins, past days and day; the sort, the bar's question and the AI key stay each one's own.
+Every browser of his holds the same foods, goals, weigh-ins, past days and day, by itself; the sort, the bar's question and the AI key stay each one's own. The PC's copy is the shared one, localStorage what works offline.
+`lk('pcCopy')`: `true` joined, `'off'` switched off in Library and backup, else it joins (`joinIn`), only at the Pages address, so a test on another one never does.
 `shareDoc()` (`libraryData()` plus the day) goes to `tools/pc-copy/serve.py` through `tailscale serve` on https port 8445: 1 s after a change, on leaving or returning, at launch; in view it looks
 every 15 s. Silent when the PC is away. The PC's file is the backup too, older ones in `tools/pc-copy/data/days/` (gitignored).
 
@@ -231,7 +232,9 @@ every 15 s. Silent when the PC is away. The PC's file is the backup too, older o
 - Copies are compared as seen from the same day (`asOf`). What a device works out by itself (`SETTLED`, frozen calories, scores) is no change (`changedSince`), or an idle PC would end the phone's day.
   A new field that is worked out and not entered belongs in that list.
 - `takeDoc()` saves the outcome as another window would, and `rolloverIfNeeded()` loads it: dialogs, workers and waiting taps need nothing of their own.
-- Ticked in a browser without a library the PC's copy comes in; with one it asks, and yes replaces what is there. A copy with `rev` 0 is from before sharing: the phone's goes over it. While shared, a linked file is written, not read.
+- **Joining: the phone goes first** (his ask: nothing on it may be lost). One in use (`HIST` over 2 days) puts its own before the copy, a new one adds to it. Any other browser waits for a copy with a `rev` (0: from before sharing,
+  the phone's goes over it), then takes it whole; what it had goes to `data/aside/` first. Ticked by hand, it asks before replacing. While shared, a linked file is written, not read.
+- `pcSilent()`: two days without the PC, or Chrome in the way, is a dot on the menu button and words in the menu, where nothing moves the cards.
 - **The server** answers only the Pages origin and, over Tailscale, only the user's own login: keep both checks. No request may wait for `tailscale status` (30 s on a full PC): `data/tailnet.json` keeps its answer (`Owner`).
   A damaged copy is answered with the newest older one that reads (`Store.newest`). Opened in a browser it shows words, no data. New code comes with a restart. `tools/pc-copy/setup.cmd`, the one-time switch-on, he runs himself.
 - **No new copy for days?** `data/asked.json` says when a phone or a PC last asked and what came of it (what is not Android counts as PC); no line of the phone's: it never got here.

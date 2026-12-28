@@ -1,4 +1,4 @@
-"""Does the copy on the PC hold what the phone holds, does a wiped phone get all of it back, and do three devices that
+"""Does the copy on the PC hold what the phone holds, does a wiped phone get all of it back, does each browser join by itself without a loss on the phone, and do three devices that
 share it end up with the same day, with every tap of each in it once?
 
     python tools/pc-copy/check.py [SEED [ROUNDS]]
@@ -121,6 +121,85 @@ def still_waiting(phone):
             pg.evaluate(SETTLE)
         same('  the day ended %s: it counts on that day, and not on the next' % how,
              [[pg.evaluate(ate, day), pg.evaluate("() => [servingsOf('c1'), _waiting.length]")] for pg in (p, q)], [[was + 1, [0, 0]]] * 2)
+
+
+def by_itself(phone, up, down, data):
+    """Nobody switches anything on: the phone's own goes first, every other browser waits for it and then takes the shared copy."""
+    kept, aside = os.path.join(data, 'food-library-copy.json'), os.path.join(data, 'aside')
+    for folder in (data, os.path.join(data, 'days')):
+        for n in os.listdir(folder):
+            if n.endswith('.json'):
+                os.remove(os.path.join(folder, n))
+    own = "n => { S.custom.push({id: n, name: n, cal: 100, extras: {}}); patchFood('c1', f => ({...f, cal: 999})); saveState(); }"
+    foods, line = "() => S.custom.map(f => f.id).sort()", '() => pcCopyLine()'
+    pc = phone(itself='PC')
+    pc.evaluate(FILL)
+    pc.evaluate(own, 'pc')
+    was = pc.evaluate(ALL)
+    pc.evaluate(SETTLE)
+    old = {k: v for k, v in pc.evaluate(LIB).items() if k != 'hist'}
+    old['custom'] = old['custom'][:3]
+    same('by itself: the PC waits for the phone, nothing there yet', [os.path.exists(kept), pc.evaluate(line)[:6]], [False, 'Starts'])
+    with open(kept, 'w', encoding='utf-8') as f:
+        json.dump(old, f)
+    pc.evaluate(SETTLE)
+    same('  and with a copy from before sharing', [pc.evaluate(ALL) == was, os.path.exists(aside)], [True, False])
+    a = phone(itself='Android')
+    a.evaluate("() => LS.set(lk('pcCopy'), 'off')")
+    a.evaluate(FILL)
+    a.evaluate("() => { forceAddServing('c1'); logWeight(todayStr(), 171); saveState(); LS.set(lk('pcCopy'), true); }")   # as the phone has it from the old switch
+    mine = a.evaluate(ALL)
+    a.reload()
+    a.evaluate(SETTLE)
+    same('  the phone goes first and loses nothing', a.evaluate(ALL), mine)
+    pc.evaluate(SETTLE)
+    same('  then the PC has what the phone has', pc.evaluate(ALL), mine)
+    put = os.listdir(aside) if os.path.exists(aside) else []
+    with open(os.path.join(aside, put[0]), encoding='utf-8') as f:
+        same('  and what it had is put aside, once', [len(put), 'pc' in [x['id'] for x in json.load(f)['custom']]], [1, True])
+    pc.evaluate("() => forceAddServing('c2')")
+    for pg in (pc, a):
+        pg.evaluate(SETTLE)
+    same('  a food eaten on the PC is on the phone', a.evaluate("() => servingsOf('c2')"), 1)
+    want = a.evaluate(foods)
+
+    empty = phone(itself='PC')
+    empty.evaluate(SETTLE)
+    same('an empty browser gets it all', empty.evaluate(ALL), a.evaluate(ALL))
+    net = {'is': 'off'}
+    new = phone(net, 'Android')
+    new.evaluate("() => { S.custom.push({id: 'new', name: 'new', cal: 100, extras: {}}); logWeight(addDays(todayStr(), -1), 176); saveState(); }")
+    a.evaluate("() => { S.goals.find(g => g.type === 'min').rate = 1.9; dayChanged(); }")
+    a.evaluate(SETTLE)
+    net['is'] = 'on'
+    new.evaluate(SETTLE)
+    same('a new phone gets it all, the goals too, and keeps the food and the weight it had',
+         [new.evaluate(foods), new.evaluate("() => S.goals.find(g => g.type === 'min').rate"), new.evaluate("() => S.body.weights.some(w => w.lb === 176)")],
+         [sorted(want + ['new']), 1.9, True])
+    net = {'is': 'off'}
+    used = phone(net, 'Android')
+    used.evaluate(FILL)
+    used.evaluate(own, 'used')
+    net['is'] = 'on'
+    for pg in (used, a, pc):
+        pg.evaluate(SETTLE)
+    same('a phone in use that comes later: its foods and numbers go first, and nothing of the others is lost',
+         [[pg.evaluate(foods), pg.evaluate("() => getFoodById('c1').cal")] for pg in (used, a, pc)], [[sorted(want + ['new', 'used']), 999]] * 3)
+
+    pc.evaluate('() => setPcCopy(false)')
+    pc.reload()
+    pc.evaluate(SETTLE)
+    same('switched off it stays off', pc.evaluate('() => pcCopyOn()'), False)
+    dot = "() => [document.getElementById('btn-menu').classList.contains('dot'), (openMenu(), /Not shared since/.test(document.querySelector('[data-act=library]').textContent)), closeModal()].slice(0, 2)"
+    down()
+    a.evaluate(SETTLE)
+    same('the PC off for a moment: not a word', a.evaluate(dot), [False, False])
+    a.evaluate("() => LS.set(lk('pcHeard'), Date.now() - 3 * 864e5)")
+    a.evaluate(SETTLE)
+    same('  for three days: a dot on the menu, and since when in it', a.evaluate(dot), [True, True])
+    up()
+    a.evaluate(SETTLE)
+    same('  back: both gone', a.evaluate(dot), [False, False])
 
 
 def closed_waiting(phone):
@@ -322,10 +401,14 @@ def main():
 
         browser = p.chromium.launch()
 
-        def phone(net=None):
+        def phone(net=None, itself=None):
             """net: {'is': 'on', 'off', 'deaf' or 'late'}; deaf: what is sent arrives, the answer does not;
             late: neither, until the next save that gets through, just before it"""
-            c = browser.new_context(viewport={'width': 412, 'height': 840}, service_workers='block')
+            # itself: 'Android' or 'PC', a browser that joins by itself; the others are switched on by the check
+            c = browser.new_context(viewport={'width': 412, 'height': 840}, service_workers='block',
+                                    user_agent='Mozilla/5.0 (Linux; Android 10; K) Chrome/140' if itself == 'Android' else None)
+            if not itself:
+                c.add_init_script("localStorage.getItem('mpv7_pcCopy') ?? localStorage.setItem('mpv7_pcCopy', '\"off\"')")
             c.add_init_script('window.Worker = class { postMessage() {} terminate() {} };')      # no planner
             c.add_init_script('{ const every = setInterval; window.setInterval = (f, ms) => ms === 15000 ? 0 : every(f, ms); }')  # it looks when the check says so
             c.add_init_script(CLOCK)
@@ -467,6 +550,7 @@ def main():
         arrives('switched on before there was sharing, the copy from then too: the phone goes on, and over it', e)
         with open(os.path.join(data, 'asked.json'), encoding='utf-8') as f:
             same('the PC notes who asked and what came of it', {'PC: GET, answered', 'PC: POST, saved'} <= set(json.load(f)))
+        by_itself(phone, up, down, data)
         together(phone, up, down, data)
         print('%d wrong' % wrong)
         sys.stdout.flush()

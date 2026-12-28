@@ -7,9 +7,8 @@ Every go reads most of this. Past ten entries, fold the oldest into **In short**
 
 What waits on your eyes or a decision. Delete an entry once answered.
 
-- **Turn on sharing in the PC's browser** (you approved it; the browser asks you, so no go can press it). First open Meal Planner on your phone once, so it sends your newest day: the PC's last copy is from Dec 25.
-  Still that date under "Same on phone and PC" on the phone after a minute with Tailscale on? The line there says so if Chrome blocks it, and what to press.
-  Then on the PC: Meal Planner, menu, Library and backup, "Same on phone and PC". Say yes if Chrome asks about your network, and yes to using the foods there. One minute.
+- **If Chrome asks whether Meal Planner may reach devices on your network, press Allow**, on the phone and on the PC. Only you can. Everything else happens by itself: open it on the phone first, with Tailscale on, then on the PC.
+  An orange dot on the menu button means it is not getting through; the menu then says why.
 
 ## Projects
 
@@ -32,7 +31,6 @@ Candidate free-time work, one line each.
   Nothing is lost. Sending only what changed, or the past days in fewer letters, would keep it small; the server has to follow. Not before he is near it (31 KB on 2026-12-25, before the past days were in it).
 - **The assistant does not say which foods it changed.** Read in the code, 2026-12-28: the chat says "Updated 1 food", without its name. The name in that line: he would see it, a proposal.
 - **Saving a food that was deleted elsewhere meanwhile says nothing.** Read in the code, 2026-12-27: what was typed is lost without a word (`patchFood` finds no food). A word, or the food back: he would see it, a proposal.
-- **The app does not say when the PC stops keeping its copy.** Seen 2026-12-26: off for six hours, and only the line in Library and backup would have shown it. A notice after, say, three days without a copy: he would see it, a proposal.
 - **Import replaces all foods and goals without asking first.** Read in the code, 2026-12-25: a wrong pick (an old export) takes the place of what is there, with no way back in the app. A question first, or Undo: he would see it, a proposal.
 - **The foods that still fit are scattered down the page.** Seen 2026-12-25 with three foods eaten: 6 of 33 fit, over three and a half screens. A sort "Fits first" would gather them, but must not move cards under his finger after each tap: a proposal.
 - Proposal: the phone's Back button closes an open dialog. Today it leaves the app, whatever is open (`openModal` pushing a history entry, `popstate` closing; look first at Chrome's `CloseWatcher`, made for this).
@@ -56,6 +54,13 @@ Candidate free-time work, one line each.
 ## Done and dead ends
 
 Newest first: date, item, what came of it. Older than these: **In short**, below.
+
+- **2026-12-28, his to-do f3c4: phone and PC share by themselves.** The sharing was there, but each browser had to be ticked by hand, and the PC's never was. Now each joins at its first opening. The PC's copy is the shared one, the browser's own what works offline.
+  The phone's foods and days go first; the PC's browser waits for them, then takes them whole, and what it had is put aside on the PC (`data/aside/`). His old library file holds 12 foods, all of them in the phone's copy of Dec 25.
+  Two days without the PC, or Chrome in the way: an orange dot on the menu button, the reason in the menu. `CACHE_VERSION` v105, and the server is new too.
+  Proof: `pc-copy/check.py` has it as new cases (old copy there or none, a PC browser with foods, an empty one, a new phone, a phone in use that comes late, switched off, three days of silence): 361 clean.
+  The rest once, clean: `both-check` 251, `press-check` 531 and 532 `--wide`, `plan-check` 561, `days-check` 361, `ai-check` 43, `file-check`, `open-check`, `names-check`, `body-sim`, `solver-check`. Dot and menu looked at in three sizes.
+  Not covered: his phone, and Chrome's question. `asked.json` had no line of the phone's yet: look there next.
 
 - **2026-12-28, his to-do ba63: photograph food for the assistant.** A camera button left of the message field; on the phone it opens the camera, on the PC it asks for a picture. The photos stand above the field, each with a ✕,
   go with the next message (words are not needed) and come back with one that never got there. `CACHE_VERSION` v104.
@@ -124,18 +129,9 @@ Newest first: date, item, what came of it. Older than these: **In short**, below
   `pc-copy/check.py` 281, `both-check` 171, `file-check`, `names-check`, `body-sim`, `solver-check` (it stopped at first: it cuts functions out by name and had to be told of the new `tooOften`). `CACHE_VERSION` v96.
   Not covered: his own families and prices (made up here), and those goals with a food list longer than his.
 
-- **2026-12-28, free time, bug: with more foods the planner ran out of time.** Never measured until now: his 34 foods in use, then 68, 102 and 170, the new ones mixed from his own. At 68 the check after a tap ran into its 6 s
-  on 6 of 40 days, the coloured edges on 21, the +N on 6. Nearly every slow question had "yes" for an answer: the search tried plates in a fixed order and was long about finding one.
-  Now it mends the last plan it found (`mend`), and proves most a "no" by adding the limits up (`weigh`); what neither settles is searched as before. The two copies of the search are one (off the Menu).
-  In ms, nine days of ten within, old and new: check 26 to 7 with his list, 6,000 to 58 with twice; edges 120 to 45, 6,000 to 780; +N 48 to 26, 20,000 to 350. With 102 foods the check stays under 0.4 s and the edges come in 1 to 4 s.
-  With twice his foods `plan-check` 223 gets through 10 days in its half minute, the old one 3.
-  Proof: `solver-check` against every plate, 1,500 days, and a long list as a new case (v94 fails 4 of its 10 days). Old and new on 88 days with his list, the variety goals and twice his list: 2,207 answers, all the same.
-  All eleven checks once, clean: `press-check` 431 and 432 `--wide`, `plan-check` 221 and with twice his foods 222, `days-check` 271, `ai-check` 28, `pc-copy/check.py` 271, `both-check` 161, `file-check`, `names-check`, `body-sim`. `CACHE_VERSION` v95.
-  Not covered: his phone, slower than the PC, and 170 foods (made, not run). Tried and no better: tables of the calories left for each goal in the check, eight mixes instead of four, weighing in 200 rounds.
-
 ## In short
 
-What the entries before those say that still counts. The whole story: `git show 073bc19:GO.md`. The quick second press and the day counted twice (v85): `git show ed0d279:GO.md`; old once more after an update (v86): `git show b390124:GO.md`; no copy from the phone since Dec 25, neither the PC's fault nor the app's (v87): `git show 779b5e5:GO.md`; the year of the weight estimate (v88): `git show ef845e8:GO.md`; Weight and the styles tidied (v89): `git show 4132b02:GO.md`; the food form that refused what the assistant had given (v90): `git show b02a892:GO.md`; an import that wiped what another window had saved (v91): `git show 49d77ce:GO.md`; the screens never looked at and the press under the ⋯ (v92): `git show 7b6580f:GO.md`; two browsers on one library file (v93): `git show d9013f2:GO.md`; Compare while only tracking, a food put away on one device and eaten on the other (v94): `git show 867c235:GO.md`. How things work is in `CLAUDE.md`.
+What the entries before those say that still counts. The whole story: `git show 073bc19:GO.md`. The quick second press and the day counted twice (v85): `git show ed0d279:GO.md`; old once more after an update (v86): `git show b390124:GO.md`; no copy from the phone since Dec 25, neither the PC's fault nor the app's (v87): `git show 779b5e5:GO.md`; the year of the weight estimate (v88): `git show ef845e8:GO.md`; Weight and the styles tidied (v89): `git show 4132b02:GO.md`; the food form that refused what the assistant had given (v90): `git show b02a892:GO.md`; an import that wiped what another window had saved (v91): `git show 49d77ce:GO.md`; the screens never looked at and the press under the ⋯ (v92): `git show 7b6580f:GO.md`; two browsers on one library file (v93): `git show d9013f2:GO.md`; Compare while only tracking, a food put away on one device and eaten on the other (v94): `git show 867c235:GO.md`; the planner with more foods (v95): `git show 732db96:GO.md`. How things work is in `CLAUDE.md`.
 
 **What Matthew settled**
 - The look: one page (4f30); cards and table on the PC "as different screens" (c1a4); the shorter menu, exercise first, last tapped first, "Add to today" (15a5, c36d).
