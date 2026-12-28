@@ -118,7 +118,7 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as data, sync_playw
         for i in (0, 1): nets[i] = 'on'
         for pg in dev: pg.evaluate('closeModal()')
         rest()
-        ids = dev[0].evaluate('allFoods().map(f => f.id)')
+        ids = dev[0].evaluate('allFoods().filter(f => !isTemp(f)).map(f => f.id)')     # one of yesterday's temporary foods is gone today
         day = {'cal': rng.randrange(1500, 2600, 10), 'range': rng.choice([25, 75, 75, 150]), 'meals': rng.random() < .3, 'edges': rng.random() < .5,
                'off': rng.sample(['sugar', 'fiber', 'satfat', 'sodium'], rng.choice([0, 0, 1, 2])),
                'foods': {i: rng.uniform(.7, 1.4) for i in ids}, 'most': {i: rng.choice([1, 2, 2, 3]) for i in ids}}

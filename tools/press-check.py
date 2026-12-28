@@ -74,6 +74,7 @@ window.__step = async (rnd) => {
   const before = __state(), day = S.dayDate, ate = __kcal(), asked = __asked, at = document.activeElement, old = __hist(day);
   const title0 = open ? document.querySelector('#mbox h2')?.textContent.slice(0, 22) || '?' : 'main page';
   const due = _waiting.reduce((n, id) => { const f = getFoodById(id); return n + (f && !f.archived && !isExcluded(id) && id !== _asking ? f.cal : 0); }, 0);   // tapped, the planner still at it: counts if the day ends now
+  const key = k => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', {key: k, bubbles: true, cancelable: true}));
   const early = []; let said, press = false, dom = document.body.innerHTML;
   if (rnd() < (open ? .02 : .04)) {                                      // time goes by, also with a dialog open
     const h = pick([5, 24, 24, 24, 72]); localStorage.setItem('__off', +(localStorage.getItem('__off') || 0) + h * 36e5);
@@ -81,7 +82,13 @@ window.__step = async (rnd) => {
   } else if (!open && rnd() < .14) {                                     // straight to what is behind the menu
     const act = pick(['goals', 'goals', 'weight', 'weight', 'tabs', 'library', 'compare', 'presets', 'variety', 'sleep', 'skipdays', 'day', 'endday', 'resetday', 'resetweek']);
     said = 'menu, ' + act; ACT[act]();
-  } else if (open && rnd() < .06) { said = 'beside the dialog'; over.click(); }
+  } else if (open && rnd() < .06) { const esc = rnd() < .5; said = esc ? 'Escape' : 'beside the dialog'; if (esc) key('Escape'); else over.click(); if (_back) early.push('closed, and the focus not given back'); }
+  else if (!open && rnd() < .06) {                                       // a food by its name, as on the PC
+    const f = pick(allFoods().filter(f => !f.archived)), plain = f.name.trim(); key('Escape'); [...plain].forEach(key); said = 'typed ' + plain;
+    const at = document.activeElement, hit = getFoodById(at.dataset.food);
+    if (hit ? hit.name.trim().toLowerCase() !== plain.toLowerCase() : at.dataset.act !== 'fold') early.push(`typed ${plain}, found ${hit?.name || at.tagName}`);
+    key('Enter');
+  }
   else {
     const skip = '#lbtn-open2,#lbtn-new2,#lbtn-import,#lbtn-export,#lbtn-reauth2,#lbtn-unlink2,#pc-copy,#lib-banner *';
     const seen = [...(open ? document.getElementById('mbox') : document.body).querySelectorAll('button,input,select,textarea,[data-food]')]

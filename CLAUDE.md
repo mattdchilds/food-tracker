@@ -160,6 +160,10 @@ A day that ends (midnight, End the day, here or on the other device) while a tap
 Each window's waiting taps are in `lk('waiting')` too, for an app closed for good meanwhile: the next one opened takes them over (`takeWaiting`), on the day they were
 tapped. So change the list only through `keepWaiting()` and read it through `waiting()`, which drops what another window has taken: else a tap counts twice.
 
+**Keys, on the PC** (to-do c1a4): letters typed on the page go to the food of that name (`findFood`: the start of the name, else of its words, "chip bu"), Enter adds it, Escape lets go or closes a dialog.
+A food in a folded group marks the group's name; no such food, no mark. Nothing on the screen says so. While a dialog is open `#app` is `inert`, so Tab stays in the dialog and nothing behind it can take the focus; one opened by key gives it back.
+A card's `scroll-margin` keeps a found one clear of `#top`: a wide layout with another top has to set it anew.
+
 **To buy** (to-do e88a) is a second kind of put away, beside Archive: `f.archived` is `'shop'` (`toBuy(f)`), `true` for archived, so whatever
 hides an archived food hides it too. "Need to buy" in the food sheet puts it there; the button beside Eaten today, there only when the list
 holds something, opens it (`openToBuy`), and a food bought keeps its row until that closes. He marks a food when he has just eaten the last of it,

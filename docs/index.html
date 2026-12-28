@@ -180,6 +180,8 @@ body:has(#undo) #recompute-banner{bottom:calc(74px + env(safe-area-inset-bottom)
 #sort-sel{position:absolute;right:12px;top:0;z-index:1;width:auto;height:32px;font-size:13px;background:var(--surface);border:0;padding:0 8px}
 .cards{display:grid;gap:8px;padding:0 12px;grid-template-columns:repeat(auto-fill,minmax(154px,1fr))}
 .fc{position:relative;background:var(--surface);border-radius:var(--r);overflow:hidden;cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;display:flex;flex-direction:column;min-height:104px}
+.fc{scroll-margin:160px 0 60px} /* found by typing: clear of #top */
+.fc:focus-visible,#app .sec button:focus-visible{outline:3px solid #cfe1ff;outline-offset:1px}
 .fc .edge{height:4px}
 /* not worked out yet: stripes, so it reads as unknown and not as a colour on the scale */
 .edge.none{background:repeating-linear-gradient(90deg,var(--border) 0 5px,transparent 5px 10px)}
@@ -2917,7 +2919,7 @@ function valsHtml(f, goals, ranges){
 }
 function cardHtml(f, feas, goals, ranges, R){
   const s=servingsOf(f.id), skip=isExcluded(f.id), no=!S.trackingMode&&!skip&&feas[f.id]===false, id=esc(f.id);
-  return `<div class="fc${s?' in':''}${no?' no':''}${skip?' skip':''}" data-food="${id}">${edgeHtml(f,R)}<div class="a-in">
+  return `<div class="fc${s?' in':''}${no?' no':''}${skip?' skip':''}" data-food="${id}" tabindex="0">${edgeHtml(f,R)}<div class="a-in">
     <div class="t"><span class="fn"><span class="nm">${esc(f.name)}</span>${tempTag(f)}</span>${no?`<span class="push" data-push="${id}"></span>`:''}${s?`<span class="qty">${s}</span>`:''}</div>
     <div class="a-cl"><span class="a-c"><b>${num(f.cal)}</b> <small>cal</small></span>${
       isTemp(f)?`<button class="dots del" data-act="del" data-id="${id}" aria-label="Delete ${esc(f.name)}">🗑</button>`:''}<button class="dots" data-act="sheet" data-id="${id}" aria-label="All about ${esc(f.name)}">⋯</button></div>
@@ -3266,6 +3268,8 @@ function openToBuy(){
 // ═══════════════════════════════════════════════
 function dialogOpen(){ return !document.getElementById('overlay').classList.contains('h'); }
 let _typed=false; // something in the open dialog was changed by hand
+let _byKey=false; // the last press was on the keyboard
+let _back=null;   // what a dialog opened by key gives the focus back to
 function openModal(html, onSubmit){
   _typed=false;
   const box=document.getElementById('mbox'), over=document.getElementById('overlay');
@@ -3273,6 +3277,7 @@ function openModal(html, onSubmit){
   const title=()=>box.querySelector('h2')?.textContent, was=dialogOpen()?title():null, at=box.scrollTop;
   box.innerHTML=html;
   over.classList.remove('h');
+  if(!was){ _back=_byKey?document.activeElement:null; document.getElementById('app').inert=true; } // Tab stays in the dialog
   box.scrollTop=title()===was?at:0;
   if(onSubmit){
     const form=box.querySelector('form');
@@ -3283,6 +3288,8 @@ function openModal(html, onSubmit){
 // settleSteps() holds still while a dialog is open: the render lets it go on
 function closeModal(){
   document.getElementById('overlay').classList.add('h');
+  document.getElementById('app').inert=false;
+  _back?.focus({preventScroll:true}); _back=null;
   if(_asking){ keepWaiting(waiting().filter(id=>id!==_asking)); _asking=null; } // no to a food is no to its other taps too
   cancelFewest(); setTimeout(render);
 }
@@ -3713,7 +3720,7 @@ function openCompare(){
 function renderCompare(){
   const q=_cmpQueue, one=q.length===1, goals=goalsOn().filter(g=>g.type!=='range'), ranges=perCalRanges(allFoods(),goals);
   // The card of the food list, its numbers one under the other so that two cards read across
-  const cards=q.slice(0,2).map(f=>`<div class="fc" data-cid="${esc(f.id)}">${edgeHtml(f)}<span class="fn">${esc(f.name)}${tempTag(f)}</span><span class="a-c"><b>${num(f.cal)}</b> <small>cal</small></span>${valsHtml(f,goals,ranges)}</div>`).join('');
+  const cards=q.slice(0,2).map(f=>`<div class="fc" data-cid="${esc(f.id)}"${one?'':' tabindex="0"'}>${edgeHtml(f)}<span class="fn">${esc(f.name)}${tempTag(f)}</span><span class="a-c"><b>${num(f.cal)}</b> <small>cal</small></span>${valsHtml(f,goals,ranges)}</div>`).join('');
   openModal(`<h2>Compare foods</h2>
     <p class="say">${one?'Your pick.':`Tap the one you would rather eat. ${q.length} left.`}</p>
     <div class="cmp${one?' one':''}">${cards}</div>
@@ -4180,6 +4187,35 @@ document.addEventListener('click',ev=>{
 // A long press on the phone, a right click on the PC
 document.addEventListener('contextmenu',ev=>{
   const f=ev.target.closest('[data-food]'); if(f){ ev.preventDefault(); openFoodSheet(f.dataset.food); }
+});
+// On the PC: Escape closes a dialog; typing on the page goes to the food with that name, Enter adds it.
+let _find='', _findAt=0;
+function findFood(text){
+  const plain=t=>t.normalize('NFD').replace(/[\u0300-\u036f'’]/g,'').toLowerCase(), q=plain(text), parts=q.split(' ').filter(Boolean);
+  const rank=f=>{ const n=plain(f.name), words=' '+n.replace(/[^\p{L}\p{N}]+/gu,' ');
+    return n===q?0:n.startsWith(q)?1:parts.every(p=>words.includes(' '+p))?2:parts.every(p=>n.includes(p))?3:4; };
+  // as they stand on the page; one in a folded group is behind the group's name
+  const order=[...document.querySelectorAll('#foods [data-food]')].map(e=>e.dataset.food), place=f=>order.includes(f.id)?order.indexOf(f.id):order.length;
+  const hit=allFoods().filter(f=>!f.archived).map(f=>[rank(f),place(f),f]).filter(([r])=>r<4).sort((a,b)=>a[0]-b[0]||a[1]-b[1])[0]?.[2];
+  const at=hit&&(document.querySelector(`#foods [data-food="${CSS.escape(hit.id)}"]`)||document.querySelector(`#foods [data-act=fold][data-id="${CSS.escape(getFoodCategory(hit))}"]`));
+  if(!at){ document.activeElement.blur(); return; } // no such food: nothing is marked
+  at.focus({preventScroll:true}); at.scrollIntoView({block:'nearest'});
+}
+document.addEventListener('pointerdown',()=>{ _byKey=false; },true);
+document.addEventListener('keydown',ev=>{
+  const wasKey=_byKey, k=ev.key, el=ev.target; _byKey=true;
+  if(ev.isComposing||ev.ctrlKey||ev.metaKey||ev.altKey) return;
+  if(k==='Escape'){ _find=''; if(dialogOpen()) closeModal(); else document.activeElement.blur(); return; }
+  if(k==='Enter'&&el.matches('.fc')){ _find=''; if(!ev.repeat) el.click(); return; } // Compare's cards too
+  // A sort order picked with the mouse is done with: the next letter is a food's, not another order's
+  if(dialogOpen()||el.matches('input,select')&&!(el.id==='sort-sel'&&!wasKey)) return;
+  if(k==='Enter'){ _find=''; return; }
+  if(ev.timeStamp-_findAt>1500) _find='';
+  if(k==='Backspace'&&_find) _find=_find.slice(0,-1);
+  else if(k.length===1&&(k!==' '||_find)) _find+=k;
+  else return;
+  ev.preventDefault(); _findAt=ev.timeStamp;
+  if(_find) findFood(_find);
 });
 document.getElementById('sort-sel').addEventListener('change', ev=>{
   S.sort = ev.target.value;

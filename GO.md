@@ -24,8 +24,8 @@ What waits on your eyes or a decision. Delete an entry once answered.
 **Fixed:** one app, one file: the phone keeps its one column (his choice, 4f30), the wide look is for wide windows only. Opened from Home, in the same tab.
 **Steps**
 - The look he picks, on a window from some 1,100 pixels. Waits: which of the three (asked 2026-12-27). Proof: 1600 x 900 and 1100 wide with his foods, `press-check` at that size too, the phone pixel for pixel as before.
-- Mouse and keys: Escape closes a dialog, typing finds a food. Proof: a hidden browser, by keys only.
 **Done**
+- 2026-12-27: by keys. Typing goes to the food of that name, Enter adds it, Escape closes a dialog or lets go, Tab stays in the dialog. The same whichever look he picks; its `scroll-margin` on the cards needs a look then.
 - 2026-12-27: the same day, foods, goals and weigh-ins on every device with "Same on phone and PC" on. Works once he has ticked it on the PC (For Matthew).
 - 2026-12-27: three pictures with his foods, `I:/go/data/shown/meals-desktop-20261227/` (`mock.py` there draws them over the real page: a start for the CSS).
 
@@ -62,6 +62,13 @@ Candidate free-time work, one line each.
 ## Done and dead ends
 
 Newest first: date, item, what came of it.
+
+- **2026-12-27, to-do c1a4, its step by keys** (the look waits on him, this did not). On the PC: type a food's name anywhere on the page and its card is marked and in view ("oatm", or "chip bu" for Chipotle Chicken Burrito); Enter adds it, or asks with its +N; the menu key opens its page.
+  Escape closes any dialog. Before, Escape did nothing, Tab went on through the page behind a dialog, and no card could be reached without a mouse. A sort order picked with the mouse no longer takes the letters typed next. Compare goes by keys too. Nothing new stands on the screen.
+  Proof: hidden Chromium, 1600 x 900, his foods, by keys: all 34 foods found by name and in view, one that does not fit asked, refused and loosened, a folded group, ten dialogs closed, 40 Tabs, a held Enter counts once.
+  Phone, 412 x 840: seven pictures after taps beside the version before: five the same; two only scrolled 50 px differently by the test tool, which heeds the new margin. A real finger at a card half out of view scrolls the same on both, and leaves no ring.
+  `press-check` types foods and presses Escape now: seeds 301 and 302, 1,121 presses; `plan-check` 95, `days-check` 141, `ai-check` 12, `pc-copy/check.py` 73, `names-check`, `body-sim`, `solver-check` clean. `CACHE_VERSION` v80. Not seen on his PC.
+  `both-check.py` seed 45 stopped on a fault of its own: it chose from a list that held a temporary food of the day before. Mended; seeds 45 and 46 clean.
 
 - **2026-12-27, free time: a tap no longer gets lost when the app is closed right after it** (top of the Menu; made to happen, mended). While the planner checks, a tap was only in memory: swiped away or stopped by the phone, it was gone without a word.
   It is kept in the browser now. Opened again that day it waits on and is then taken as a fresh tap (so it may ask to loosen); opened on a later day it counts on the day it was tapped, unasked, as when a day ends. With two windows it counts once: who takes it over removes it, the other one looks first.
