@@ -7,7 +7,10 @@ Every go reads most of this. Past ten entries, fold the oldest into **In short**
 
 What waits on your eyes or a decision. Delete an entry once answered.
 
-- **Two foods you use have no fiber, saturated fat or sodium yet, so the day counts them as 0.** Seen in the copy of Dec 28. Tell the assistant "fill in what is missing" and look over its numbers, one minute. Only you can, it runs on your key.
+- **A burrito you use has no fiber, saturated fat or sodium yet, so the day counts them as 0.** The Casa Mamita one, in the copy of Dec 28; two foods to buy have the same gap. Tell the assistant "fill in what is missing" and look over its numbers, one minute. Only you can, it runs on your key.
+- **Four small things that can surprise you, mended?** 1. A number a food does not have yet shows as "–", not as a 0 in green or red. 2. The assistant names the foods it changed, and its hints are two lines, not five.
+  3. The phone's Back button closes the open dialog, today it leaves the app. 4. Import asks before it replaces all your foods and goals (today one wrong file does it at once), and Reset the day says that temporary foods go too.
+  3 and 4 have no picture. `I:/go/data/shown/meals-design-20261228/`. Yes, or which ones.
 
 ## Projects
 
@@ -18,22 +21,16 @@ None now.
 Candidate free-time work, one line each.
 
 - **A photo already on the phone cannot be sent to the assistant.** By design, 2026-12-28: the camera button opens the camera only, so a screenshot of a menu stays out (the PC takes any picture). A long press, or Android's own choice between both: he would see it, a proposal.
-- **A food without a number for a goal shows 0, like a real 0.** Seen in the copy of Dec 25: 2 foods in use and 35 put away have none for fiber, saturated fat and sodium, and come back as free of salt when restored.
-  A "–" on the card and in Edit instead (`hasMetric` knows): he would see it, a proposal.
-- **A new goal makes every food stop fitting at first.** Seen 2026-12-28 with 3,400 mg of potassium at least: all foods count as 0 of it, so every card is dim with +17, and nothing says why. A line that the foods have no numbers for it yet, and that the assistant can fill them in: he would see it, a proposal.
+- **A new goal makes every food stop fitting at first.** Seen 2026-12-28 with 3,400 mg of potassium at least: all foods count as 0 of it, so every card is dim with +17, and nothing says why (with the dashes that wait under For Matthew, 1, the cards at least show it). A line that the foods have no numbers for it yet, and that the assistant can fill them in: he would see it, a proposal.
 - **White words on the blue buttons are a little faint.** Measured 2026-12-28: a contrast of 3.2, and 4.5 is what small text wants (Save, Log, Send). A darker blue behind them: he would see it, a proposal.
-- **The assistant's Setup explains itself at too great length.** Seen 2026-12-28: five lines, with names out of the code (web_search). Two short sentences would do: a proposal.
 - **The list of orders above the foods is small for a finger.** Measured 2026-12-28: 32 pixels high, and just under it a miss adds a food. Taller, it moves the first cards down: a proposal.
 - **The assistant's answers can show raw signs and long web addresses.** Read in the code, 2026-12-28: they are put up as plain text, so a word in bold comes with its stars, a source with its whole address. Not seen, no real answer was tried. He would see it: a proposal.
 - **A sodium limit of 0 is loosened one milligram at a time.** Seen 2026-12-28: a card then says +748, and calories, protein and fiber give way instead (a step is a tenth of the goal, and of 0 that is 1). Nobody eats no sodium, so rare; a step fit for the unit would do it. He would see it, a proposal.
 - **After more than a year without a weigh-in, the next one starts the weight estimate over.** By the rule, 2026-12-28: the year counts back from the last weigh-in, so a new one after such a gap stands alone and the burn is the formula's again. Cannot happen before 2028.
 - **A last tap may reach the PC only later, once the data grows.** Measured 2026-12-27: with a made-up year of weigh-ins and days a save is 55 KB. Above 60 (`syncPc`, `keepalive`) the browser may drop one still on its way when the app closes, and it goes at the next opening.
   Nothing is lost. Sending only what changed, or the past days in fewer letters, would keep it small; the server has to follow. Not before he is near it (31 KB on 2026-12-25, before the past days were in it).
-- **The assistant does not say which foods it changed.** Read in the code, 2026-12-28: the chat says "Updated 1 food", without its name. The name in that line: he would see it, a proposal.
 - **Saving a food that was deleted elsewhere meanwhile says nothing.** Read in the code, 2026-12-27: what was typed is lost without a word (`patchFood` finds no food). A word, or the food back: he would see it, a proposal.
-- **Import replaces all foods and goals without asking first.** Read in the code, 2026-12-25: a wrong pick (an old export) takes the place of what is there, with no way back in the app. A question first, or Undo: he would see it, a proposal.
 - **The foods that still fit are scattered down the page.** Seen 2026-12-25 with three foods eaten: 6 of 33 fit, over three and a half screens. A sort "Fits first" would gather them, but must not move cards under his finger after each tap: a proposal.
-- Proposal: the phone's Back button closes an open dialog. Today it leaves the app, whatever is open (`openModal` pushing a history entry, `popstate` closing; look first at Chrome's `CloseWatcher`, made for this).
 - Proposal: Edit opened from Library and backup goes back to that list on Save, not to the food page, for going through many foods.
 - Proposal: a Keep button in ✎ Edit of a temporary food, to make it permanent. Today it has to be typed in again.
 - Proposal: a launch without the permission for the linked library file (PC) says so only in Library and backup, also when foods change after it. A banner at the first
@@ -45,15 +42,19 @@ Candidate free-time work, one line each.
 - **"New foods start at" in a goal also changes old foods without a number.** Read in the code, 2026-12-28: `getMetric` falls back to it for every food that has none of its own. Other words, or old foods left alone: he would see it, a proposal.
 - A chart or line in ⚖ Weight for calories logged per day against the target, from `body.days`: the data is already kept.
 - The estimator ignores today's food until the day finalizes; a weigh-in taken the morning after a big untracked day reads as scale noise. Looked at with his real days on 2026-12-28: nothing odd, but four weigh-ins are too few to judge it by.
-- **The assistant's first words offer "tag my library" while variety is off**, where it can do nothing (read in the code, 2026-12-25). Show that sentence only when variety is on: he would see a line less, a proposal.
 - Seen 2026-12-24: when two sets of goals cost equally few steps, the app takes the first it finds. Which goals he would rather loosen (sodium or protein, say) is his to say: a proposal.
 
-- **Reset the day also deletes temporary foods, without saying so.** It asks "Clear all eaten foods for today?" and takes the temporary foods and the exercise along (read in the code). He would notice a change: a proposal.
 - Proposal: Save in Weight says nothing when it is done: the dialog stays open and, with nothing changed, looks exactly the same (2026-12-24, `press-check` seed 31). Close it like the other dialogs, or a mark on the button.
 
 ## Done and dead ends
 
 Newest first: date, item, what came of it. Older than these: **In short**, below.
+
+- **2026-12-28, Check, design: the ideas on the Menu, built for him to judge.** Seven lines of the Menu that never got a question are now one entry under For Matthew, four changes in one patch, nothing of it live.
+  **When he says yes:** `git apply --ignore-whitespace` the `change.patch` in `I:/go/data/shown/meals-design-20261228/` (made on v109, it changes `ai-check` and `names-check` too), `CACHE_VERSION`, all checks, and a line in `CLAUDE.md` (Dialogs) that Back closes through `CloseWatcher`.
+  Tried on the patched copy in a hidden browser with his foods: dashes on card, food page and Edit; Save untouched keeps the gap, a typed 0 is a 0; a refused Import leaves all 48 foods, where v109 went to 2 at once. Back was played as Chrome's close request on the PC (Escape, with the app's own key handling shut out): five dialogs closed by one press, none on v109.
+  On that copy, clean: `press-check` 581 and 582 `--wide`, `plan-check` 611, `ai-check` 53, 54, 56, `file-check`, `names-check`. Not covered: the Back button of a real phone, the first thing to try there.
+  **`ai-check` could fail by itself, mended:** two windows saving within some 20 ms of each other lose one of the two saves (v109 too: 15 of 148 at 20 ms, none of 72 at 100), as Chrome tells one window late of another's. No hand is that quick; the check waits 100 ms there now. 55 clean on v109.
 
 - **2026-12-28, free time, design: larger letters on the phone** (never looked at before). 15 screens and dialogs with his foods, all text at 130 and 150% on his size (412 wide), 130% at 360 wide, 115% at 343 wide. **Nothing to mend:** no button is out of reach, nothing slides sideways, no number is cut off on the main page.
   What gives: at 150% (or 130% on a narrow screen) "Add to today" is 5 pixels wider than its button, the calories in the Skip tracking calendar touch each other, short goal names on the cards end in dots, the date in Weight loses its last digits.
@@ -122,17 +123,9 @@ Newest first: date, item, what came of it. Older than these: **In short**, below
   All checks once, clean: `press-check` 511 and 512 `--wide`, `plan-check` 541, `days-check` 341, `ai-check` 39, `open-check`, `file-check`, `pc-copy/check.py` 341, `both-check` 231, `names-check`, `body-sim`, `solver-check`.
   Not covered: his phone.
 
-- **2026-12-28, free time, bug: the assistant changed a food that was not meant** (off the Menu). A name it gave that no food has was taken for the only food it is a part of.
-  So with Coffee archived, "Coffee" wrote its numbers over Iced coffee; after midnight, yesterday's temporary Chili over Chili con carne. The chat said "Updated 1 food", nothing more.
-  Now only the whole name changes a food. The names it is a part of go back to the assistant, to choose from or to ask; the chat says "skipped: Coffee".
-  Proof: both cases played in a hidden browser, v101 wrong, v102 right. `ai-check` sends parts of names now: 37 and 38 find it on v101, clean on v102. `CACHE_VERSION` v102.
-  The rest once, clean: `press-check` 501 and 502 `--wide`, `plan-check` 531, `days-check` 331, `file-check`, `pc-copy/check.py` 331, `both-check` 221, `names-check`, `body-sim`, `solver-check`.
-  `open-check` timed out on 2 of 26 beside two other checks on a full PC (CPU 90%), all 26 right when run alone: run it by itself.
-  Not covered: the real assistant (a stand-in here), so whether it then picks the right name or asks.
-
 ## In short
 
-What the entries before those say that still counts. The whole story: `git show 073bc19:GO.md`. The quick second press and the day counted twice (v85): `git show ed0d279:GO.md`; old once more after an update (v86): `git show b390124:GO.md`; no copy from the phone since Dec 25, neither the PC's fault nor the app's (v87): `git show 779b5e5:GO.md`; the year of the weight estimate (v88): `git show ef845e8:GO.md`; Weight and the styles tidied (v89): `git show 4132b02:GO.md`; the food form that refused what the assistant had given (v90): `git show b02a892:GO.md`; an import that wiped what another window had saved (v91): `git show 49d77ce:GO.md`; the screens never looked at and the press under the ⋯ (v92): `git show 7b6580f:GO.md`; two browsers on one library file (v93): `git show d9013f2:GO.md`; Compare while only tracking, a food put away on one device and eaten on the other (v94): `git show 867c235:GO.md`; the planner with more foods (v95): `git show 732db96:GO.md`; days with cost and variety on, played with made-up families and prices only (v96): `git show 451a887:GO.md`; the app blank on a weak signal, and `open-check` (v97): `git show 8bef574:GO.md`; the assistant stuck on a stalled connection (v98): `git show b1cb444:GO.md`; a goal by weight or calories set to 0 (v99): `git show 1a9903f:GO.md`; goals typed into the dialog, small ones loosened by a tenth (v100): `git show f822c86:GO.md`; dialogs slowed by switching the page behind them off (v101): `git show 07d26cc:GO.md`. How things work is in `CLAUDE.md`.
+What the entries before those say that still counts. The whole story: `git show 073bc19:GO.md`. The quick second press and the day counted twice (v85): `git show ed0d279:GO.md`; old once more after an update (v86): `git show b390124:GO.md`; no copy from the phone since Dec 25, neither the PC's fault nor the app's (v87): `git show 779b5e5:GO.md`; the year of the weight estimate (v88): `git show ef845e8:GO.md`; Weight and the styles tidied (v89): `git show 4132b02:GO.md`; the food form that refused what the assistant had given (v90): `git show b02a892:GO.md`; an import that wiped what another window had saved (v91): `git show 49d77ce:GO.md`; the screens never looked at and the press under the ⋯ (v92): `git show 7b6580f:GO.md`; two browsers on one library file (v93): `git show d9013f2:GO.md`; Compare while only tracking, a food put away on one device and eaten on the other (v94): `git show 867c235:GO.md`; the planner with more foods (v95): `git show 732db96:GO.md`; days with cost and variety on, played with made-up families and prices only (v96): `git show 451a887:GO.md`; the app blank on a weak signal, and `open-check` (v97): `git show 8bef574:GO.md`; the assistant stuck on a stalled connection (v98): `git show b1cb444:GO.md`; a goal by weight or calories set to 0 (v99): `git show 1a9903f:GO.md`; goals typed into the dialog, small ones loosened by a tenth (v100): `git show f822c86:GO.md`; dialogs slowed by switching the page behind them off (v101): `git show 07d26cc:GO.md`; the assistant changing Iced coffee when told Coffee (v102; and run `open-check` by itself, it timed out beside two others): `git show 50254c7:GO.md`. How things work is in `CLAUDE.md`.
 
 **What Matthew settled**
 - The look: one page (4f30); cards and table on the PC "as different screens" (c1a4); the shorter menu, exercise first, last tapped first, "Add to today" (15a5, c36d).
@@ -140,7 +133,7 @@ What the entries before those say that still counts. The whole story: `git show 
 - The sleep snack is 200, counts on yesterday and is a loss, never taken back (ba96). A day can be skipped, afterwards too (8ce8, 483e). Pace is a number he types, 0 to 2 lb a week (4d7a). The first automatic target looked good to him (ad09).
 - Temporary foods go in one tap (5ca8); To buy stands beside Archive (e88a); health of .20 and under is red (9acd). To-dos are on the Go page, not in this app (3d67).
 
-**Last checks of each kind:** bugs, security 12-28; speed 12-27, 12-28 (the planner with more foods; taps, dialogs, opening); stranger 12-27; design 12-25 (daily screens), 12-28 (the rest; long names, small and wide screens, larger letters); simplify 12-24 (planner), 12-25 (dialogs, assistant, saving), 12-28 (Weight, the styles): all of the app once.
+**Last checks of each kind:** bugs, security 12-28; speed 12-27, 12-28 (the planner with more foods; taps, dialogs, opening); stranger 12-27; design 12-25 (daily screens), 12-28 (the rest; long names, small and wide screens, larger letters; the Menu's ideas put to him); simplify 12-24 (planner), 12-25 (dialogs, assistant, saving), 12-28 (Weight, the styles): all of the app once.
 
 **Never looked at, or not tried**
 - His phone: nothing here was seen or measured on it. Nor the real assistant (always a stand-in) and what a web page it reads could talk it into (at worst wrong numbers on his foods).

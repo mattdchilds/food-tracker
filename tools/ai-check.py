@@ -196,9 +196,11 @@ def main():
                     elif what == 'setup':
                         what, anew = setup(), True
                     elif what == 'window':
+                        pg.wait_for_timeout(100)                            # Chrome tells one window of another's save some 20 ms late: closer than a hand can come
                         srv.n += 1
                         kept['Other %d' % srv.n] = [111, 7]
                         other.evaluate("""n => { rolloverIfNeeded(); S.custom.push({id: 'o' + n, name: 'Other ' + n, cal: 111, maxServings: 2, category: 'meals', extras: {pro: 7}}); saveState(); }""", srv.n)
+                        pg.wait_for_timeout(100)
                     elif what == 'day':
                         pg.evaluate("localStorage.setItem('__off', +(localStorage.getItem('__off') || 0) + 864e5)")
                     elif what == 'new chat':                                # no answer comes any more: the way out of a stalled one
