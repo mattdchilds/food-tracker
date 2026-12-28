@@ -1319,7 +1319,7 @@ function takeDoc(doc, mine, got){
   const {date,...day}=doc.day;
   if(date!==S.dayDate||!same(doc,{...asOf(mine,date),at:undefined})){
     if(date>todayStr()) LS.set(lk('dayShift'),{from:localDateStr(new Date()), to:date}); // the day was ended on the other device
-    if(date!==S.dayDate){ LS.del(dayKeyFor(S.dayDate)); _waiting=[]; }
+    if(date!==S.dayDate){ LS.del(dayKeyFor(S.dayDate)); keepWaiting([]); }
     for(const [k,v] of Object.entries({goals:doc.goals, overrides:doc.overrides||{}, custom:doc.custom, exPresets:doc.exercisePresets, categories:doc.categories, body:doc.body, hist:doc.hist})) LS.set(lk(k),v);
     if(doc.weekReset) LS.set(lk('week_reset'),doc.weekReset);
     LS.set(dayKeyFor(date),day);
@@ -1390,6 +1390,7 @@ function importLibraryJSON(){
 }
 
 function loadState(){
+  const opened = !S.dayDate; // the app was just opened
   _mark = LS.get(lk('mark'), null);
   // Library: goals + overrides + custom from localStorage (fast sync load; may be overridden by file)
   const saved = LS.get(lk('goals'), null);
@@ -1404,6 +1405,7 @@ function loadState(){
   // Daily state stays in localStorage (ephemeral)
   loadDayState();
   HIST = LS.get(lk('hist'), {}) || {};
+  if(opened) takeWaiting();
   _histDay = null; _trailCache = null;
   ensureHistory();   // finalize any past day keys into HIST
   loadPrecomp();
@@ -3110,22 +3112,56 @@ function forceAddServing(id){
 // taken as a fresh tap once the day before it has settled, so one that no longer
 // fits asks like any other. render() calls nextTap().
 let _waiting=[];
+// Kept in the browser too, under this window's name, for an app that is closed meanwhile: the next
+// one opened takes them over (takeWaiting). One still open then finds its own gone, and leaves them to it.
+const _window=Date.now()+'-'+Math.random();
+let _waitingKept=false;
+function keepWaiting(ids){
+  const all=LS.get(lk('waiting'),{});
+  _waiting=ids;
+  if(ids.length) all[_window]={date:S.dayDate,ids}; else if(all[_window]) delete all[_window]; else return;
+  _waitingKept=LS.set(lk('waiting'),all)&&ids.length>0;
+  _unsaved.delete(lk('waiting')); // no room: this window still has them
+}
+function waiting(){
+  if(_waitingKept&&!LS.get(lk('waiting'),{})[_window]){ _waiting=[]; _waitingKept=false; }
+  return _waiting;
+}
+// The app is opened: what was tapped today waits on, what was tapped on a day before counts there
+function takeWaiting(){
+  const all=LS.get(lk('waiting'),{}), today=[];
+  if(!Object.keys(all).length) return;
+  for(const [w,{date,ids}] of Object.entries(all)){
+    if(date>=S.dayDate) today.push(...ids);
+    else{
+      const day=LS.get(dayKeyFor(date),null)||{servings:{},calGoal:HIST[date]?.calGoal||dayState().calGoal};
+      const foods=[...allFoods(),...(day.temp||HIST[date]?.temp||[])].filter(f=>!f.archived);
+      for(const id of ids) if(!day.excluded?.[id]&&foods.some(f=>f.id===id)) day.servings[id]=(day.servings[id]||0)+1;
+      if(!LS.set(dayKeyFor(date),day)) continue; // no room: next time
+    }
+    delete all[w];
+  }
+  LS.set(lk('waiting'),all);
+  keepWaiting(today);
+}
 function nextTap(){
-  while(_waiting.length&&!allFoods().some(f=>f.id===_waiting[0]&&!f.archived)) _waiting.shift(); // deleted or put away meanwhile
-  if(!_waiting.length||_computing||_incComputing||dialogOpen()) return;
+  let ids=waiting();
+  while(ids.length&&!allFoods().some(f=>f.id===ids[0]&&!f.archived)) keepWaiting(ids=ids.slice(1)); // deleted or put away meanwhile
+  if(!ids.length||_computing||_incComputing||dialogOpen()) return;
   if(_fewest&&S.incFeas?.canFinish===false) return; // settleSteps() is at it, and renders when done
-  tapFood(_waiting.shift());
+  keepWaiting(ids.slice(1));
+  tapFood(ids[0]);
 }
 // The day is over before the planner could say: what was tapped counts on the day it was tapped.
 // Not what a dialog still asks about.
 function countWaiting(){
-  for(const id of _waiting) if(id!==_asking&&!isExcluded(id)&&allFoods().some(f=>f.id===id&&!f.archived)) S.servings[id]=servingsOf(id)+1;
-  _waiting=[];
+  for(const id of waiting()) if(id!==_asking&&!isExcluded(id)&&allFoods().some(f=>f.id===id&&!f.archived)) S.servings[id]=servingsOf(id)+1;
+  keepWaiting([]);
 }
 function addServing(id){
   // Until the exact answer is in, a card goes by the rough estimate, which lets in too much: the
   // first food of the day waits too, or it would loosen goals without asking.
-  if(!S.trackingMode&&(_computing||_incComputing)){ _waiting.push(id); render(); return; }
+  if(!S.trackingMode&&(_computing||_incComputing)){ keepWaiting([...waiting(),id]); render(); return; }
   forceAddServing(id);
 }
 function removeServing(id){
@@ -3247,7 +3283,7 @@ function openModal(html, onSubmit){
 // settleSteps() holds still while a dialog is open: the render lets it go on
 function closeModal(){
   document.getElementById('overlay').classList.add('h');
-  if(_asking){ _waiting=_waiting.filter(id=>id!==_asking); _asking=null; } // no to a food is no to its other taps too
+  if(_asking){ keepWaiting(waiting().filter(id=>id!==_asking)); _asking=null; } // no to a food is no to its other taps too
   cancelFewest(); setTimeout(render);
 }
 // The day changed, or another window saved, under an open dialog (the phone was put away with
@@ -3759,7 +3795,7 @@ function endDayNow(){
 // ── Reset Day ─────────────────────────────────
 function resetDay(){
   if(!confirm('Clear all eaten foods for today?')) return;
-  S.servings={}; S.exCals=0; S.temp=[]; S.excluded={}; S.trackingMode=S.skipDay=false; S.relaxSteps={}; _waiting=[];
+  S.servings={}; S.exCals=0; S.temp=[]; S.excluded={}; S.trackingMode=S.skipDay=false; S.relaxSteps={}; keepWaiting([]);
   document.getElementById('ex-input').value='';
   dayChanged();
 }

@@ -66,6 +66,8 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as data, sync_playw
     port = srv.server_address[1]
     threading.Thread(target=srv.serve_forever, args=(.05,), daemon=True).start()
     html = open(sys.argv[3] if len(sys.argv) > 3 else os.path.join(HERE, '..', '..', 'docs', 'index.html'), encoding='utf-8').read()
+    assert html.count('\nloadState();\n') == 1
+    html = html.replace('\nloadState();\n', '\n' + BOOK + '\nloadState();\n')     # from the first moment: a tap left waiting may count at once
     b = p.chromium.launch()
     nets, dev, sent = ['on', 'on'], [], [0]
 
@@ -92,7 +94,7 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as data, sync_playw
         pg = c.new_page()
         pg.on('pageerror', lambda e, i=i: fault('error on %d: %s' % (i, str(e)[:200])))
         pg.on('dialog', lambda d: d.accept())
-        pg.goto(URL); pg.evaluate(PAGE); pg.evaluate(BOOK)
+        pg.goto(URL); pg.evaluate(PAGE)
         dev.append(pg)
     lib = json.load(open(COPY, encoding='utf-8')) if os.path.exists(COPY) else dev[0].evaluate('libraryData()')
 
@@ -106,6 +108,10 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as data, sync_playw
                 did['rounds to rest %d' % t] += 1
                 return True
         fault('the two never come to rest')
+    def close(i):
+        n = dev[i].evaluate("() => { sendPcCopy(); return _waiting.length; }")
+        trail.append('%d closed and opened, %d taps waiting' % (i, n)); did['reload'] += 1; did['closed under a waiting tap'] += n > 0
+        dev[i].reload(); dev[i].evaluate(PAGE)
     for pg in dev: pg.evaluate('() => setPcCopy(true)')
     start = time.time()
     while time.time() - start < secs:
@@ -139,7 +145,8 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as data, sync_playw
                     taps[i] += 1
                     pg.evaluate("id => document.querySelector(`[data-food='${CSS.escape(id)}']`).click()", c['id'])
                     did['taps'] += 1
-                    if rng.random() < .5: pg.evaluate('__settle()')
+                    if rng.random() < .25: close(i)
+                    elif rng.random() < .5: pg.evaluate('__settle()')
                 elif r < .6:
                     n = pg.evaluate("""() => { const a = document.getElementById('btn-relax-add'); if (!dialogOpen() || !a || a.disabled) return false; a.click(); return true; }""")
                     if n: trail.append('%d loosens and adds' % i); did['loosened'] += 1
@@ -175,9 +182,7 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as data, sync_playw
                     trail.append('%d ends the day' % i); did['ended'] += 1
                     pg.evaluate("() => endDayNow()")
                 elif r < .91:
-                    trail.append('%d closed and opened' % i); did['reload'] += 1
-                    pg.evaluate("() => { const lost = _waiting.length; _waiting = []; __book.asked += lost; localStorage.setItem('test-book', JSON.stringify(__book)); sendPcCopy(); }")
-                    pg.reload(); pg.evaluate(PAGE); pg.evaluate(BOOK)
+                    close(i)
                 elif r < .96:
                     nets[i] = rng.choice(['on', 'off', 'deaf']); trail.append('%d %s' % (i, nets[i]))
                 else:

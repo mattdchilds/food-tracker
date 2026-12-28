@@ -157,6 +157,8 @@ a phone has none. A dialog can stay open for days (the phone is put away with it
 A tap made while the exact check or the plans of an empty day are worked out (the first food too: the rough estimate lets in too much) is kept in `_waiting`, named in the banner, and taken as a fresh tap when the check is done (`nextTap`);
 Cancel in the loosen dialog (`_asking`) drops that food's other waiting taps, and a food deleted or archived meanwhile is passed over.
 A day that ends (midnight, End the day, here or on the other device) while a tap still waits counts it on that day, unasked (`countWaiting`).
+Each window's waiting taps are in `lk('waiting')` too, for an app closed for good meanwhile: the next one opened takes them over (`takeWaiting`), on the day they were
+tapped. So change the list only through `keepWaiting()` and read it through `waiting()`, which drops what another window has taken: else a tap counts twice.
 
 **To buy** (to-do e88a) is a second kind of put away, beside Archive: `f.archived` is `'shop'` (`toBuy(f)`), `true` for archived, so whatever
 hides an archived food hides it too. "Need to buy" in the food sheet puts it there; the button beside Eaten today, there only when the list

@@ -116,6 +116,37 @@ def still_waiting(phone):
              [[pg.evaluate(ate, day), pg.evaluate("() => [servingsOf('c1'), _waiting.length]")] for pg in (p, q)], [[was + 1, [0, 0]]] * 2)
 
 
+def closed_waiting(phone):
+    """The app closed for good while a tap still waits: it waits on when opened that day, counts on its own day when opened later, and once with two windows."""
+    p = phone()
+    tap, now = "() => { tapFood('c1'); return S.dayDate; }", "() => [servingsOf('c1'), _waiting.length]"
+    p.evaluate(FILL)
+    p.evaluate("() => forceAddServing('c1')")
+    p.evaluate(tap)
+    day = p.evaluate(tap)
+    p.reload()
+    same('closed while two taps wait, opened again: they wait on', p.evaluate(now), [1, 2])
+    p.reload()
+    p.evaluate("() => { toggleExclude('c1'); countWaiting(); toggleExclude('c1'); }")
+    p.reload()
+    same('  dropped, closed, opened: they do not come back', p.evaluate(now), [1, 0])
+    p.evaluate(tap)
+    w = p.context.new_page()
+    w.goto(p.url)
+    same('a second window opened while a tap waits: it waits there', [w.evaluate(now), p.evaluate("() => { countWaiting(); return [servingsOf('c1'), _waiting.length]; }")], [[1, 1], [1, 0]])
+    w.evaluate("() => { countWaiting(); dayChanged(); }")
+    p.evaluate("() => render()")
+    same('  and counts once', [w.evaluate(now), p.evaluate(now)], [[2, 0]] * 2)
+    w.close()
+    p.evaluate(tap)
+    p.evaluate("() => daysOn(1)")
+    p.reload()
+    same('closed while a tap waits, opened the next day: it counts on its own day', p.evaluate("d => [HIST[d]?.servings.c1, S.dayDate > d, servingsOf('c1'), _waiting.length]", day), [3, True, 0, 0])
+    p.evaluate("() => { tapFood('c1'); LS.del(dayKeyFor(S.dayDate)); daysOn(2); }")
+    p.reload()
+    same('  also when it was the first food of that day', p.evaluate("d => { const r = HIST[addDays(d, 1)]; return [r?.servings.c1, r?.calGoal > 0, servingsOf('c1')]; }", day), [1, True, 0])
+
+
 def together(phone, up, down, data):
     """Three devices, each with a book of its own taps by date and food; now and then one is out of reach, unheard, closed, or a day on."""
     seed = int(sys.argv[1]) if len(sys.argv) > 1 else 1
@@ -389,6 +420,7 @@ def main():
         back('  and still a wiped phone gets its foods back')
         slow_and_full(phone, back)
         still_waiting(phone)
+        closed_waiting(phone)
         together(phone, up, down, data)
         print('%d wrong' % wrong)
         sys.stdout.flush()

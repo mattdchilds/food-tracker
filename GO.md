@@ -33,8 +33,6 @@ What waits on your eyes or a decision. Delete an entry once answered.
 
 Candidate free-time work, one line each.
 
-- **A tap is lost when the app is closed for good right after it.** Read in the code, 2026-12-27: while the planner checks (a moment, longer for the day's first food) the tap is only in memory (`_waiting`). Put away and opened again is fine; swiped away or stopped by the phone is not. It would have to be saved with the day, and not shared as eaten.
-
 - **A last tap may reach the PC only later, once the data grows.** Measured 2026-12-27: with a made-up year of weigh-ins and days a save is 55 KB. Above 60 (`syncPc`, `keepalive`) the browser may drop one still on its way when the app closes, and it goes at the next opening.
   Nothing is lost. Sending only what changed, or the past days in fewer letters, would keep it small; the server has to follow. Not before he is near it (31 KB on 2026-12-25, before the past days were in it).
 - **The assistant may change a food whose name only contains what it said.** Read in the code, 2026-12-27: asked for "Coffee" with only "Iced coffee" in the list, `aiFindFood` takes that one, and the chat says "Updated 1 food" without its name. The name in that line: he would see it, a proposal.
@@ -64,6 +62,12 @@ Candidate free-time work, one line each.
 ## Done and dead ends
 
 Newest first: date, item, what came of it.
+
+- **2026-12-27, free time: a tap no longer gets lost when the app is closed right after it** (top of the Menu; made to happen, mended). While the planner checks, a tap was only in memory: swiped away or stopped by the phone, it was gone without a word.
+  It is kept in the browser now. Opened again that day it waits on and is then taken as a fresh tap (so it may ask to loosen); opened on a later day it counts on the day it was tapped, unasked, as when a day ends. With two windows it counts once: who takes it over removes it, the other one looks first.
+  Proof: `pc-copy/check.py` has six new cases (closed and opened, dropped first, a second window, the next day, the first food of a day), seed 71 clean. `both-check.py` closes a device right after one tap in four now, and no longer writes such a tap off:
+  the version before loses one (seed 43), the new one none (seeds 41 to 44; a tap was waiting at 2 of the 23 closings). `names-check`, `body-sim`, `solver-check` OK; `press-check` seeds 281 and 282, 650 presses, `plan-check` 91, `days-check` 131, `ai-check` 9 clean. `CACHE_VERSION` v79. Not seen on his phone.
+  Not covered: a dialog that already asked about the food when the app was closed; that tap was asked about and not answered, so it does not count.
 
 - **2026-12-27, free time: phone and PC on one day with the planner at work on both; and a tap that got lost when the day ended, mended.** Sharing was only ever tried at random without the planner. New: `python tools/pc-copy/both-check.py SEED`, a phone and a wide window
   that tap, loosen, skip, change foods and goals, stop planning, end days, lose answers and close. They agree: the same cards, +N and steps, always the fewest, every tap once, no save at rest (seeds 1 to 3, 11 to 13, 21 to 23, 31, 32).
