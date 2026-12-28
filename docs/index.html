@@ -28,7 +28,6 @@
 }
 body{font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);font-size:14px;min-height:100dvh;font-variant-numeric:tabular-nums;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
 button,.fc,label{touch-action:manipulation}
-a.btn{text-decoration:none}
 .btn{display:inline-flex;align-items:center;justify-content:center;height:44px;padding:0 14px;border:0;border-radius:12px;background:var(--raise);color:var(--text);font:inherit;font-size:14px;font-weight:700;cursor:pointer;white-space:nowrap}
 .btn:disabled{opacity:.5}
 .btn.pri{background:var(--primary);color:#fff}
@@ -47,7 +46,7 @@ input[type=checkbox]::after{content:'';position:absolute;left:3px;top:3px;width:
 input[type=checkbox]:checked{background:var(--primary)}
 input[type=checkbox]:checked::after{left:21px}
 .body-chart{position:relative;margin:12px 0 4px}
-.body-chart svg{display:block;width:100%;height:auto;touch-action:pan-y}
+.body-chart svg{display:block;width:100%;touch-action:pan-y}
 .body-tip{position:absolute;top:0;pointer-events:none;background:var(--bg);border-radius:8px;padding:4px 8px;font-size:12px;white-space:nowrap;display:none}
 .body-key{display:flex;gap:14px;font-size:12px;color:var(--muted);margin-bottom:14px;align-items:center}
 .body-key i{display:inline-block;vertical-align:middle;margin-right:5px}
@@ -121,10 +120,10 @@ label.row{cursor:pointer}
 .bar u{position:absolute;top:0;bottom:0;background:rgba(255,255,255,.28)} /* the calorie window */
 .a-g{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:9px;margin-top:11px}
 .a-g div{min-width:0}
-.a-g span{display:block;font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+:where(.a-g) span{color:var(--muted)} /* weaker than c-…, which colours a loosened goal's name */
+.a-g span{display:block;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .a-g b{font-size:15px;font-weight:750}
 .a-g .bar{height:4px;margin-top:4px}
-.a-g .c-warn{color:#fbbf24}.a-g .c-go{color:#8ab8ff}
 #app #btn-day{display:block;width:100%;text-align:center;font-size:12px;font-weight:650;color:var(--muted);height:32px}
 
 /* ── What the button under it opens ── */
@@ -135,17 +134,17 @@ label.row{cursor:pointer}
 .say{font-size:12.5px;line-height:1.45;color:var(--muted);margin-top:8px}
 .exrow{display:flex;gap:8px;flex-wrap:wrap}
 .exrow label{display:flex;align-items:center;gap:8px;flex:1;background:var(--surface);border-radius:11px;padding:0 6px 0 13px;height:44px;font-size:13px;font-weight:650;white-space:nowrap}
-.exrow input[type=number]{width:62px;margin-left:auto;background:var(--raise);border:0;text-align:right;height:34px}
+.exrow input[type=number]{width:62px;margin-left:auto;text-align:right;height:34px}
 #app .chip{display:inline-flex;align-items:center;gap:6px;background:var(--surface);border-radius:11px;padding:0 13px;height:44px;font-size:13px;font-weight:650;white-space:nowrap}
 #app .chip.on{background:var(--primary-lt);color:#cfe1ff}
 #app #btn-sleep{flex:1;justify-content:space-between}
-.days{display:flex;gap:6px;width:100%;padding:0;border:0;background:none;font:inherit;cursor:pointer}
+.days{display:flex;gap:6px;width:100%;padding:0}
 .days span{flex:1;text-align:center;font-size:12px;color:var(--muted);line-height:1.2}
-.days b{display:grid;place-items:center;height:32px;border-radius:10px;font-size:14px;margin-bottom:4px;background:var(--border);color:var(--muted)}
+.days b{display:grid;place-items:center;height:32px;border-radius:10px;font-size:14px;margin-bottom:4px;background:var(--border)}
 .days .rx0{background:#1d5a35;color:#b9f5cd}.days .rx1{background:#6a4a0c;color:#ffe0a3}.days .rx2{background:#7f2323;color:#ffd0d0}
 .days .t b{box-shadow:0 0 0 2px var(--primary)}
 
-/* ── Notices ── */
+/* ── Skip tracking's calendar, and the notices ── */
 .month{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin:12px 0;text-align:center;font-size:12px;color:var(--muted)}
 .month button{height:50px;border:2px solid transparent;border-radius:10px;background:var(--border);color:var(--muted);font-size:12px;line-height:1.3}
 .month b{display:block;min-height:17px;font-size:13px;color:var(--text)}
@@ -161,12 +160,11 @@ label.row{cursor:pointer}
 /* solver at work: a small pill, not a band across the screen */
 #recompute-banner{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));z-index:200;width:max-content;max-width:calc(100vw - 24px);border-radius:18px;padding:8px 14px;font-size:12px;font-weight:600;line-height:1.45;background:#3a2806;color:#fbd38a;box-shadow:var(--sh2)}
 #recompute-banner.computing{background:var(--primary-lt);color:#cfe1ff}
-#recompute-banner.hidden{display:none}
 body:has(#undo) #recompute-banner{bottom:calc(74px + env(safe-area-inset-bottom))}
 
 /* ── Plate and food cards ── */
 .sec{display:flex;align-items:center;min-height:32px;font-size:15px;font-weight:750;margin:12px 14px 4px}
-#app .sec button{flex:1;height:32px;font-weight:750}
+#app .sec button{flex:1;height:32px}
 .sec i{font-style:normal;color:var(--muted);font-size:12px;margin-left:4px}
 #app #btn-buy{flex:none;margin:0 -2px 0 auto;padding:0 12px;border-radius:11px;background:var(--surface);font-size:13px;font-weight:650}
 #plate{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:0 12px}
@@ -176,10 +174,9 @@ body:has(#undo) #recompute-banner{bottom:calc(74px + env(safe-area-inset-bottom)
 #app .plate .pn{font-weight:650;max-width:130px;height:40px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #app .plate .less{width:40px;height:40px;text-align:center;font-size:18px;font-weight:700;background:var(--raise);border-radius:10px}
 #foods-wrap{position:relative}
-#sort-sel{position:absolute;right:12px;top:0;z-index:1;width:auto;height:32px;font-size:13px;background:var(--surface);border:0;padding:0 8px}
+#sort-sel{position:absolute;right:12px;top:0;z-index:1;width:auto;height:32px;font-size:13px;background:var(--surface);padding:0 8px}
 .cards{display:grid;gap:8px;padding:0 12px;grid-template-columns:repeat(auto-fill,minmax(154px,1fr))}
-.fc{position:relative;background:var(--surface);border-radius:var(--r);overflow:hidden;cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;display:flex;flex-direction:column;min-height:104px}
-.fc{scroll-margin:160px 0 60px} /* found by typing: clear of #top */
+.fc{position:relative;background:var(--surface);border-radius:var(--r);overflow:hidden;cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;display:flex;flex-direction:column;min-height:104px;scroll-margin:160px 0 60px} /* found by typing: clear of #top */
 .fc:focus-visible,#app .sec button:focus-visible{outline:3px solid #cfe1ff;outline-offset:1px}
 .fc .edge{height:4px}
 /* not worked out yet: stripes, so it reads as unknown and not as a colour on the scale */
@@ -266,7 +263,7 @@ tr.fc{display:table-row;background:none;scroll-margin:52px 0 60px}
 tr.fc.in td{background:var(--primary-lt)}
 @media(hover:hover){tr.fc:not(.in):hover td{background:var(--surface)}}
 tr.fc.no:not(.in) td:not(.p),tr.fc.skip td:not(.p){opacity:.45}
-tr.fc .fn{display:flex;align-items:center;gap:12px;font-size:14px}
+tr.fc .fn{display:flex;align-items:center;gap:12px}
 tr.fc .edge{width:4px;height:15px;border-radius:2px;flex-shrink:0}
 tr.fc .edge.none{background:repeating-linear-gradient(var(--border) 0 3px,transparent 3px 6px)}
 td .sec{margin:6px 0 0}
@@ -1779,11 +1776,11 @@ function finalizeHistory(){
     const day = LS.get(k, null), was = HIST[date];
     folded.push(k);
     if(!day || typeof day !== 'object') continue;
-    const rec = pastDay(was, day, S.body?.days[date]?.s);
+    const rec = pastDay(was, day, S.body.days[date]?.s);
     next[date] = {...rec,
       completionPct: completionPctFor({...rec, relaxSteps: day.relaxSteps}),
     };
-    if(was && S.body?.days[date]) delete S.body.days[date].r; // syncBodyDays freezes it again
+    if(was && S.body.days[date]) delete S.body.days[date].r; // syncBodyDays freezes it again
     changed = true;
   }
   const cutoff = dateStrDaysAgo(HIST_KEEP);
@@ -2072,7 +2069,7 @@ function bodyFilter(b, today){
   const C=BODY.LB_CAL, k=4.536*b.activity, R=BODY.SD_SCALE**2;
   let d=ws[0].d, w=ws[0].lb, T=bodyPrior(b,w);
   let Pww=25, PwT=0, PTT=BODY.SD_PRIOR**2;
-  let habit=null, stale=0, gap=0, logged=0, days=0; const trace=[], back=[];
+  let habit=null, stale=0, gap=0, logged=0; const trace=[], back=[];
   for(;;){
     const z=byDate[d];
     if(z!==undefined){
@@ -2101,20 +2098,20 @@ function bodyFilter(b, today){
     const m1=Pww+a*PwT, m2=c*PwT, m3=PwT+a*PTT, m4=c*PTT, det=nPww*nPTT-nPwT*nPwT;
     back.push([w, T, (m1*nPTT-m2*nPwT)/det, (m2*nPww-m1*nPwT)/det, (m3*nPTT-m4*nPwT)/det, (m4*nPww-m3*nPwT)/det]);
     Pww=nPww; PwT=nPwT; PTT=nPTT;
-    d=addDays(d,1); days++;
+    d=addDays(d,1);
   }
   for(let i=back.length-1;i>=0;i--){
     const [pw,pT,g1,g2,g3,g4]=back[i], p=trace[i], n=trace[i+1], ew=n.w-pw, eT=n.T-pT;
     p.w+=g1*ew+g2*eT; p.T+=g3*ew+g4*eT;
   }
-  return {w, T, sdW:Math.sqrt(Pww), sdT:Math.sqrt(PTT), trace, logged, days, habit};
+  return {w, T, sdW:Math.sqrt(Pww), sdT:Math.sqrt(PTT), trace, logged};
 }
 
 // Copy each finalized day's calories out of HIST, once. Runs after every
 // finalize whether or not the automatic goal is on, so turning it on later
 // finds the history already there.
 function syncBodyDays(){
-  const b=S.body; if(!b) return;
+  const b=S.body;
   let changed=false;
   for(const [d,rec] of Object.entries(HIST)){
     const had=b.days[d]; if(had&&had.r!==undefined) continue;
@@ -2132,7 +2129,7 @@ function syncBodyDays(){
 let _bodyEst=null;
 function bodyEstimate(){
   const b=S.body, today=todayStr();
-  if(!b||!bodyReady(b)) return null;
+  if(!bodyReady(b)) return null;
   if(_bodyEst&&_bodyEst.today===today) return _bodyEst;
   const f=bodyFilter(b,today); if(!f) return null;
   const deficit=b.rate*BODY.LB_CAL/7, raw=f.T-deficit;
@@ -2151,11 +2148,11 @@ function bodyEstimate(){
 // carry an older one). Returns true when the calorie goal changed.
 function applyAutoGoal(recalc){
   const b=S.body, g=S.goals.find(x=>x.id==='cal'), today=todayStr();
-  if(b&&(recalc||!b.wt||b.wtDate!==today)){
+  if(recalc||!b.wt||b.wtDate!==today){
     const est=bodyEstimate();
     if(est){ b.wt=Math.round(est.w*10)/10; b.wtDate=today; LS.set(lk('body'),b); }
   }
-  if(!b||!b.on||!g) return false;
+  if(!b.on||!g) return false;
   if(b.goalDate!==today){
     const n=b.goalDate ? Math.max(1, Math.round((Date.parse(today)-Date.parse(b.goalDate))/864e5)) : 0;
     b.band=(b.goal&&n) ? [b.goal-BODY.SLEW*n, b.goal+BODY.SLEW*n] : null;
@@ -2232,7 +2229,7 @@ function logWeight(d, lb){
 // colour legend to decode: the key under it names the two kinds of mark, and
 // the weigh-in list below is the same data as a table.
 function bodyChart(est){
-  const tr=est.trace.slice(-BODY.CHART_DAYS);
+  const tr=est?est.trace.slice(-BODY.CHART_DAYS):[];
   if(tr.length<2) return {html:'', wire(){}};
   const W=Math.min(436,innerWidth-36),H=150,L=34,Rt=44,Tp=10,Bt=20, n=tr.length; // as wide as the dialog, so the type keeps its size
   let lo=Infinity, hi=-Infinity;
@@ -2268,8 +2265,7 @@ function bodyChart(est){
   </div>
   <div class="body-key"><span><i style="width:14px;height:2px;background:var(--primary)"></i>estimated weight (lb)</span><span><i style="width:8px;height:8px;border-radius:50%;background:var(--text)"></i>weigh-in</span></div>`;
   function wire(){
-    const box=document.querySelector('.body-chart'); if(!box) return;
-    const svg=box.querySelector('svg'), tip=box.querySelector('.body-tip');
+    const box=document.querySelector('.body-chart'), svg=box.querySelector('svg'), tip=box.querySelector('.body-tip');
     const cx=svg.querySelector('#bc-x'), cd=svg.querySelector('#bc-dot');
     const show=ev=>{
       const r=svg.getBoundingClientRect();
@@ -2308,7 +2304,7 @@ function openBodyModal(){
       +line(`Calorie target${est.floored?' <span class="mut">(your lowest allowed)</span>':''}`,`${cal(est.target)} cal`)
       +`<p class="say">${todayLine} Learned from ${few(est.logged,'logged day')} and ${few(b.weights.length,'weigh-in')}, the last ${lastW.lb} lb on ${fmtDay(lastW.d)}.</p>`;
   }
-  const chart=est ? bodyChart(est) : {html:'', wire(){}};
+  const chart=bodyChart(est);
   const estBy={}; if(est) for(const p of est.trace) estBy[p.d]=p.w;
   const rows=b.weights.slice(-8).reverse().map(m=>
     `<div class="row"><span>${m.lb} lb<small>${fmtDay(m.d)}${estBy[m.d]!==undefined?`, estimated ${estBy[m.d].toFixed(1)}`:''}</small></span><button type="button" class="btn btn-sm sq" data-del-w="${m.d}" aria-label="Delete the weigh-in of ${fmtDay(m.d)}">✕</button></div>`).join('');
@@ -2349,14 +2345,17 @@ function openBodyModal(){
         floor:Math.max(0,n('floor')), snack:Math.max(0,n('snack'))||BODY_DEF.snack});
       takeWeight();                          // a weigh-in typed but not yet logged goes in with the save
       if(sets()!==was){ b.goal=0; b.goalDate=b.wtDate=''; b.band=null; }  // the target jumps straight to the new estimate
-      saveBody();
-      if(applyAutoGoal(!hasEaten())) startIncFeasCompute();   // otherwise it is Log: Enter in the weight field lands here
-      saveState(); render(); openBodyModal();
+      settle();                             // nothing but a weigh-in typed, it is Log: Enter in the weight field lands here
     });
   chart.wire();
+  // A weigh-in or a setting changed: a new target, saved, everything drawn again
+  function settle(){
+    saveBody();
+    if(applyAutoGoal(!hasEaten())) startIncFeasCompute();
+    saveState(); render(); openBodyModal();
+  }
   function takeWeight(){
-    const lb=parseFloat(document.getElementById('wt-lb').value);
-    return isFinite(lb) && logWeight(document.getElementById('wt-date').value, lb);
+    return logWeight(document.getElementById('wt-date').value, parseFloat(document.getElementById('wt-lb').value));
   }
   document.getElementById('wt-log').addEventListener('click',()=>{
     if(!takeWeight()){                     // the browser says what is wrong with the field; an empty weight only gets the cursor
@@ -2364,15 +2363,12 @@ function openBodyModal(){
       if(d.reportValidity()&&lb.reportValidity()) lb.focus();
       return;
     }
-    if(applyAutoGoal(!hasEaten())) startIncFeasCompute();
-    saveState(); render(); openBodyModal();
+    settle();
   });
   document.querySelectorAll('[data-del-w]').forEach(btn=>btn.addEventListener('click',()=>{
     if(!confirm(`Delete the weigh-in of ${fmtDay(btn.dataset.delW)}?`)) return;
     S.body.weights=S.body.weights.filter(m=>m.d!==btn.dataset.delW);
-    saveBody();
-    if(applyAutoGoal(!hasEaten())) startIncFeasCompute();
-    saveState(); render(); openBodyModal();
+    settle();
   }));
 }
 

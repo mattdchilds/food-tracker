@@ -51,6 +51,12 @@ Candidate free-time work, one line each.
 
 Newest first: date, item, what came of it. Older than these: **In short**, below.
 
+- **2026-12-28, Check, simplify: Weight and its chart, the styles** (the two parts no go had tidied). Each of some 900 style values was tried off on four window sizes, over random presses: a dozen lines did nothing or said it twice, and are out.
+  In Weight the three copies of "new target, save, draw again" are one (`settle`), and what nothing read or could happen is gone. 4 lines less, so little: both were in good order.
+  **A fault came out of it, mended:** the names of loosened goals at the top go blue, amber, red with the 🔓, but from 7 steps on they stayed grey: the style of the names was stronger than the red. Older than this go.
+  Proof: old and new page side by side, 25 screens at 412 px and at 1600 as cards and as table: every computed style of 80,000 elements the same, but for those names, now red. The Weight dialog by its buttons (save, log, a wrong number, Enter, another pace, delete): same data, target and words.
+  `names-check`, `body-sim`, `solver-check` OK; `press-check` 371 and 372 `--wide`, `days-check` 211 and 212, `plan-check` 161, `ai-check` 21, `pc-copy/check.py` 211, `both-check` 101 clean. `CACHE_VERSION` v89. Not seen on his phone.
+
 - **2026-12-28, free time, bug: long after the last weigh-in the weight estimate jumped, then was gone** (off the Menu). It looked back 365 days from today, so the old weigh-ins dropped out one by one with none in their place.
   Now the year counts back from the last weigh-in (`bodyFrom`), and the log of eaten days is kept as far. The Menu's own idea, the tenth last weigh-in, was tried first and still jumped 10.7 lb in a day.
   Proof: `body-sim` has it as a new case, 800 days, ten made-up people each: with no weigh-in after day 40 the old rule jumped up to 10.8 lb in a day and gave no estimate on 91 of the days looked at; now 0.1 lb and none.
@@ -93,12 +99,12 @@ What the entries before those say that still counts. The whole story: `git show 
 - The sleep snack is 200, counts on yesterday and is a loss, never taken back (ba96). A day can be skipped, afterwards too (8ce8, 483e). Pace is a number he types, 0 to 2 lb a week (4d7a). The first automatic target looked good to him (ad09).
 - Temporary foods go in one tap (5ca8); To buy stands beside Archive (e88a); health of .20 and under is red (9acd). To-dos are on the Go page, not in this app (3d67).
 
-**Last checks of each kind:** bugs, security 12-28; speed, stranger 12-27; design 12-25; simplify 12-24 (planner) and 12-25 (dialogs, assistant, saving).
+**Last checks of each kind:** bugs, security 12-28; speed, stranger 12-27; design 12-25; simplify 12-24 (planner), 12-25 (dialogs, assistant, saving), 12-28 (Weight, the styles): all of the app once.
 
 **Never looked at, or not tried**
 - His phone: nothing here was seen or measured on it. Nor his phone sharing its day with the PC (the one-way copy before it did arrive, last on 12-25), nor the real assistant (always a stand-in) and what a web page it reads could talk it into (at worst wrong numbers on his foods).
 - His other apps on the same web address can read what this one keeps in the browser, the AI key too.
-- Design: the forms, Goals, Library, the assistant. Strangers: Goals, groups, the assistant, the library. Simplify: Weight and its chart, the styles.
+- Design: the forms, Goals, Library, the assistant. Strangers: Goals, groups, the assistant, the library.
 - `press-check` leaves out files and export; `days-check` the linked file; `plan-check` the variety goals. The linked file was tried with a stand-in for the file picker, never on his disk.
 - A library three times his (99 foods): did not finish on a full PC, not measured.
 - Whether a day of his was ever counted twice before v85 (two windows at midnight): his past days are only on his phone.
