@@ -5,7 +5,7 @@
 The stand-in is strict where the real one is: a message goes on from an answer it gave to the same key and model, and
 brings the result of every tool that answer used; its photos are JPEGs, the ones just added and no others. It answers in words, with tools, not at all, or halfway, and while it
 is busy the chat is closed, Setup changed, New chat pressed, a day ends, or a second window saves. The check keeps books of its own of the
-foods. After each ask: no request refused, every tool that got here done once and none that did not, all saved, and
+foods, and holds what the assistant is told of them to those. After each ask: no request refused, every tool that got here done once and none that did not, all saved, and
 the chat ends in words or has the message and its photos back. No food and no key of his is in it.
 """
 import argparse
@@ -167,6 +167,11 @@ def main():
                 sent = sum(c['type'] == 'input_image' for i in body['input'] if i.get('role') == 'user' for c in i['content'])
                 if sent != (photos if first else 0):
                     fault('%d photos sent' % sent)
+                if first:                                                   # what it is told of each food: a number nobody gave is no 0
+                    told = body['instructions'].splitlines()
+                    for name, (cal, pro) in [*kept.items(), *temp.items()]:
+                        if name.startswith(('Food', 'Other')) and not any(l.startswith('- %s: %d cal, pro %d, health ?, sugar ? [' % (name, cal, pro)) for l in told):
+                            fault('told wrong of a food: ' + next((l for l in told if l.startswith('- %s:' % name)), name + ', not at all'))
                 first = False
                 if rng.random() < .3:                                       # meanwhile
                     what = rng.choice(['close', 'setup', 'window', 'day', 'new chat'])

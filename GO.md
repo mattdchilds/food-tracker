@@ -9,6 +9,7 @@ What waits on your eyes or a decision. Delete an entry once answered.
 
 - **If Chrome asks whether Meal Planner may reach devices on your network, press Allow**, on the phone and on the PC. Only you can. Everything else happens by itself: open it on the phone first, with Tailscale on, then on the PC.
   An orange dot on the menu button means it is not getting through; the menu then says why.
+- **Two foods you use have no fiber, saturated fat or sodium yet, so the day counts them as 0.** Seen in the copy of Dec 25. Tell the assistant "fill in what is missing" and look over its numbers, one minute. Only you can, it runs on your key.
 
 ## Projects
 
@@ -19,6 +20,8 @@ None now.
 Candidate free-time work, one line each.
 
 - **A photo already on the phone cannot be sent to the assistant.** By design, 2026-12-28: the camera button opens the camera only, so a screenshot of a menu stays out (the PC takes any picture). A long press, or Android's own choice between both: he would see it, a proposal.
+- **A food without a number for a goal shows 0, like a real 0.** Seen in the copy of Dec 25: 2 foods in use and 35 put away have none for fiber, saturated fat and sodium, and come back as free of salt when restored.
+  A "–" on the card and in Edit instead (`hasMetric` knows): he would see it, a proposal.
 - **A new goal makes every food stop fitting at first.** Seen 2026-12-28 with 3,400 mg of potassium at least: all foods count as 0 of it, so every card is dim with +17, and nothing says why. A line that the foods have no numbers for it yet, and that the assistant can fill them in: he would see it, a proposal.
 - **White words on the blue buttons are a little faint.** Measured 2026-12-28: a contrast of 3.2, and 4.5 is what small text wants (Save, Log, Send). A darker blue behind them: he would see it, a proposal.
 - **The assistant's Setup explains itself at too great length.** Seen 2026-12-28: five lines, with names out of the code (web_search). Two short sentences would do: a proposal.
@@ -54,6 +57,13 @@ Candidate free-time work, one line each.
 ## Done and dead ends
 
 Newest first: date, item, what came of it. Older than these: **In short**, below.
+
+- **2026-12-28, free time, bug: the assistant was told that a missing number is a 0.** A food entered before fiber and sodium were goals went into its list as "sodium 0", like water, and health nobody gave as 0.50. Asked to fill in what is missing, it could not see what.
+  Two ways made such a gap a real 0 for good: Save in Edit, whatever was changed there, and a number the assistant left out when it added a food.
+  Now a gap is a "?" in its list and stays a gap until somebody fills it; 0 typed or emptied by hand is a 0. A new food typed in still stores 0 for a field left empty. Sums and cards are the same as before.
+  Proof: played on v106 (wrong) and v107 (right) in a hidden browser: the list, five edits, a food added by hand and by the assistant. `ai-check` holds the list to its own books now: 47 finds it on v106, 47 and 48 clean. `CACHE_VERSION` v107.
+  The rest once, clean: `press-check` 551 and 552 `--wide`, `plan-check` 581, `days-check` 381, `open-check`, `file-check`, `pc-copy/check.py` 381, `both-check` 271, `names-check`, `body-sim`, `solver-check`.
+  Not covered: the real assistant, and gaps that were stored as 0 before today: nothing tells those from a real 0.
 
 - **2026-12-28, Check, bugs: the new sharing between phone and PC.** Read whole, then joins played that no check had: two PC windows at once, eight dialogs open, a tap still waiting, PC and phone a day apart, a day ended early. The new photos of the assistant were only read, nothing found.
   **Two faults, mended, both when a day had been ended early:** (1) The phone ended its day, then a PC joined: the empty day of the PC went over what the phone had eaten, and it was gone on both. (2) A PC that had ended its own day joined: that ended the phone's day too.
@@ -123,15 +133,9 @@ Newest first: date, item, what came of it. Older than these: **In short**, below
   `press-check` 462 `--wide` did report one: "never settles", with a calorie goal of 99,999 typed at random. No new fault, v97 is as slow: see Known limits.
   Also looked up: OpenAI lists both models the app names, with no end date. Not covered: his phone, the real assistant, and whether a real answer ever needs more than 5 minutes.
 
-- **2026-12-28, free time, bug: with a weak signal the app could stay blank, though a whole copy of it is on the phone.** `sw.js` took the first bytes of the page for the answer of the network.
-  When the rest stalled, nothing opened as long as it did; when the connection broke off halfway, half an app was shown, dead. Now the network has answered once the whole page is in; until then the 1.5 s run, and the kept app opens.
-  Proof: new, `tools/open-check.py`, 40 s, as no check had ever run the service worker: 26 things, with a server that is off, slow, down, stalls, breaks off, or has an update, one with a file missing too. v96 failed those two and nothing else, v97 none.
-  All other checks once, clean: `press-check` 451 and 452 `--wide`, `plan-check` 241, `days-check` 282, `ai-check` 30, `pc-copy/check.py` 282, `both-check` 172, `file-check`, `names-check`, `body-sim`, `solver-check`. `CACHE_VERSION` v97.
-  Not covered: his phone and a real weak signal. The first opening that brings v97 still goes by the old rule.
-
 ## In short
 
-What the entries before those say that still counts. The whole story: `git show 073bc19:GO.md`. The quick second press and the day counted twice (v85): `git show ed0d279:GO.md`; old once more after an update (v86): `git show b390124:GO.md`; no copy from the phone since Dec 25, neither the PC's fault nor the app's (v87): `git show 779b5e5:GO.md`; the year of the weight estimate (v88): `git show ef845e8:GO.md`; Weight and the styles tidied (v89): `git show 4132b02:GO.md`; the food form that refused what the assistant had given (v90): `git show b02a892:GO.md`; an import that wiped what another window had saved (v91): `git show 49d77ce:GO.md`; the screens never looked at and the press under the ⋯ (v92): `git show 7b6580f:GO.md`; two browsers on one library file (v93): `git show d9013f2:GO.md`; Compare while only tracking, a food put away on one device and eaten on the other (v94): `git show 867c235:GO.md`; the planner with more foods (v95): `git show 732db96:GO.md`; days with cost and variety on, played with made-up families and prices only (v96): `git show 451a887:GO.md`. How things work is in `CLAUDE.md`.
+What the entries before those say that still counts. The whole story: `git show 073bc19:GO.md`. The quick second press and the day counted twice (v85): `git show ed0d279:GO.md`; old once more after an update (v86): `git show b390124:GO.md`; no copy from the phone since Dec 25, neither the PC's fault nor the app's (v87): `git show 779b5e5:GO.md`; the year of the weight estimate (v88): `git show ef845e8:GO.md`; Weight and the styles tidied (v89): `git show 4132b02:GO.md`; the food form that refused what the assistant had given (v90): `git show b02a892:GO.md`; an import that wiped what another window had saved (v91): `git show 49d77ce:GO.md`; the screens never looked at and the press under the ⋯ (v92): `git show 7b6580f:GO.md`; two browsers on one library file (v93): `git show d9013f2:GO.md`; Compare while only tracking, a food put away on one device and eaten on the other (v94): `git show 867c235:GO.md`; the planner with more foods (v95): `git show 732db96:GO.md`; days with cost and variety on, played with made-up families and prices only (v96): `git show 451a887:GO.md`; the app blank on a weak signal, and `open-check` (v97): `git show 8bef574:GO.md`. How things work is in `CLAUDE.md`.
 
 **What Matthew settled**
 - The look: one page (4f30); cards and table on the PC "as different screens" (c1a4); the shorter menu, exercise first, last tapped first, "Add to today" (15a5, c36d).

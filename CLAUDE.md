@@ -59,8 +59,8 @@ the stand-in until the weight is known, so never read it for a goal that may fol
 `restThr(g)`, the number before exercise, sizes the steps and is what Goals shows. The weight is `S.body.wt`, settled when the day starts.
 `guideGoal()` in `mergeGoals` hands the guideline to a saved goal without `per`; the goal dialog always writes one, so his own choice stays.
 
-**Per-food metrics** live in `f.extras[goalId]`; `getMetric(f,g)` falls back to `g.default`. A goal added is a field in the food forms and a property in the
-assistant's tools by itself: that coupling is the point. `patchFood(id, to)` is the one way to change a food, wherever it is kept.
+**Per-food metrics** live in `f.extras[goalId]`; one that is not there is a gap (`hasMetric`): `getMetric` counts it as `g.default`, the assistant sees "?". Never store the default for it.
+A goal added is by itself a field in the food forms and a property in the assistant's tools: that is the point. Change a food through `patchFood(id, to)` only.
 
 **Parked goals.** Weekly cost and both variety goals are off: they made each food entry a chore. Turned on in Goals, all of it is back.
 **A goal that is off is invisible to the assistant** (`metricGoalsOn()`, `aiVarietyOn()`), so it never invents values for one, and to the forms:

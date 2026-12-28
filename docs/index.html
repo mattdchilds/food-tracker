@@ -1688,9 +1688,10 @@ function tempTag(f){ return isTemp(f)?' <span class="tmp">temp</span>':''; }
 function getMetric(f, g){
   if(g.id === 'cal') return f.cal;
   if(g.type === 'count_min') return (g.targetCategory ? getFoodCategory(f) === g.targetCategory : f.meal) ? 1 : 0;
-  const v = f.extras && f.extras[g.id] !== undefined ? f.extras[g.id] : (g.default ?? 0);
-  return +v;
+  return +(hasMetric(f,g) ? f.extras[g.id] : g.default ?? 0);
 }
+// No number of its own: it counts as the goal's default, but nobody ever said so. Such a gap stays one until it is filled
+function hasMetric(f, g){ return f.extras?.[g.id] !== undefined; }
 
 // Returns the display category ID for a food (never undefined)
 function getFoodCategory(f){
@@ -3755,8 +3756,11 @@ function extrasFromForm(form, prev){
   const extras={...(prev||{})}; // keep metrics with no field (parked goals)
   for(const g of metricGoals()){
     const el=form.elements['ex_'+g.id];
+    if(!el) continue;
     // A slider stops at every .05: until it is moved, the food keeps its own .62
-    if(el) extras[g.id]=parseFloat(el.type==='range'&&!el.dataset.moved?el.defaultValue:el.value)||0;
+    const v=el.type==='range'&&!el.dataset.moved?el.defaultValue:el.value;
+    if(prev&&prev[g.id]===undefined&&v===el.defaultValue) continue; // Edit, and not touched: still no number
+    extras[g.id]=parseFloat(v)||0;
   }
   return extras;
 }
@@ -3793,7 +3797,7 @@ function openEditModal(id){
       <div class="mactions"><button type="submit" class="btn pri">Save</button><button type="button" class="btn btn-cancel">Cancel</button></div>
     </form>`,
     form=>{
-      const upd=foodFromForm(form,f);
+      const upd=foodFromForm(form,{extras:{},...f});
       patchFood(id, o=>({...o,...upd})); // over what is there: a parked goal's number has no field here
       saveState(); closeModal(); render();
     });
@@ -4143,7 +4147,7 @@ function aiSystemPrompt(){
 
   const foods=aiFoods();
   const foodLines=foods.map(({f,name})=>{
-    const bits=metricGoalsOn().map(g=>`${g.id} ${fmtVal(getMetric(f,g),g)}`).join(', ');
+    const bits=metricGoalsOn().map(g=>`${g.id} ${hasMetric(f,g)?fmtVal(getMetric(f,g),g):'?'}`).join(', ');
     const tags=vOn?` (${f.vtags&&f.vtags.length?`tags: ${f.vtags.join(',')}`:'UNTAGGED'})`:'';
     return `- ${name}: ${f.cal} cal, ${bits} [${getCategoryName(getFoodCategory(f))}]${tags}`;
   }).join('\n');
@@ -4162,7 +4166,7 @@ ${goalLines}
 
 Food groups (categories): ${S.categories.map(c=>`"${c.id}" = ${c.name}`).join(', ')}
 
-Food library (per-serving values):
+Food library (per-serving values; "?" is a number nobody has filled in yet, not a 0, though the day's sums count it as nothing or as the goal's default):
 ${foodLines}
 
 Eaten today:
@@ -4177,7 +4181,7 @@ ${vOn?`Variety tags ("vtags"): each food gets 1–3 lowercase family tags used t
 
 `:''}Only the goals listed above exist — never ask for or invent values for any other metric.
 
-Use update_foods to change values on existing foods, including bulk fills — e.g. "fill in the protein for my library": estimate a realistic per-serving value for EVERY food and send one update_foods call. Never invent a value of 0 to mean "unknown" — give your best estimate.`;
+Use update_foods to change values on existing foods, including bulk fills — e.g. "fill in the protein for my library": estimate a realistic per-serving value for EVERY food and send one update_foods call. Asked to fill in what is missing, do the same for every "?" and leave the other values as they are. Never invent a value of 0 to mean "unknown" — give your best estimate.`;
 }
 
 function aiTools(){
@@ -4196,7 +4200,7 @@ function aiTools(){
       properties:{
         name:{type:'string',description:'Display name of the food'},
         cal:{type:'number',description:'Calories per serving'},
-        extras:{type:'object',description:'Per-serving value for each goal metric',properties:extraProps},
+        extras:{type:'object',description:'Per-serving value for each goal metric',properties:extraProps,required:Object.keys(extraProps)},
         permanent:{type:'boolean',description:'true = save permanently to the library; false = temporary food for today only (default)'},
         category:{type:'string',enum:S.categories.map(c=>c.id),description:'Food group to place the food in'},
         maxServings:{type:'integer',description:'Max servings per day the solver may use (default 2)'},
@@ -4245,8 +4249,8 @@ function aiExecTool(name,args){
     extras:{},
   };
   for(const g of metricGoals()){
-    const v=args.extras&&args.extras[g.id];
-    food.extras[g.id]=v!==undefined&&v!==null?Math.max(0,+v||0):(g.default??0);
+    const v=args.extras?.[g.id];
+    if(v!==undefined&&v!==null) food.extras[g.id]=Math.max(0,+v||0);
   }
   const vt=Array.isArray(args.vtags)?parseVtags(args.vtags.join(',')):[];
   if(vt.length) food.vtags=vt;
