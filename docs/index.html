@@ -79,7 +79,8 @@ label.row{cursor:pointer}
 .mactions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;position:sticky;bottom:0;z-index:1;background:var(--surface);margin-top:16px;padding-bottom:calc(20px + env(safe-area-inset-bottom))}
 .mactions::before{content:'';position:absolute;left:0;right:0;bottom:100%;height:14px;background:linear-gradient(transparent,var(--surface));pointer-events:none}
 .mactions .btn{padding:0 8px}
-.mactions .wide,.mactions:not(:has(.wide)) .btn:last-child:nth-child(odd){grid-column:1/-1}
+.mactions.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.mactions .wide,.mactions:not(.three,:has(.wide)) .btn:last-child:nth-child(odd){grid-column:1/-1}
 @media(max-height:420px){.mactions{position:static}}
 .cmp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:4px auto auto auto;gap:0 8px;margin-top:12px}
 .cmp.one{grid-template-columns:1fr;cursor:default}
@@ -127,7 +128,7 @@ label.row{cursor:pointer}
 #app #btn-day{display:block;width:100%;text-align:center;font-size:12px;font-weight:650;color:var(--muted);height:32px}
 
 /* ── What the button under it opens ── */
-#day{padding:4px 12px 14px;border-bottom:1px solid var(--border);display:grid;gap:12px}
+#day{padding:12px 12px 14px;border-bottom:1px solid var(--border);display:grid;gap:12px}
 #day.hidden{display:none}
 .a-line{display:flex;justify-content:space-between;gap:10px;font-size:13.5px;padding:3px 0}
 .a-line b{text-align:right}
@@ -137,8 +138,9 @@ label.row{cursor:pointer}
 .exrow input[type=number]{width:62px;margin-left:auto;background:var(--raise);border:0;text-align:right;height:34px}
 #app .chip{display:inline-flex;align-items:center;gap:6px;background:var(--surface);border-radius:11px;padding:0 13px;height:44px;font-size:13px;font-weight:650;white-space:nowrap}
 #app .chip.on{background:var(--primary-lt);color:#cfe1ff}
-.days{display:flex;gap:6px}
-.days span{flex:1;text-align:center;font-size:11px;color:var(--muted);line-height:1.2}
+#app #btn-sleep{flex:1;justify-content:space-between}
+.days{display:flex;gap:6px;width:100%;padding:0;border:0;background:none;font:inherit;cursor:pointer}
+.days span{flex:1;text-align:center;font-size:12px;color:var(--muted);line-height:1.2}
 .days b{display:grid;place-items:center;height:32px;border-radius:10px;font-size:14px;margin-bottom:4px;background:var(--border);color:var(--muted)}
 .days .rx0{background:#1d5a35;color:#b9f5cd}.days .rx1{background:#6a4a0c;color:#ffe0a3}.days .rx2{background:#7f2323;color:#ffd0d0}
 .days .t b{box-shadow:0 0 0 2px var(--primary)}
@@ -150,7 +152,6 @@ label.row{cursor:pointer}
 .month .off{background:none;border:2px dashed var(--muted)}
 .month .t{box-shadow:0 0 0 2px var(--primary)}
 .note2,.lib-banner{margin:10px 12px 0;padding:10px 13px;border-radius:12px;background:#3a2806;color:#fbd38a;font-size:13px;line-height:1.45;display:flex;gap:10px;align-items:center;justify-content:space-between}
-.note2.few{background:var(--surface);color:var(--muted)}
 .note2.info,.lib-banner{background:var(--primary-lt);color:#cfe1ff}
 #app .note2 button{background:rgba(255,255,255,.12);border-radius:9px;padding:7px 11px;font-size:12px;font-weight:700;flex-shrink:0}
 .lib-banner{flex-wrap:wrap;justify-content:flex-start}
@@ -171,11 +172,9 @@ body:has(#undo) #recompute-banner{bottom:calc(74px + env(safe-area-inset-bottom)
 #plate{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:0 12px}
 #plate::-webkit-scrollbar{display:none}
 #plate p{padding:0 2px;font-size:13.5px;color:var(--muted)}
-.plate{display:flex;align-items:center;gap:9px;background:var(--surface);border-radius:12px;padding:5px 5px 5px 12px;flex-shrink:0;font-size:13px}
-#app .plate .pn{font-weight:650;max-width:150px;height:34px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.step{display:inline-flex;align-items:center;background:var(--raise);border-radius:10px;flex-shrink:0}
-#app .step button{width:36px;height:34px;text-align:center;font-size:18px;font-weight:700}
-.step b{min-width:16px;text-align:center;font-size:14px}
+.plate{display:flex;align-items:center;gap:8px;background:var(--surface);border-radius:12px;padding:3px 3px 3px 12px;flex-shrink:0;font-size:13px}
+#app .plate .pn{font-weight:650;max-width:130px;height:40px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#app .plate .less{width:40px;height:40px;text-align:center;font-size:18px;font-weight:700;background:var(--raise);border-radius:10px}
 #foods-wrap{position:relative}
 #sort-sel{position:absolute;right:12px;top:0;z-index:1;width:auto;height:32px;font-size:13px;background:var(--surface);border:0;padding:0 8px}
 .cards{display:grid;gap:8px;padding:0 12px;grid-template-columns:repeat(auto-fill,minmax(154px,1fr))}
@@ -211,8 +210,9 @@ body:has(#undo) #recompute-banner{bottom:calc(74px + env(safe-area-inset-bottom)
 .sh-row.h{font-size:11px;color:var(--muted);font-weight:700}
 .sh-row.h span:last-child{font-size:11px}
 .sh-row.lo{grid-template-columns:1fr auto 44px}
-.menu-i{display:flex;width:100%;align-items:center;gap:14px;padding:12px 4px;border:0;border-bottom:1px solid var(--border);font:inherit;font-size:15px;font-weight:650;background:none;color:var(--text);text-align:left;cursor:pointer}
-.menu-i small{display:block;font-size:12px;font-weight:500;color:var(--muted);margin-top:2px;line-height:1.35}
+.menu-i{display:flex;width:100%;align-items:center;gap:14px;padding:13px 4px;border:0;border-bottom:1px solid var(--border);font:inherit;font-size:15px;font-weight:650;background:none;color:var(--text);text-align:left;cursor:pointer}
+.menu-i .mut{margin-left:auto;font-size:13px}
+.menu-end{margin-top:22px}
 .menu-i .ico{flex-shrink:0;color:var(--muted)}
 .tmp{display:inline-block;background:#7c3aed;color:#fff;border-radius:5px;padding:1px 5px;font-size:9.5px;font-weight:800;line-height:1.35;letter-spacing:.04em;text-transform:uppercase;vertical-align:1px;white-space:nowrap}
 #undo{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:900;display:flex;align-items:center;gap:12px;max-width:calc(100vw - 24px);background:var(--text);color:var(--bg);border-radius:12px;padding:8px 8px 8px 14px;font-size:13px;font-weight:600;box-shadow:var(--sh2)}
@@ -245,23 +245,20 @@ body:has(#undo) #recompute-banner{bottom:calc(74px + env(safe-area-inset-bottom)
   </header>
 
   <section id="day" class="hidden">
-    <div id="day-goals"></div>
-    <div>
-      <div class="exrow">
-        <label>Exercise, cal<input type="number" id="ex-input" min="0" max="5000" step="10" inputmode="numeric" placeholder="0"></label>
-        <button class="chip" data-act="presets">Pick activity</button>
-        <button class="chip" id="btn-sleep" data-act="sleep"></button>
-        <button class="chip" data-act="skipdays">Skip tracking</button>
-      </div>
-      <p class="say" id="sleep-say"></p>
+    <div class="exrow">
+      <label>Exercise, cal<input type="number" id="ex-input" min="0" max="5000" step="10" inputmode="numeric" placeholder="0"></label>
+      <button class="chip" data-act="presets">Pick activity</button>
+      <button class="chip" id="btn-sleep" data-act="sleep"></button>
+      <button class="chip" data-act="skipdays">Skip tracking</button>
     </div>
+    <div id="day-goals"></div>
     <div id="week"></div>
   </section>
 
   <div id="lib-banner" class="hidden"></div>
   <div id="notices"></div>
 
-  <div class="sec">Eaten today<button id="btn-buy" class="hidden" data-act="tobuy"></button></div>
+  <div class="sec">Eaten today<i id="ate-n"></i><button id="btn-buy" class="hidden" data-act="tobuy"></button></div>
   <div id="plate"></div>
   <main id="foods-wrap">
     <select id="sort-sel" aria-label="Sort foods">
@@ -1792,7 +1789,7 @@ function weekRelaxAvg(){
   return days.reduce((n,d)=>n+d.score,0)/days.length;
 }
 
-// Shared ladder for the days of the week, today's score and its notice, and the
+// Shared ladder for the days of the week, today's score, and the
 // +N on cards. The goals are set strict on purpose, so a day that ends a few
 // steps up is a normal day (the user's words, to-do e0eb) and reads green;
 // twice that is amber, beyond it red.
@@ -2659,24 +2656,22 @@ function renderTop(st){
   document.getElementById('top-goals').innerHTML=goalBar(cal)+`<div class="a-g">${rest.map(i=>
     `<div><span${i.steps?` class="${stepTone(n)}"`:''}>${esc(shortName(i.g))}</span><b class="${i.tone==='go'?'':'c-'+i.tone}">${i.now}</b>${goalBar(i)}</div>`).join('')}</div>`;
   const b=document.getElementById('btn-day');
-  b.textContent=_dayOpen?'Less ▴':'Goals in words, exercise, week ▾';
+  b.textContent=_dayOpen?'Less ▴':'Exercise, goals, week ▾';
   b.setAttribute('aria-expanded',_dayOpen);
   document.getElementById('day').classList.toggle('hidden',!_dayOpen);
 }
 
 function renderDay(st){
   const gs=goalsOn(), cal=goalInfo(gs.find(g=>g.type==='range'),st);
-  const line=i=>`<div class="a-line"><span>${esc(i.g.name)}${i.steps?' 🔓':''} <span class="mut">${i.now}${isAvg(i.g)?'':` of ${i.aim}`}${i.g.unit?' '+esc(i.g.unit):''}${
+  const win=r=>`${num(cal.t-r)} to ${num(cal.t+r)}`;
+  const line=(i,now,was)=>`<div class="a-line"><span>${esc(i.g.name)}${i.steps?' 🔓':''} <span class="mut">${now}${i.g.unit?' '+esc(i.g.unit):''}${i.steps?`, was ${was}`:''}${
     i.g.weekly?` (${fmtBig(i.g.threshold,i.g)} a week)`:''}</span></span><b class="c-${i.tone}">${i.say}</b></div>`;
-  document.getElementById('day-goals').innerHTML=S.skipDay?'':[cal,...gs.filter(g=>g!==cal.g).map(g=>goalInfo(g,st))].map(line).join('')
-    +`<p class="say">Finish between ${num(cal.lo)} and ${num(cal.hi)} calories${S.exCals?`, ${num(S.exCals)} of them for exercise`:''}.${S.body.on?' The target comes from your weigh-ins.':''}</p>`;
+  document.getElementById('day-goals').innerHTML=S.skipDay?'':line(cal,win(effRange(cal.g)),win(cal.g.range))
+    +gs.filter(g=>g!==cal.g).map(g=>goalInfo(g,st)).map(i=>line(i,i.now+(isAvg(i.g)?'':` of ${i.aim}`),fmtBig(baseThr(i.g),i.g))).join('');
 
   const d=addDays(todayStr(),-1), x=S.body.days[d]?.x||0, sl=document.getElementById('btn-sleep');
   sl.classList.toggle('on',!!x);
-  sl.textContent=x?`Ate late, +${x} on ${fmtDay(d)} ✓`:'Ate extra to sleep';
-  document.getElementById('sleep-say').textContent=x
-    ? `${x} cal counted on ${fmtDay(d)} for the weight estimate. Tap again to undo.`
-    : `“Ate extra to sleep” counts ${S.body.snack||BODY_DEF.snack} cal on ${fmtDay(d)}, for the weight estimate only.`;
+  sl.innerHTML=`Ate extra to sleep${x?' ✓':''}<span class="mut">+${x||S.body.snack||BODY_DEF.snack} on ${fmtDay(d)}</span>`;
 
   draw(document.getElementById('week'),weekHtml(st));
 }
@@ -2703,20 +2698,15 @@ function weekHtml(st){
     if(vr){ const top=Math.round(vs.topShare*100), over=repeatTagSet(vs,{topPct:effThr(vr)}).size>0;
       more+=line('Most eaten family',vs.topTag?`${esc(vs.topTag)}, ${top}%`:'none yet',`limit ${effThr(vr)}%`,over?'c-bad':'c-ok',act); }
   }
-  return `<div class="days">${h}</div>
-    <p class="say">Each number is how many steps you loosened your goals that day: up to ${FEW_STEPS} is normal. Average ${Math.round(weekRelaxAvg()*10)/10}. A day logged to less than ${Math.round(QUALIFY_PCT*100)}% of its goals is left out.</p>${more}`;
+  return `<div class="a-line"><span>Steps loosened</span><span class="mut">average ${Math.round(weekRelaxAvg()*10)/10}</span></div>
+    <button class="days" data-act="skipdays" aria-label="Skip tracking a day">${h}</button>${more}`;
 }
 
 function renderNotices(){
-  const n=totalSteps(S.relaxSteps);
-  const what=S.goals.filter(g=>stepsOf(g)>0).map(g=>{ const r=applySteps(g,stepsOf(g));
-    return g.type==='range'?`${esc(shortName(g))} within ${fmtBig(r.range,g)} (was ${fmtBig(g.range,g)})`
-      :`${esc(shortName(g))} ${fmtBig(r.threshold,g)} (was ${fmtBig(baseThr(g),g)})`; }).join(', ');
   draw(document.getElementById('notices'),
     (_unsaved.size?'<div class="note2"><span><b>Not saved.</b> This browser has no room left for the app’s data: what you change now is gone when the app closes. Library can export a copy.</span><button data-act="library">Library</button></div>':'')
     +(S.skipDay?'<div class="note2 info"><span>Today is not tracked.</span><button data-act="track">Track today</button></div>'
-      :S.trackingMode?'<div class="note2 info"><span>Only tracking: planning is paused, any food can be added.</span><button data-act="plan">Plan again</button></div>':'')
-    +(n?`<div class="note2${relaxTone(n)?'':' few'}"><span><b>${n} step${n===1?'':'s'} loosened today.</b> ${what}</span><button data-act="restore">Restore</button></div>`:''));
+      :S.trackingMode?'<div class="note2 info"><span>Only tracking: planning is paused, any food can be added.</span><button data-act="plan">Plan again</button></div>':''));
 }
 
 function openVarietyModal(){
@@ -2875,14 +2865,12 @@ function effGoals(){ return goalsWithSteps(S.relaxSteps||{}); }
 function totalSteps(steps){ return Object.values(steps||{}).reduce((a,b)=>a+(b||0),0); }
 
 // ── Plate and foods ───────────────────────────
-function stepper(f, s){
-  const b=(act,label,t)=>`<button data-act="${act}" data-id="${esc(f.id)}" aria-label="${label}">${t}</button>`;
-  return `<span class="step">${b('less','One less','−')}<b>${s}</b>${b('add','One more','+')}</span>`;
-}
+// The food tapped last comes first, so a wrong tap is in view and one press from gone
 function renderPlate(){
-  const ate=allFoods().filter(f=>servingsOf(f.id)>0);
-  draw(document.getElementById('plate'),ate.map(f=>
-    `<div class="plate"><button class="pn" data-act="sheet" data-id="${esc(f.id)}">${esc(f.name)}</button>${tempTag(f)}${stepper(f,servingsOf(f.id))}</div>`).join('')
+  const foods=new Map(allFoods().map(f=>[f.id,f])), ate=Object.keys(S.servings).reverse().filter(id=>servingsOf(id)>0&&foods.has(id));
+  document.getElementById('ate-n').textContent=ate.length||'';
+  draw(document.getElementById('plate'),ate.map(id=>{ const f=foods.get(id), n=servingsOf(id);
+    return `<div class="plate"><button class="pn" data-act="sheet" data-id="${esc(id)}">${esc(f.name)}</button>${tempTag(f)}${n>1?`<b class="c-go">×${n}</b>`:''}<button class="less" data-act="less" data-id="${esc(id)}" aria-label="One less ${esc(f.name)}">−</button></div>`; }).join('')
     || '<p>Nothing yet. Tap a food to add it.</p>');
   const n=allFoods({includeArchived:true}).filter(toBuy).length, buy=document.getElementById('btn-buy');
   buy.classList.toggle('hidden',!n);
@@ -2984,8 +2972,6 @@ function fillSheetSay(){
 
 // ── Menu ──────────────────────────────────────
 const MENU_ICON={
-  add:'<path d="M12 5v14M5 12h14"/>',
-  ai:'<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/>',
   cmp:'<path d="M8 4v16M16 4v16M3 9l5-5 5 5M11 15l5 5 5-5"/>',
   goals:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/>',
   weight:'<rect x="3" y="4" width="18" height="17" rx="4"/><path d="M8 9a5.5 5.5 0 0 1 8 0l-2.5 2.5h-3z"/>',
@@ -2997,18 +2983,16 @@ const MENU_ICON={
 };
 function openMenu(){
   const est=bodyEstimate();
-  const row=(icon,act,name,say)=>`<button type="button" class="menu-i" data-act="${act}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${MENU_ICON[icon]}</svg><span>${name}<small>${say}</small></span></button>`;
+  const row=(icon,act,name,now='')=>`<button type="button" class="menu-i" data-act="${act}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${MENU_ICON[icon]}</svg>${name}<span class="mut">${now}</span></button>`;
   openModal(`<h2>Menu</h2>
-    ${row('add','newfood','Add a food','Type its numbers yourself')}
-    ${row('ai','ai','Ask the assistant','Look up or change foods by asking')}
-    ${row('cmp','compare','Compare foods','Pick between two at a time')}
-    ${row('goals','goals','Goals','Targets, limits, and what the coloured edge means')}
-    ${row('weight','weight','Weight',(est?`About ${est.w.toFixed(1)} lb now. `:'')+'Weigh-ins and the automatic calorie goal')}
-    ${row('tabs','tabs','Food groups','Meals, snacks and your own')}
-    ${row('lib','library','Library and backup','Archived foods, export, copy on the PC')}
-    ${row('end','endday','End the day','Score today now; what you eat next counts for tomorrow')}
-    ${row('week','resetweek','Start the week over','Days before today stop counting')}
-    ${row('reset','resetday','Reset the day','Clear everything eaten today')}
+    ${row('cmp','compare','Compare foods')}
+    ${row('goals','goals','Goals')}
+    ${row('weight','weight','Weight',est?`${est.w.toFixed(1)} lb`:'')}
+    ${row('tabs','tabs','Food groups')}
+    ${row('lib','library','Library and backup')}
+    <div class="menu-end">${row('end','endday','End the day')}
+    ${row('week','resetweek','Start the week over')}
+    ${row('reset','resetday','Reset the day')}</div>
     <div class="mactions"><button type="button" class="btn btn-cancel">Close</button></div>`);
 }
 
@@ -3082,8 +3066,8 @@ function openRelaxDialog(f, p){
 // check found no finished day from here): they are taken by themselves, a
 // dead-end warning is never the right answer. Steps held and the day can finish:
 // a food taken off or a goal changed may have made some needless, so ask again;
-// as many as before stay as they are. The notice and the score keep it visible,
-// "Restore" undoes it. _settled is the state last answered for; one that is stuck
+// as many as before stay as they are. The score at the top keeps it visible.
+// _settled is the state last answered for; one that is stuck
 // AND settled has no answer (renderBanner says so).
 let _settled=null;
 function stepsKey(){ return incFeasHash()+'|'+JSON.stringify(S.relaxSteps||{}); }
@@ -3106,7 +3090,7 @@ function settleSteps(stuck){
 // Bypasses addServing's _incComputing guard: the user explicitly confirmed this
 // add via the relax dialog, and goals/state just changed anyway.
 function forceAddServing(id){
-  S.servings[id]=servingsOf(id)+1;
+  serveOne(id);
   dayChanged();
 }
 
@@ -3157,8 +3141,13 @@ function nextTap(){
 // The day is over before the planner could say: what was tapped counts on the day it was tapped.
 // Not what a dialog still asks about.
 function countWaiting(){
-  for(const id of waiting()) if(id!==_asking&&!isExcluded(id)&&allFoods().some(f=>f.id===id&&!f.archived)) S.servings[id]=servingsOf(id)+1;
+  for(const id of waiting()) if(id!==_asking&&!isExcluded(id)&&allFoods().some(f=>f.id===id&&!f.archived)) serveOne(id);
   keepWaiting([]);
+}
+// Put in anew each time: the order of the keys is the order he ate in, which the plate shows
+function serveOne(id){
+  const n=servingsOf(id)+1; delete S.servings[id]; S.servings[id]=n;
+  document.getElementById('plate').scrollLeft=0;
 }
 function addServing(id){
   // Until the exact answer is in, a card goes by the rough estimate, which lets in too much: the
@@ -3527,18 +3516,21 @@ function extrasFromForm(form, prev){
 
 // ── Add Food modal ────────────────────────────
 function openAddModal(){
+  let eat=true;
   openModal(`<h2>Add a food</h2>
     <form>
       ${foodFields({category:S.categories[0]?.id})}
       <label class="row"><span>Keep it after today<small>Off: it is marked TEMP and gone tomorrow. The 🗑 on its card deletes it sooner.</small></span><input type="checkbox" name="keep" checked></label>
-      <div class="mactions"><button type="submit" class="btn pri">Add</button><button type="button" class="btn btn-cancel">Cancel</button></div>
+      <div class="mactions three"><button type="submit" class="btn pri">Add to today</button><button type="submit" class="btn" id="btn-list">To the list</button><button type="button" class="btn btn-cancel">Cancel</button></div>
     </form>`,
     form=>{
       const f={id:'custom-'+Date.now(), ...foodFromForm(form,{})};
       if(!f.name||f.cal<0) return;
       (form.elements.keep.checked?S.custom:S.temp).push(f);
+      if(eat) keepWaiting([...waiting(),f.id]); // as a tap on its card, once the planner knows it
       saveState(); closeModal(); render();
     });
+  document.getElementById('btn-list').addEventListener('click',()=>{ eat=false; setTimeout(()=>{ eat=true; }); }); // a field that is not right yet: the next press decides anew
 }
 
 // ── Edit Food modal ───────────────────────────
@@ -4149,7 +4141,7 @@ function openAIModal(){
       <input type="text" id="chat-inp" placeholder="Add a bowl of chili, just today" aria-label="Your message" autocomplete="off">
       <button type="submit" class="btn pri" id="chat-send">Send</button>
     </form>
-    <div class="mactions" style="grid-template-columns:repeat(3,minmax(0,1fr))"><button type="button" class="btn" id="btn-ai-new">New chat</button><button type="button" class="btn" id="btn-ai-cfg">Setup</button><button type="button" class="btn btn-cancel wide" style="grid-column:auto">Close</button></div>`,
+    <div class="mactions three"><button type="button" class="btn" id="btn-ai-new">New chat</button><button type="button" class="btn" id="btn-ai-cfg">Setup</button><button type="button" class="btn btn-cancel">Close</button></div>`,
     ()=>{
       const inp=document.getElementById('chat-inp');
       const text=inp.value.trim();
@@ -4175,7 +4167,6 @@ const ACT={
   presets:showPresetPicker, sleep:toggleSleepSnack, skipdays:openSkipDays, variety:openVarietyModal,
   plan:()=>{ S.trackingMode=false; saveState(); render(); },
   track:()=>{ if(S.skipDay) toggleSkipDay(todayStr()); },
-  restore:()=>{ S.relaxSteps={}; dayChanged(); },
   menu:openMenu, newfood:openAddModal, ai:openAIModal, compare:openCompare, goals:openSettings, weight:openBodyModal,
   tabs:openCategoriesModal, library:openLibraryModal, endday:endDayNow, resetweek:resetWeek, resetday:resetDay,
 };

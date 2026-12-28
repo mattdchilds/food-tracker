@@ -6,16 +6,8 @@ Written by `/go` sessions (`.claude/skills/go/SKILL.md`). Matthew's own queue is
 
 What waits on your eyes or a decision. Delete an entry once answered.
 
-- **One switch on the PC, and your phone and PC show the same day.** In the PC's browser: Meal Planner, menu, Library and backup, "Same on phone and PC"; say yes if Chrome asks about your network, and yes to using the foods there.
-  Open the app on your phone once before that: it has the switch on already and sends your newest day first. One minute.
-
-- **Less to read, and the food you just tapped in view?** 1. The menu fits on one screen: only names, and what resets or ends something stands apart. Add a food and the assistant keep their buttons at the top.
-  2. Exercise first under the top, the three explanations gone: what "Ate extra to sleep" does stands on its button. 3. Eaten today counts the foods and begins with the last one tapped, so a wrong tap is one press from gone;
-  a second serving is a tap on the card or the name. `I:/go/data/shown/meals-design-20261225/` (your foods, a made-up week). Yes, or which ones.
-
-- **What you type in is eaten, and one box less?** Three people who had never seen the app tried it on made-up foods. 1. Add a food gets "Add to today" beside "To the list": now a new food only lands among the cards, and two of two had to look for it and tap it.
-  2. The box "2 steps loosened today" goes: the open lock at the top has the number, Goals in words says what was loosened. Its Restore button never helped (tried on three days: the same steps are back at once), and the box pushes the cards down under your finger.
-  3. A tap on the seven days of the week opens the Skip tracking calendar: all three tapped a day there, and nothing happens. `I:/go/data/shown/meals-stranger-20261227/` (made-up foods). Yes, or which ones.
+- **Turn on sharing in the PC's browser** (you approved it; the browser asks you, so no go can press it). First open Meal Planner on your phone once, so it sends your newest day: the PC's last copy is from Dec 25.
+  Then on the PC: Meal Planner, menu, Library and backup, "Same on phone and PC". Say yes if Chrome asks about your network, and yes to using the foods there. One minute.
 
 ## Projects
 
@@ -23,7 +15,7 @@ What waits on your eyes or a decision. Delete an entry once answered.
 "Make a desktop version of app (I'd use thru home app)" (2026-12-26)
 **Fixed:** one app, one file: the phone keeps its one column (his choice, 4f30), the wide look is for wide windows only. Opened from Home, in the same tab.
 **Steps**
-- The look he picks, on a window from some 1,100 pixels. Waits: which of the three (asked 2026-12-27). Proof: 1600 x 900 and 1100 wide with his foods, `press-check` at that size too, the phone pixel for pixel as before.
+- The look on a window from some 1,100 pixels. His answer, 2026-12-27: "I like 1 and 2, as different screens", so the cards and the table both, with a way to switch. Next to build. Proof: 1600 x 900 and 1100 wide with his foods, `press-check` at that size too, the phone pixel for pixel as before.
 **Done**
 - 2026-12-27: by keys. Typing goes to the food of that name, Enter adds it, Escape closes a dialog or lets go, Tab stays in the dialog. The same whichever look he picks; its `scroll-margin` on the cards needs a look then.
 - 2026-12-27: the same day, foods, goals and weigh-ins on every device with "Same on phone and PC" on. Works once he has ticked it on the PC (For Matthew).
@@ -62,6 +54,14 @@ Candidate free-time work, one line each.
 ## Done and dead ends
 
 Newest first: date, item, what came of it.
+
+- **2026-12-27, to-dos 15a5 and c36d: the six changes he approved ("All b approved", b = the new picture of each pair), and 5555.** Both patches in, by hand where they met newer code.
+  Menu: names only, 23 words, all in view, what resets or ends apart. Under the top: exercise first, the explanations gone, "Steps loosened" over the week, a tap on the week opens Skip tracking. Eaten today: a count, the last tapped first, ×2 for a second serving.
+  Add a food: "Add to today" (a tap on its card: waits for the planner, asks when it does not fit) beside "To the list". The box for steps loosened and Restore are gone; the goals in words say what a loosened one was, calories with both windows.
+  Other than in the pictures: "+200 on Dec 24" without "cal", so Skip tracking (newer than that picture) fits beside it at 412 px; at 360 it goes on a row of its own and the longest goal lines wrap. A food counted at the end of a day goes through `serveOne` too, so the order holds.
+  Phone and PC may show Eaten today in another order after both added: the order is no change to share (`same` does not look at it), on purpose, or idle devices would send.
+  Proof: hidden Chromium with his foods, 412 and 360 px, 29 checks each, clean. `names-check`, `body-sim`, `solver-check` OK; `press-check` seeds 311 and 312, 900 presses, `plan-check` 101, `days-check` 151 and 152, `ai-check` 13, `pc-copy/both-check.py` 51, `pc-copy/check.py` 81 clean. `CACHE_VERSION` v81. Not seen on his phone.
+  5555: nothing to build. The copy server answers over Tailscale as the app needs it (tried); its last copy is of Dec 25, 05:50, so neither device has shared yet. Only he can press the switch: a shorter entry stands under For Matthew.
 
 - **2026-12-27, to-do c1a4, its step by keys** (the look waits on him, this did not). On the PC: type a food's name anywhere on the page and its card is marked and in view ("oatm", or "chip bu" for Chipotle Chicken Burrito); Enter adds it, or asks with its +N; the menu key opens its page.
   Escape closes any dialog. Before, Escape did nothing, Tab went on through the page behind a dialog, and no card could be reached without a mouse. A sort order picked with the mouse no longer takes the letters typed next. Compare goes by keys too. Nothing new stands on the screen.

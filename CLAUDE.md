@@ -143,8 +143,8 @@ between press and release is lost if its card was replaced (and laying out all c
 - `#top`, always in view: calories, the other goals (the first 7), three buttons (assistant, add, menu). `renderTop`.
   Before the calories, the way back to Home, his front page of all apps (to-do 0097; copied from `I:/hub/home-button.html`):
   hidden until Home has opened the app on that device (`home-page` in localStorage), so nobody else sees it.
-- `#day`, opened by the button under it: the goals in words, exercise, sleep, the week. `renderDay`, `weekHtml`.
-- `#notices` (tracking only, steps loosened), `#plate`, `#foods`. A card shows every goal's number; `foodTone` colours
+- `#day`, opened by the button under it: exercise, sleep, skip tracking, the goals in words (a loosened one says what it was), the week (a tap on it opens Skip tracking). `renderDay`, `weekHtml`.
+- `#notices` (not saved, tracking only; no box for steps loosened: the 🔓 at the top has the number), `#plate` (last tapped first: the order of the keys of `S.servings` is the order he ate in, so add a serving through `serveOne`), `#foods`. A card shows every goal's number; `foodTone` colours
   only what stands out per calorie over the library.
 - `openFoodSheet(id)`, behind ⋯ or a long press: one food's numbers, the day with one more of it, whether it fits and why
   not (`fillSheetSay`, written again as answers come in), and skip, edit, delete. `openMenu()` holds everything else.
@@ -226,7 +226,7 @@ A goal is never relaxed by a bespoke number. Every goal has a **fixed step**
   `totalSteps(S.relaxSteps)`; there is no separate score field. **A few steps is a
   normal day**: the goals are the strict guideline numbers on purpose and the
   user expects to go up a few (to-do e0eb), so don't loosen a goal to bring the
-  score down, and don't draw up to `FEW_STEPS` (3) as a warning. Try a food, back it out, and once `settleSteps()` or "Restore"
+  score down, and don't draw up to `FEW_STEPS` (3) as a warning. Try a food, back it out, and once `settleSteps()`
   gives the rung back the score drops with it (the user's ask, to-do 5108; it was
   a high-water mark until 2026-12-14). `saveDayState()` writes the held total as
   `relaxScore` so `HIST` keeps what the day ended on.
@@ -234,8 +234,8 @@ A goal is never relaxed by a bespoke number. Every goal has a **fixed step**
   the window's days oldest→newest with each day's score, `weekHtml` draws
   a box with that number per day, and `weekRelaxAvg()` — the one weekly figure
   the UI gives — is their rolling mean. `relaxTone(n)` is the shared
-  green / amber / red ladder (0–3 / 4–6 / 7+) for those boxes, today's score
-  and its notice; a card's +N is coloured by the day it would make (held + N).
+  green / amber / red ladder (0–3 / 4–6 / 7+) for those boxes, today's score;
+  a card's +N is coloured by the day it would make (held + N).
 
 **One question answers every loosening: the fewest steps, over all goals together, that a finished day
 can do with** (the worker's `pushSweep`). It raises a price ceiling one step at a time until a plan
@@ -260,7 +260,7 @@ which compares them.
 calls `settleSteps()` in two cases: the exact check found no finished day from here (`incFeas.canFinish` false), then the
 fewest steps are taken by themselves, no button, no warning; or the day can finish with steps held, then it takes the
 new set only if that is fewer (a food taken off, a goal changed), so a tie never swaps one goal for another. `_settled` is the state
-(`stepsKey()`) last answered for, written after the new steps are in: "Restore" brings back a state that is
+(`stepsKey()`) last answered for, written after the new steps are in: Undo of a deleted food brings back a state that is
 not that one, so it is asked again. A question dropped by a dialog leaves `_settled` alone and the render after it asks anew.
 Only a state that is stuck and answered shows a message.
 
