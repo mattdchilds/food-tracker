@@ -1311,7 +1311,10 @@ async function sendPcCopy(){
     else await syncPc();
     _pcFailed=0; _pcBlocked=false;
     if(pcJoined()&&Date.now()-LS.get(lk('pcHeard'),0)>36e5) LS.set(lk('pcHeard'),Date.now());
-  }catch(e){ _pcFailed=Date.now(); _pcAgain=false; _pcBlocked=await pcBlocked(); }
+  }catch(e){
+    _pcFailed=Date.now(); _pcAgain=false; _pcBlocked=await pcBlocked();
+    if(!LS.get(lk('pcTried'),0)) LS.set(lk('pcTried'),_pcFailed); // never heard: the silence counts from here
+  }
   _pcBusy=false;
   markPcSilent();
   if(_pcAgain) schedulePcCopy();
@@ -1530,7 +1533,7 @@ async function setPcCopy(on){
 function pcSilent(){
   if(!pcCopyOn()||!_pcFailed) return '';
   const at=LS.get(lk('pcHeard'),0)||LS.get(lk('pcCopyAt'),0);
-  return _pcBlocked ? 'Chrome blocks the PC' : at&&Date.now()-at>2*864e5 ? `Not shared since ${fmtDay(localDateStr(new Date(at)))}` : '';
+  return _pcBlocked ? 'Chrome blocks the PC' : Date.now()-(at||LS.get(lk('pcTried'),Date.now()))<=2*864e5 ? '' : at ? `Not shared since ${fmtDay(localDateStr(new Date(at)))}` : 'Nothing shared yet';
 }
 function markPcSilent(){
   const b=document.getElementById('btn-menu'), say=pcSilent();
@@ -2468,13 +2471,19 @@ function openBodyModal(){
     form=>{
       const b=S.body, d=new FormData(form), n=k=>parseFloat(d.get(k))||0;
       const sets=()=>JSON.stringify([b.on,b.heightIn,b.age,b.sex,b.activity,b.rate,b.floor]), was=sets(); // what the target is made of
-      Object.assign(b,{on:!!d.get('on'), heightIn:n('ft')&&n('ft')*12+n('inch'), age:n('age'), sex:d.get('sex')==='f'?'f':'m',
-        activity:n('activity')||BODY_DEF.activity, rate:n('rate'),
-        floor:Math.max(0,n('floor')), snack:Math.max(0,n('snack'))||BODY_DEF.snack});
+      if(!b.heightIn||changed('on')) b.on=!!d.get('on'); // the first time it stands ticked before it is on
+      if(changed('ft','inch')) b.heightIn=n('ft')&&n('ft')*12+n('inch');
+      if(changed('age')) b.age=n('age');
+      if(changed('sex')) b.sex=d.get('sex')==='f'?'f':'m';
+      if(changed('activity')) b.activity=n('activity')||BODY_DEF.activity;
+      if(changed('rate')) b.rate=n('rate');
+      if(changed('floor')) b.floor=Math.max(0,n('floor'));
+      if(changed('snack')) b.snack=Math.max(0,n('snack'))||BODY_DEF.snack;
       takeWeight();                          // a weigh-in typed but not yet logged goes in with the save
       if(sets()!==was){ b.goal=0; b.goalDate=b.wtDate=''; b.band=null; }  // the target jumps straight to the new estimate
       settle();                             // nothing but a weigh-in typed, it is Log: Enter in the weight field lands here
     });
+  const changed=changes(document.querySelector('#mbox form'));
   chart.wire();
   // A weigh-in or a setting changed: a new target, saved, everything drawn again
   function settle(){
@@ -2795,6 +2804,8 @@ function render(){
   ensurePushCosts(feas);
   renderPlate();
   renderFoods(feas);
+  const page=dialogOpen()&&getFoodById(document.getElementById('sheet-say')?.dataset.id);
+  if(page) draw(document.getElementById('sheet-rows'),sheetRows(page));
   fillSheetSay();
   nextTap();
 }
@@ -2943,13 +2954,14 @@ function openVarietyModal(){
     form=>{
       const d=new FormData(form);
       const [vd,vr]=['variety_min','variety_max'].map(t=>S.goals.find(g=>g.type===t)); // another window's save may have been loaded
-      vd.threshold=Math.max(1,Math.min(50,parseInt(d.get('minTags'))||DEF_VARIETY.minTags));
-      vd.enabled=!!d.get('divOn');
-      vr.threshold=Math.min(100,Math.max(5,parseInt(d.get('topPct'))||DEF_VARIETY.topPct));
-      vr.enabled=!!d.get('repOn');
-      for(const g of [vd,vr]) if(!g.enabled) delete S.relaxSteps[g.id]; // as in Goals
+      if(changed('minTags')) vd.threshold=Math.max(1,Math.min(50,parseInt(d.get('minTags'))||DEF_VARIETY.minTags));
+      if(changed('divOn')) vd.enabled=!!d.get('divOn');
+      if(changed('topPct')) vr.threshold=Math.min(100,Math.max(5,parseInt(d.get('topPct'))||DEF_VARIETY.topPct));
+      if(changed('repOn')) vr.enabled=!!d.get('repOn');
+      for(const g of [vd,vr]) if(g.enabled===false) delete S.relaxSteps[g.id]; // as in Goals
       closeModal(); dayChanged();
     });
+  const changed=changes(document.querySelector('#mbox form'));
 }
 
 function resetWeek(){
@@ -3180,20 +3192,23 @@ function tapFood(id){
 }
 
 // ── The sheet behind ⋯ (or a long press): all about one food ──
+// One food's numbers beside the day with one more of it. render() draws them again: the assistant may change them under the open page
+function sheetRows(f){
+  const goals=goalsOn(), ranges=perCalRanges(allFoods(),goals), now=S.servings; S.servings={...now,[f.id]:servingsOf(f.id)+1};
+  const st=computeStats(); S.servings=now;
+  return '<div class="sh-row h"><span></span><span>One serving</span><span>Day with one more</span></div>'+goals.map(g=>{ const i=goalInfo(g,st), cal=g.type==='range';
+    return `<div class="sh-row"><span>${esc(g.name)}</span><b class="${cal?'':foodTone(f,g,ranges)}">${foodVal(f,g)}${g.unit&&!cal?' '+esc(g.unit):''}</b><span class="c-${i.tone}">${i.now} / ${i.aim}</span></div>`; }).join('');
+}
 function openFoodSheet(id){
   const f=getFoodById(id); if(!f) return;
-  const s=servingsOf(id), skip=isExcluded(id), goals=goalsOn(), ranges=perCalRanges(allFoods(),goals);
-  const now=S.servings; S.servings={...now,[id]:s+1};
-  const st=computeStats(); S.servings=now;
-  const rows=goals.map(g=>{ const i=goalInfo(g,st), cal=g.type==='range';
-    return `<div class="sh-row"><span>${esc(g.name)}</span><b class="${cal?'':foodTone(f,g,ranges)}">${foodVal(f,g)}${g.unit&&!cal?' '+esc(g.unit):''}</b><span class="c-${i.tone}">${i.now} / ${i.aim}</span></div>`; }).join('');
+  const s=servingsOf(id), skip=isExcluded(id);
   const often=vtagsOf(f).find(t=>repeatTagSet(varietyStats(),varietyCfg()).has(t));
   const btn=(act,text,cls='')=>`<button type="button" class="btn ${cls}" data-act="${act}" data-id="${esc(id)}">${text}</button>`;
   openModal(`<h2>${esc(f.name)}${tempTag(f)}</h2>
     <p class="mut" style="font-size:13.5px;line-height:1.5;margin-bottom:10px"><span id="sheet-say" data-id="${esc(id)}"></span>${
       isTemp(f)?' Temporary: gone tomorrow.':''}${
       often?` You eat this often: ${esc(often)} is ${varietyCfg().topPct}% or more of this week’s servings.`:''}</p>
-    <div class="sh-row h"><span></span><span>One serving</span><span>Day with one more</span></div>${rows}
+    <div id="sheet-rows">${sheetRows(f)}</div>
     <div class="mactions">${toBuy(f)?btn('bought','Bought','pri'):skip?'':btn('add',s?'Add one more':'Add to today','pri')}${s?btn('less','Take one off'):''}${
       toBuy(f)?'':btn('skip',skip?'Stop skipping':'Skip today')}${btn('edit','Edit food')}${isTemp(f)?btn('del','Delete','dng'):toBuy(f)?'':btn('buy','Need to buy')}
       <button type="button" class="btn btn-cancel">Close</button></div>`);
@@ -3521,6 +3536,12 @@ function openModal(html, onSubmit){
   }
   box.querySelector('.btn-cancel')?.addEventListener('click',closeModal);
 }
+// Which fields of a form were changed since this was asked. Save writes only those: the other device, another
+// window or the assistant may have changed the rest while it was open
+function changes(form){
+  const says=()=>Object.fromEntries(new FormData(form)), had=says();
+  return (...names)=>{ const now=says(); return names.some(k=>now[k]!==had[k]); };
+}
 // settleSteps() holds still while a dialog is open: the render lets it go on
 function closeModal(){
   document.getElementById('overlay').classList.add('h');
@@ -3631,26 +3652,20 @@ function openGoalEditModal(id){
     </form>`,
     form=>{
       const d=new FormData(form);
-      const type=g.builtin?g.type:d.get('type');
-      const name=d.get('name').trim();
+      const type=g.builtin?g.type:d.get('type'), name=d.get('name').trim(), v=parseFloat(d.get('gparam1'))||0;
       if(!name) return;
-      const unit=d.get('unit').trim();
-      const def=parseFloat(d.get('gdefault'))||0;
-      const updated={...(S.goals[at()]||g), name, unit, type, default:def, per:d.get('per')||''};
-      delete updated.rate;
+      const updated={...(S.goals[at()]||g)};
+      if(isNew||changed('name')) updated.name=name;
+      if(isNew||changed('unit')) updated.unit=d.get('unit').trim();
+      if(isNew||changed('gdefault')) updated.default=parseFloat(d.get('gdefault'))||0;
       if(type==='range'){
-        updated.goal=(g.id==='cal'&&S.body.on ? S.goals[at()].goal : parseFloat(d.get('gparam1')))||0; // Weight's target may be a new day's
-        updated.range=parseFloat(d.get('gparam2'))||0;
-        delete updated.threshold; delete updated.targetCategory;
-      } else if(type==='count_min'){
-        updated.threshold=parseFloat(d.get('gparam1'))||0;
-        updated.targetCategory=d.get('targetCategory')||'';
-        delete updated.goal; delete updated.range;
-      } else {
-        const v=parseFloat(d.get('gparam1'))||0;
-        if(updated.per){ updated.rate=v; updated.threshold=stand; updated.threshold=restThr(updated); }
-        else updated.threshold=v;
-        delete updated.goal; delete updated.range; delete updated.targetCategory;
+        if(changed('gparam1')&&!(g.id==='cal'&&S.body.on)) updated.goal=v; // else it is Weight's
+        if(changed('gparam2')) updated.range=parseFloat(d.get('gparam2'))||0;
+      } else if(isNew||changed('type','per','gparam1','targetCategory')){ // the kind, the number and what it goes by belong together
+        Object.assign(updated,{type, per:d.get('per')||'', threshold:v});
+        for(const k of ['rate','targetCategory','goal','range']) delete updated[k];
+        if(type==='count_min') updated.targetCategory=d.get('targetCategory')||'';
+        else if(updated.per){ updated.rate=v; updated.threshold=stand; updated.threshold=restThr(updated); }
       }
       if(isNew){ updated.id='cg_'+Date.now(); updated.builtin=false; }
       if(at()<0) S.goals.push(updated); else S.goals[at()]=updated;
@@ -3711,6 +3726,7 @@ function openGoalEditModal(id){
     }
   }
   renderParams(g.type);
+  const changed=changes(document.querySelector('#mbox form'));
   document.getElementById('gparams').addEventListener('input',ev=>{
     const e=ev.target;
     if(e.name==='targetCategory') held.group=e.value;
@@ -3901,7 +3917,7 @@ function showPresetPicker(){
 }
 
 function showPresetEditor(){
-  const working=S.exercisePresets.map(p=>({...p})), was=new Set(working.map(p=>p.id));
+  const was=S.exercisePresets, working=was.map(p=>({...p}));
   const grid='<div class="two" style="grid-template-columns:minmax(0,1fr) 84px 44px;gap:8px;margin-top:8px;align-items:center">';
   function draw(){
     openModal(`<h2>Edit activities</h2>
@@ -3913,9 +3929,7 @@ function showPresetEditor(){
       </form>`,
       ()=>{
         flush();
-        // What another window added or deleted meanwhile stays so
-        const now=S.exercisePresets, has=new Set(now.map(p=>p.id));
-        S.exercisePresets=[...working.filter(p=>has.has(p.id)||!was.has(p.id)), ...now.filter(p=>!was.has(p.id))];
+        S.exercisePresets=join(was,working,S.exercisePresets,true); // what another window did meanwhile stays
         saveState();
         showPresetPicker();
       });
@@ -4062,6 +4076,7 @@ const AI = {
   unsent: '',   // a message that never reached the server: back in the field, to send again
   photos: [],   // {id,url}: go with the next message, and come back with one that never got there
   opening: 0,   // photos being made smaller: Send waits for them
+  chat: 0,      // counts the chats: a photo made smaller for the one before stays out of the new one
   busy: false,
   ask: null,    // the request under way: New chat ends it
   thread: 0,    // counts the threads: an answer to one that was forgotten meanwhile begins nothing
@@ -4300,14 +4315,16 @@ function aiUpdateFoods(args){
 const PHOTO_SIDE=1600;
 let _photos=0;
 async function aiPhoto(file){
+  const chat=AI.chat, put=(list,o)=>{ if(chat===AI.chat) AI[list].push(o); };
   AI.opening++; renderChatLog();
   try{
     const pic=await createImageBitmap(file), k=Math.min(1,PHOTO_SIDE/Math.max(pic.width,pic.height));
     const c=document.createElement('canvas'), x=c.getContext('2d');
     c.width=Math.max(1,Math.round(pic.width*k)); c.height=Math.max(1,Math.round(pic.height*k));
+    x.fillStyle='#fff'; x.fillRect(0,0,c.width,c.height); // a JPEG has no see-through: it would turn black
     x.imageSmoothingQuality='high'; x.drawImage(pic,0,0,c.width,c.height); pic.close();
-    AI.photos.push({id:'photo-'+ ++_photos,url:c.toDataURL('image/jpeg',.85)});
-  }catch{ AI.msgs.push({role:'_sys',content:'⚠ That photo cannot be opened.'}); }
+    put('photos',{id:'photo-'+ ++_photos,url:c.toDataURL('image/jpeg',.85)});
+  }catch{ put('msgs',{role:'_sys',content:'⚠ That photo cannot be opened.'}); }
   AI.opening--; renderChatLog();
 }
 
@@ -4433,7 +4450,7 @@ function openAIModal(){
       inp.value='';
       aiSend(text);
     });
-  document.getElementById('btn-ai-new').addEventListener('click',()=>{ AI.ask?.abort(); AI.ask=null; AI.busy=false; AI.msgs=[]; AI.unsent=''; AI.photos=[]; aiForget(); renderChatLog(); });
+  document.getElementById('btn-ai-new').addEventListener('click',()=>{ AI.ask?.abort(); AI.ask=null; AI.busy=false; AI.chat++; AI.msgs=[]; AI.unsent=''; AI.photos=[]; aiForget(); renderChatLog(); });
   // 'capture' has the phone open its camera at once: without it Android offers only photos already taken. A PC asks for a file
   const file=document.getElementById('chat-file');
   document.getElementById('btn-ai-photo').addEventListener('click',()=>file.click());
@@ -4442,6 +4459,8 @@ function openAIModal(){
     const b=ev.target.closest('button'); if(b){ AI.photos=AI.photos.filter(p=>p.id!==b.dataset.id); renderChatLog(); }
   });
   document.getElementById('btn-ai-cfg').addEventListener('click',openAISettingsModal);
+  // Words that came back and were cleared or changed stay so
+  document.getElementById('chat-inp').addEventListener('input',ev=>{ if(AI.unsent) AI.unsent=ev.target.value; });
   renderChatLog();
   document.getElementById('chat-inp').focus();
 }

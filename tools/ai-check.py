@@ -108,6 +108,22 @@ def main():
             pg.click('#mbox [type=submit]')
             return 'Setup, %s %s' % (field, to)
 
+        # Three things about photos that the asks below do not meet
+        see = """async () => { const c = new OffscreenCanvas(40, 40); await aiPhoto(await (c.getContext('2d'), c.convertToBlob()));
+          const i = new Image(); i.src = AI.photos[0].url; await i.decode(); const x = new OffscreenCanvas(40, 40).getContext('2d'); x.drawImage(i, 0, 0);
+          return x.getImageData(20, 20, 1, 1).data[0]; }"""
+        if pg.evaluate(see) < 250:
+            fault('a see-through photo goes out dark')
+        if pg.evaluate("""async () => { const c = new OffscreenCanvas(40, 40); c.getContext('2d'); const b = await c.convertToBlob(), work = [aiPhoto(b), aiPhoto(new Blob(['no']))];
+          document.getElementById('btn-ai-new').click(); await Promise.all(work); return AI.photos.length + AI.msgs.length + AI.opening; }"""):
+            fault('a photo still opening at New chat comes into the new one')
+        pg.evaluate("AI.unsent = 'Came back'; renderChatLog()")
+        pg.fill('#chat-inp', '')
+        pg.evaluate('renderChatLog()')
+        if pg.evaluate(CHAT)['field']:
+            fault('words cleared by hand come back')
+        pg.evaluate("AI.unsent = ''; document.getElementById('chat-inp').value = ''")
+
         now = pg.evaluate(FOODS)
         kept, temp, day = {n: [c, x] for n, c, x in now['kept']}, {}, now['day']
 

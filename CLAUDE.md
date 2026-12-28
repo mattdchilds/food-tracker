@@ -144,7 +144,7 @@ last number that is still a miss. A button names its action in `data-act`, looke
 holds its control), `.row`, `.picks`, a checkbox is a switch, `.mactions` last, always in view, with what saves or closes. Delete sits in the Edit of a thing, not in the
 list, and asks first; only a temporary food goes unasked, with Undo. A dialog is called what the menu calls it. `foodFields()` is the one form for Add and Edit; Compare uses `valsHtml()`.
 - **One can stay open for days**, and `S` be loaded anew under it: at a new day or another window's save `refreshDialog()` draws again or closes what speaks of today.
-  What a dialog saves it looks up in `S` then, by id, never by place in a list; Edit food writes only the fields that were changed.
+  What a dialog saves it looks up in `S` then, by id, never by place in a list, and it writes only the fields that were changed (`changes(form)`).
 - `settleSteps()` waits while one is open, so `closeModal()` ends with a `render()`.
 
 **Taps that wait.** A tap made while the check runs, the first food of a day too, is kept in `_waiting`, named in the banner, and taken as a fresh tap after (`nextTap`).
@@ -234,7 +234,7 @@ every 15 s. Silent when the PC is away. The PC's file is the backup too, older o
 - `takeDoc()` saves the outcome as another window would, and `rolloverIfNeeded()` loads it: dialogs, workers and waiting taps need nothing of their own.
 - **Joining: the phone goes first** (his ask: nothing on it may be lost). One in use (`HIST` over 2 days) puts its own before the copy, a new one adds to it. Any other browser waits for a copy with a `rev` (0: from before sharing,
   the phone's goes over it), then takes it whole; what it had goes to `data/aside/` first. Ticked by hand, it asks first. While shared, a linked file is only written.
-- `pcSilent()`: two days without the PC, or Chrome in the way, is a dot on the menu button and words in the menu, where nothing moves the cards.
+- `pcSilent()`: two days without the PC (never reached: from the first try, `pcTried`), or Chrome in the way, is a dot on the menu button and words in the menu, where nothing moves the cards.
 - **The server** answers only the Pages origin and, over Tailscale, only the user's own login: keep both checks. No request may wait for `tailscale status` (30 s on a full PC): `data/tailnet.json` keeps its answer (`Owner`).
   A damaged copy is answered with the newest older one that reads (`Store.newest`). Opened in a browser it shows words, no data. New code comes with a restart. `tools/pc-copy/setup.cmd`, the one-time switch-on, he runs himself.
 - **No new copy for days?** `data/asked.json` says when a phone or a PC last asked and what came of it (what is not Android counts as PC); no line of the phone's: it never got here.

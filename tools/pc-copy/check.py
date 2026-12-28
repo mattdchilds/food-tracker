@@ -169,6 +169,11 @@ def by_itself(phone, up, down, data):
     net = {'is': 'off'}
     new = phone(net, 'Android')
     new.evaluate("() => { S.custom.push({id: 'new', name: 'new', cal: 100, extras: {}}); logWeight(addDays(todayStr(), -1), 176); saveState(); }")
+    new.evaluate(SETTLE)
+    never = "() => [pcSilent(), document.getElementById('btn-menu').classList.contains('dot')]"
+    same('a new phone that does not reach the PC: not a word at first', new.evaluate(never), ['', False])
+    new.evaluate("() => { LS.set(lk('pcTried'), Date.now() - 3 * 864e5); markPcSilent(); }")
+    same('  after three days: the dot, and that nothing is shared yet', new.evaluate(never), ['Nothing shared yet', True])
     a.evaluate("() => { S.goals.find(g => g.type === 'min').rate = 1.9; dayChanged(); }")
     a.evaluate(SETTLE)
     net['is'] = 'on'
@@ -293,11 +298,51 @@ def open_meanwhile(phone):
         pg.evaluate(SETTLE)
     same('a food changed there while Edit is open here: Save changes only what was typed',
          [pg.evaluate("() => { const f = getFoodById('both'); return [f.name, f.cal, f.extras]; }") for pg in (p, q)], [['Both', 150, {'pro': 30, 'health': .62, 'cost': 4}]] * 2)
+    same("a food's page open while the assistant changes that food: the page has the new number, and its buttons stay", q.evaluate("""() => {
+      const now = () => document.querySelectorAll('#sheet-rows b')[0].textContent, close = () => document.querySelector('#mbox .btn-cancel');
+      openFoodSheet('both'); const was = [now(), close()]; aiUpdateFoods({updates: [{food: 'Both', cal: 170}]}); return [was[0], now(), was[1] === close()]; }"""), ['150', '170', True])
     q.evaluate("() => openFoodSheet('gone')")
     p.evaluate("() => { archiveFood('gone'); dayChanged(); }")
     for pg in (p, q):
         pg.evaluate(SETTLE)
     same('a food archived there while its page is open here: the page closes, nothing can be added on it', q.evaluate('() => dialogOpen()'), False)
+
+
+def forms_meanwhile(phone):
+    """A form open and half filled in on one device while the other changes something else in the same thing: both changes stay."""
+    p, q = phone(), phone()
+    for pg in (p, q):
+        pg.on('dialog', lambda d: d.accept())
+        pg.evaluate('() => setPcCopy(true)')
+    p.evaluate("""() => { S.goals.push({id: 'cg_1', name: 'Potassium', unit: 'mg', type: 'min', threshold: 3400, default: 0, builtin: false, per: ''});
+      S.exercisePresets = [{id: 'e1', name: 'Walk', cal: 100}, {id: 'e2', name: 'Run', cal: 300}, {id: 'e3', name: 'Swim', cal: 200}];
+      Object.assign(S.body, {on: true, heightIn: 70, age: 40, rate: 1, floor: 1500, snack: 200, activity: 1.25}); logWeight(todayStr(), 180); saveBody(); dayChanged(); }""")
+    for pg in (p, q, p, q):
+        pg.evaluate(SETTLE)
+    body = "() => ['on', 'heightIn', 'age', 'sex', 'activity', 'rate', 'floor', 'snack'].map(k => S.body[k])"
+    goal = "id => { const {id: i, builtin, ...g} = S.goals.find(g => g.id === id); return g; }"
+    kinds = "() => S.goals.filter(isVarietyGoal).map(g => [g.threshold, g.enabled !== false])"
+    acts = "() => S.exercisePresets.map(p => [p.name, p.cal])"
+    # what is opened on q, the field typed in there, what p does meanwhile, how it is read, what both should hold
+    for what, opens, field, value, does, see, arg, should in (
+        ('Weight, the pace here, age and floor there', 'openBodyModal()', '[name=rate]', '0.5', "Object.assign(S.body, {age: 41, floor: 1600}); saveBody()", body, None, [True, 70, 41, 'm', 1.25, .5, 1600, 200]),
+        ('Weight, the height here, automatic off there', 'openBodyModal()', '[name=ft]', '6', "S.body.on = false; saveBody()", body, None, [False, 82, 41, 'm', 1.25, .5, 1600, 200]),
+        ('Edit goal, the name here, the number there', "openGoalEditModal('cg_1')", '[name=name]', 'K', "S.goals.find(g => g.id === 'cg_1').threshold = 3000", goal, 'cg_1',
+         {'name': 'K', 'unit': 'mg', 'type': 'min', 'threshold': 3000, 'default': 0, 'per': ''}),
+        ('Edit goal, the number here, the unit there', "openGoalEditModal('cg_1')", '[name=gparam1]', '2500', "S.goals.find(g => g.id === 'cg_1').unit = 'g'", goal, 'cg_1',
+         {'name': 'K', 'unit': 'g', 'type': 'min', 'threshold': 2500, 'default': 0, 'per': ''}),
+        ('Variety, one number here, the other there', 'openVarietyModal()', '[name=minTags]', '9', "S.goals.find(g => g.type === 'variety_max').threshold = 30", kinds, None, [[9, False], [30, False]]),
+        ('Edit activities, a name here; one changed, one gone, one new there', 'showPresetEditor()', '.pe-name', 'Stroll',
+         "S.exercisePresets = [{id: 'e1', name: 'Walk', cal: 120}, {id: 'e2', name: 'Run', cal: 350}, {id: 'e4', name: 'Row', cal: 250}]", acts, None, [['Stroll', 120], ['Run', 350], ['Row', 250]])):
+        q.evaluate("([field, value]) => { " + opens + "; const e = document.querySelector('#mbox ' + field); e.value = value; e.dispatchEvent(new Event('input', {bubbles: true})); }", [field, value])
+        p.evaluate('() => { %s; dayChanged(); }' % does)
+        for pg in (p, q):
+            pg.evaluate(SETTLE)
+        q.evaluate("() => document.querySelector('#mbox form').requestSubmit()")
+        q.evaluate("() => closeModal()")
+        for pg in (q, p):
+            pg.evaluate(SETTLE)
+        same(what + ': both stay', [pg.evaluate(see, arg) for pg in (p, q)], [should] * 2)
 
 
 def together(phone, up, down, data):
@@ -587,6 +632,7 @@ def main():
         closed_waiting(phone)
         put_away(phone)
         open_meanwhile(phone)
+        forms_meanwhile(phone)
 
         with open(kept, encoding='utf-8') as f:
             was = {k: v for k, v in json.load(f).items() if k not in ('rev', 'acks', 'day', 'at')}
