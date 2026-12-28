@@ -3730,8 +3730,9 @@ const AI = {
   owed: [],     // tool results the server has not had yet: it refuses every message until it gets them
   unsent: '',   // a message that never reached the server: back in the field, to send again
   busy: false,
+  thread: 0,    // counts the threads: an answer to one that was forgotten meanwhile begins nothing
 };
-function aiForget(){ AI.prevId=null; AI.owed=[]; } // the next message starts a new thread on the server
+function aiForget(){ AI.prevId=null; AI.owed=[]; AI.thread++; } // the next message starts a new thread on the server
 function aiKey(){ return LS.get(lk('ai_key'),''); }
 const AI_DEFAULT_MODEL='gpt-6.1-terra';
 // OpenAI shut these down (gpt-5-mini: 2026-12-11). The setup form saves the
@@ -3933,8 +3934,8 @@ function aiUpdateFoods(args){
   if(!items.length) return {ok:false,error:'updates array is empty'};
   let updated=0; const missed=[];
   for(const it of items){
-    const f=aiFindFood(it.food);
-    if(!f){ missed.push(it.food||'(blank)'); continue; }
+    const f=aiFindFood(it?.food);
+    if(!f){ missed.push(it?.food||'(blank)'); continue; }
     const upd={};
     if(it.cal!==undefined&&it.cal!==null) upd.cal=Math.max(0,Math.round(+it.cal||0));
     if(it.maxServings!==undefined&&it.maxServings!==null) upd.maxServings=Math.max(1,parseInt(it.maxServings)||f.maxServings||2);
@@ -3965,7 +3966,7 @@ async function aiSend(text){
   try{
     // Responses API: server threads the conversation via previous_response_id,
     // so each round only sends the new items (user msg, then tool outputs).
-    const model=aiModel(); // first: it forgets a thread whose model is gone
+    const model=aiModel(), thread=AI.thread; // the model first: it forgets a thread whose model is gone
     let input=[...AI.owed,{role:'user',content:text}];
     for(let round=0; round<6; round++){
       const body={model,instructions:aiSystemPrompt(),input,tools:aiTools()};
@@ -3982,7 +3983,9 @@ async function aiSend(text){
       }
       const data=await res.json();
       if(data.status==='failed') throw new Error(data.error?.message||'The assistant could not answer.');
-      AI.prevId=data.id; AI.owed=[]; arrived=true; outs=[];
+      const on=AI.thread===thread; // no: Setup was changed meanwhile. What it asks for is still done, but it goes no further
+      if(on){ AI.prevId=data.id; AI.owed=[]; }
+      arrived=true; outs=[];
       for(const item of data.output||[]){
         if(item.type==='message'){
           const t=(item.content||[]).map(c=>(c.type==='output_text'?c.text:c.refusal)||'').join('');
@@ -3996,7 +3999,7 @@ async function aiSend(text){
           try{ result=aiExecTool(item.name,JSON.parse(item.arguments||'{}')); }
           catch(e){ result={ok:false,error:String(e.message||e)}; }
           AI.msgs.push({role:'tool',result});
-          outs.push({type:'function_call_output',call_id:item.call_id,output:JSON.stringify(result)});
+          if(on) outs.push({type:'function_call_output',call_id:item.call_id,output:JSON.stringify(result)});
           said=true;
         }
       }
@@ -4007,7 +4010,7 @@ async function aiSend(text){
     if(outs.length) throw new Error('Not finished yet. Send “go on”.');
     if(!said) throw new Error('No answer came back. Ask again.');
   }catch(e){
-    if(!arrived){ AI.msgs.splice(AI.msgs.indexOf(mine),1); AI.unsent=text; }
+    if(!arrived){ AI.msgs=AI.msgs.filter(m=>m!==mine); AI.unsent=text; }
     const em=e.message==='Failed to fetch'?'No connection.':String(e.message||e);
     const hint=/model/i.test(em)?' — change the model in Setup (see platform.openai.com/docs/models).':'';
     AI.msgs.push({role:'_sys',content:'⚠ '+em+hint});
@@ -4043,10 +4046,10 @@ function openAISettingsModal(){
     </form>`,
     form=>{
       const d=new FormData(form);
-      const oldModel=aiModel();
+      const was=aiModel()+aiKey();
       LS.set(lk('ai_key'),String(d.get('key')||'').trim());
       LS.set(lk('ai_model'),String(d.get('model')||'').trim()||AI_DEFAULT_MODEL);
-      if(aiModel()!==oldModel){ AI.msgs=[]; aiForget(); } // server thread can't hop models
+      if(aiModel()+aiKey()!==was){ AI.msgs=[]; aiForget(); } // server thread can't hop models, nor go on under another key
       closeModal();
       if(aiKey()) openAIModal();
     });

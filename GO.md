@@ -29,6 +29,7 @@ What waits on your eyes or a decision. Delete an entry once answered.
 
 Candidate free-time work, one line each.
 
+- **The assistant may change a food whose name only contains what it said.** Read in the code, 2026-12-27: asked for "Coffee" with only "Iced coffee" in the list, `aiFindFood` takes that one, and the chat says "Updated 1 food" without its name. The name in that line: he would see it, a proposal.
 - **Saving a food that was deleted elsewhere meanwhile says nothing.** Read in the code, 2026-12-27: what was typed is lost without a word (`patchFood` finds no food). A word, or the food back: he would see it, a proposal.
 - **The app does not say when the PC stops keeping its copy.** Seen 2026-12-26: off for six hours, and only the line in Library and backup would have shown it. A notice after, say, three days without a copy: he would see it, a proposal.
 - **Import replaces all foods and goals without asking first.** Read in the code, 2026-12-25: a wrong pick (an old export) takes the place of what is there, with no way back in the app. A question first, or Undo: he would see it, a proposal.
@@ -53,6 +54,14 @@ Candidate free-time work, one line each.
 ## Done and dead ends
 
 Newest first: date, item, what came of it.
+
+- **2026-12-27, free time: the assistant after a change in Setup, and a check of its own** (none of the kept checks looked at what it does with an answer). Three faults, read first, then made to happen on the version before.
+  (1) Another key in Setup kept the old conversation, which the server gives only to the key it began with: a key of another OpenAI project had every message refused until New chat. A new key starts a new chat now, as a new model did.
+  (2) Setup changed while an answer was on its way: that answer brought the old conversation back, and the next message went on with it under the new key or model. It still adds the food it was asked for, and the next message starts anew.
+  (3) One empty line in a bulk change stopped it halfway: the foods before it were changed on the screen but not saved, the rest not at all. That line is passed over now.
+  New: `python tools/ai-check.py SEED`, 60 asks in some 15 s against a stand-in for OpenAI's server. Seeds 1 and 2 on the version before: 29 and 24 messages refused, and wrong foods in seed 1; seeds 1 to 3 now: none.
+  `names-check`, `body-sim`, `solver-check` OK; `press-check` seeds 231 and 232, 1,174 presses, `plan-check` seed 51, `days-check` seed 91, `pc-copy/check.py` seed 41 clean. `CACHE_VERSION` v74.
+  Not tried: the real assistant. That a changed model is refused too is the app's own older note, not looked up.
 
 - **2026-12-27, free time: Goals or Food groups left open while the other device, or another window, changes the list** (top of the Menu; made to happen, mended). The rows went by their place in the list. After a goal was deleted elsewhere, a switch did nothing or turned another goal,
   and Edit opened another one. Worse in Food groups: moving a group up could write an empty entry into the list, and the app then opened empty at every start. Rows go by id now, and an open list is drawn again when something came in.

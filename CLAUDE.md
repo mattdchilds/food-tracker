@@ -33,7 +33,7 @@ the repo's Pages URL; the user installs it on their phone.
 - Root-level `meal-planner*.html` files were the pre-PWA prototypes; deleted
   2026-08-04. They're in git history if a v-number is ever wanted back.
 
-There is no build step and no package.json. Edit the HTML, reload. Three checks run in node, three in a hidden browser (Testing, below).
+There is no build step and no package.json. Edit the HTML, reload. Three checks run in node, four in a hidden browser (Testing, below).
 
 The screens are HTML strings, so every name that lands in one goes through `esc()`: foods,
 goals and their units, tabs, presets, tags. The assistant names foods from web pages, and
@@ -443,6 +443,7 @@ edit instead of dropping it. A slider stops at every .05, so it counts only once
 OpenAI Responses API, key + model in localStorage, `prevId` chains turns. `AI.owed` holds tool results the server
 has not had yet (a connection cut off halfway): it refuses every message until they come, so they go with the next.
 A message that never got there goes back into the field (`AI.unsent`), and every ask ends in words, a tool's result or a ⚠ line.
+Another key or model in Setup ends the thread (`aiForget`): the server refuses to go on with it. An answer still on its way then does what it asks for, but hands on no thread (`AI.thread`).
 Tools: `web_search`, `add_food` and `update_foods` (which sets tags too, when variety is on). The system prompt embeds the enabled goals, the whole library,
 and what's been eaten. The assistant names the food it changes, so `aiFoods()` gives every food it sees
 a name of its own ("Chili (temp 2)") for the prompt, the answer of `add_food` and the lookup (`aiFindFood`).
@@ -466,6 +467,8 @@ one with +N moves the score by exactly N, and who taps only what fits ends with 
 `python tools/days-check.py SEED` (40 s, hidden Chrome) lives through one to three made-up months (days ended early, flights, clock
 changes, a second window, a backup brought back) and keeps its own books beside the app: past days, the week, `body.days`, the target.
 Run it after a change to the day boundary, `HIST`, the week, `syncBodyDays`, `applyAutoGoal` or the backup, with two seeds. The planner is not in it.
+`python tools/ai-check.py SEED` (15 s, hidden Chrome, no food of his) talks to the assistant at random, against a stand-in as strict as OpenAI's server about threads and tool results,
+with answers cut off, Setup changed, midnight or a second window's save meanwhile, and keeps books of the foods. Run it with two seeds after a change to the assistant.
 Everything else:
 
 No harness exists, but headless Chrome is a good one. The pattern used so far:
