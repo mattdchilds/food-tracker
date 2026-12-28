@@ -24,7 +24,6 @@ Candidate free-time work, one line each.
 - **White words on the blue buttons are a little faint.** Measured 2026-12-28: a contrast of 3.2, and 4.5 is what small text wants (Save, Log, Send). A darker blue behind them: he would see it, a proposal.
 - **The assistant's Setup explains itself at too great length.** Seen 2026-12-28: five lines, with names out of the code (web_search). Two short sentences would do: a proposal.
 - **The list of orders above the foods is small for a finger.** Measured 2026-12-28: 32 pixels high, and just under it a miss adds a food. Taller, it moves the first cards down: a proposal.
-- **Some past days may have been counted twice before v85.** Two windows at midnight could do it. His 57 past days are in the PC's copy since 2026-12-28, 11:07: look there for days at twice the usual calories, on a copy, and tell him only if there are any.
 - **The assistant's answers can show raw signs and long web addresses.** Read in the code, 2026-12-28: they are put up as plain text, so a word in bold comes with its stars, a source with its whole address. Not seen, no real answer was tried. He would see it: a proposal.
 - **A sodium limit of 0 is loosened one milligram at a time.** Seen 2026-12-28: a card then says +748, and calories, protein and fiber give way instead (a step is a tenth of the goal, and of 0 that is 1). Nobody eats no sodium, so rare; a step fit for the unit would do it. He would see it, a proposal.
 - **After more than a year without a weigh-in, the next one starts the weight estimate over.** By the rule, 2026-12-28: the year counts back from the last weigh-in, so a new one after such a gap stands alone and the burn is the formula's again. Cannot happen before 2028.
@@ -45,7 +44,7 @@ Candidate free-time work, one line each.
 - **The note "Only tracking" pushes the cards down under the finger.** Seen 2026-12-27: a first-time user's next tap added a wrong food. A place for it that moves nothing: a proposal.
 - **"New foods start at" in a goal also changes old foods without a number.** Read in the code, 2026-12-28: `getMetric` falls back to it for every food that has none of its own. Other words, or old foods left alone: he would see it, a proposal.
 - A chart or line in ⚖ Weight for calories logged per day against the target, from `body.days`: the data is already kept.
-- The estimator ignores today's food until the day finalizes; a weigh-in taken the morning after a big untracked day reads as scale noise. Fine so far, worth a second look once real data exists.
+- The estimator ignores today's food until the day finalizes; a weigh-in taken the morning after a big untracked day reads as scale noise. Looked at with his real days on 2026-12-28: nothing odd, but four weigh-ins are too few to judge it by.
 - **The assistant's first words offer "tag my library" while variety is off**, where it can do nothing (read in the code, 2026-12-25). Show that sentence only when variety is on: he would see a line less, a proposal.
 - Seen 2026-12-24: when two sets of goals cost equally few steps, the app takes the first it finds. Which goals he would rather loosen (sodium or protein, say) is his to say: a proposal.
 
@@ -55,6 +54,13 @@ Candidate free-time work, one line each.
 ## Done and dead ends
 
 Newest first: date, item, what came of it. Older than these: **In short**, below.
+
+- **2026-12-28, free time, check: his real past days, the first time they could be looked at** (off the Menu). All 57 days in the PC's copy, read only. **None was counted twice:** a day added to itself would hold only even numbers of servings, and each day with food has at least one food at 1 or 3.
+  Then the app opened on that copy in a hidden browser: the week takes the right days (Dec 27, empty, is left out), weight, burn and target agree with each other, the calendar shows what the log holds.
+  The steps kept since Dec 23 fit what was eaten. Before that they cannot be held to today's goals, which were others then.
+  Not a fault: 24 days up to Dec 11 have more calories in the weight log than in the day. Two foods are seen to have had more calories in an older file, two more fit the difference to the calorie; the log keeps a day as it was counted then, the day goes by today's numbers.
+  All 24 lie before the first weigh-in, so the estimate does not read them. A weigh-in entered for an earlier date would make it read them, at the old numbers.
+  Nothing in the app changed, so no checks were run. Not covered: his phone's screen.
 
 - **2026-12-28, free time, bugs: Weight and Edit goal undid what was changed elsewhere; photos; a PC never reached.** Begun by go 016bd1, which was cut off; finished by the next.
   (1) Save in Weight, Edit goal, Variety and Edit activities wrote the whole form as it had opened, over what the other device or window had changed meanwhile. Now it writes only the fields that were changed (`changes(form)`); in a goal its kind, number and what it goes by count as one.
@@ -127,17 +133,9 @@ Newest first: date, item, what came of it. Older than these: **In short**, below
   `days-check` 321 did report one at first, on v100 too: "target jumped" by 50. Its own mistake: after a flight west three days had begun, each moved it by 20 at most, and it counted two. It counts the beginnings now.
   Not covered: his phone.
 
-- **2026-12-28, free time, test: goals he adds himself.** No check had ever eaten a day with one. `plan-check` now types them into the dialog on a third of its days: every kind, from 0.9 to 3,400, by weight and calories too.
-  Cards, +N and food pages kept their word. **One fault, mended:** a small goal loosened by a whole 1 at each step, so 2.4 µg of B12 fell to 1.4 and a limit of 0.9 doubled, where a step is a tenth. Now it is 0.2 and 0.1.
-  A whole number under 10 keeps its step of 1, as it may be a count (3 coffees). None of his goals today is that small, so nothing moves for him.
-  Proof: `plan-check` 502 on v99 finds the step of 1, v100 is clean on 511 to 514 (38 such goals). The rest once, clean: `press-check` 481 and 482 `--wide`, `days-check` 311, `open-check`, `file-check`,
-  `pc-copy/check.py` 311, `both-check` 201, `names-check`, `body-sim`, `solver-check`. `CACHE_VERSION` v100.
-  `ai-check` 34 said "still busy": its own doing. It pressed New chat 0.26 s after Save, which stood at the same place, and the app takes no press that quick. It waits its turn now: 34 and 35 clean.
-  Not covered: his phone. What a new goal does to foods without a number for it is on the Menu.
-
 ## In short
 
-What the entries before those say that still counts. The whole story: `git show 073bc19:GO.md`. The quick second press and the day counted twice (v85): `git show ed0d279:GO.md`; old once more after an update (v86): `git show b390124:GO.md`; no copy from the phone since Dec 25, neither the PC's fault nor the app's (v87): `git show 779b5e5:GO.md`; the year of the weight estimate (v88): `git show ef845e8:GO.md`; Weight and the styles tidied (v89): `git show 4132b02:GO.md`; the food form that refused what the assistant had given (v90): `git show b02a892:GO.md`; an import that wiped what another window had saved (v91): `git show 49d77ce:GO.md`; the screens never looked at and the press under the ⋯ (v92): `git show 7b6580f:GO.md`; two browsers on one library file (v93): `git show d9013f2:GO.md`; Compare while only tracking, a food put away on one device and eaten on the other (v94): `git show 867c235:GO.md`; the planner with more foods (v95): `git show 732db96:GO.md`; days with cost and variety on, played with made-up families and prices only (v96): `git show 451a887:GO.md`; the app blank on a weak signal, and `open-check` (v97): `git show 8bef574:GO.md`; the assistant stuck on a stalled connection (v98): `git show b1cb444:GO.md`; a goal by weight or calories set to 0 (v99): `git show 1a9903f:GO.md`. How things work is in `CLAUDE.md`.
+What the entries before those say that still counts. The whole story: `git show 073bc19:GO.md`. The quick second press and the day counted twice (v85): `git show ed0d279:GO.md`; old once more after an update (v86): `git show b390124:GO.md`; no copy from the phone since Dec 25, neither the PC's fault nor the app's (v87): `git show 779b5e5:GO.md`; the year of the weight estimate (v88): `git show ef845e8:GO.md`; Weight and the styles tidied (v89): `git show 4132b02:GO.md`; the food form that refused what the assistant had given (v90): `git show b02a892:GO.md`; an import that wiped what another window had saved (v91): `git show 49d77ce:GO.md`; the screens never looked at and the press under the ⋯ (v92): `git show 7b6580f:GO.md`; two browsers on one library file (v93): `git show d9013f2:GO.md`; Compare while only tracking, a food put away on one device and eaten on the other (v94): `git show 867c235:GO.md`; the planner with more foods (v95): `git show 732db96:GO.md`; days with cost and variety on, played with made-up families and prices only (v96): `git show 451a887:GO.md`; the app blank on a weak signal, and `open-check` (v97): `git show 8bef574:GO.md`; the assistant stuck on a stalled connection (v98): `git show b1cb444:GO.md`; a goal by weight or calories set to 0 (v99): `git show 1a9903f:GO.md`; goals typed into the dialog, small ones loosened by a tenth (v100): `git show f822c86:GO.md`. How things work is in `CLAUDE.md`.
 
 **What Matthew settled**
 - The look: one page (4f30); cards and table on the PC "as different screens" (c1a4); the shorter menu, exercise first, last tapped first, "Add to today" (15a5, c36d).
@@ -152,7 +150,6 @@ What the entries before those say that still counts. The whole story: `git show 
 - His other apps on the same web address can read what this one keeps in the browser, the AI key too.
 - Larger letters set in Android. Strangers: Goals, groups, the assistant, the library.
 - The linked file was tried with a stand-in for the file picker, never on his disk.
-- Whether a day of his was ever counted twice before v85 (two windows at midnight): his past days are in the PC's copy now (Menu).
 
 **Known limits, left as they are**
 - The same food tapped on phone and PC while apart counts twice: nobody can tell it from two servings.
