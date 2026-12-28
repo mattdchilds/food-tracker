@@ -99,7 +99,7 @@ search starts, and the deadline is checked per *node*. A question cut short repo
 
 ## Relaxation steps and the score  (the app's central idea)
 
-A goal is never relaxed by a number of its own. Every goal has a **fixed step** (`relaxStep(g)`: about 10% of its target rounded to 1/2/5, or an explicit
+A goal is never relaxed by a number of its own. Every goal has a **fixed step** (`relaxStep(g)`: about 10% of its target rounded to 1/2/5, at least 1 for a whole number: it may be a count; or an explicit
 `g.relaxStep`; calories 50, his ask), and a day holds **whole step counts**: `S.relaxSteps = {goalId: n}`.
 
 - `applySteps(g, n)`: `range` goals **widen** and the target never moves; the others slide their threshold, floored at 0. The step size comes from the **raw**
@@ -258,7 +258,7 @@ Run what the change touches, the ones with a SEED with two seeds. Some use his f
 | `node tools/body-sim.js` | 7 s | the weight estimate: made-up dieters |
 | `node tools/solver-check.js` | 8 s | the worker, a goal type, a step rule, the rough estimate: 1,500 made-up days against every possible plate |
 | `python tools/press-check.py SEED` | 1 min | a screen or saving: presses everything at random. With `--wide` too (the PC's window; an odd seed starts in the table) |
-| `python tools/plan-check.py SEED` | 35 s | tapping, loosening, `settleSteps`, `goalInfo`, the food page, the week's lines, the worker: eats days by the cards, some with the parked goals on, and holds the page to what it promises |
+| `python tools/plan-check.py SEED` | 35 s | tapping, loosening, `settleSteps`, `goalInfo`, the food page, the week's lines, the worker: eats days by the cards, some with parked or self-made goals, and holds the page to its word |
 | `python tools/days-check.py SEED` | 40 s | the day boundary, `HIST`, the week, `syncBodyDays`, `applyAutoGoal`, the backup: lives through months, without the planner |
 | `python tools/ai-check.py SEED` | 15 s | the assistant, against a stand-in as strict as OpenAI's server |
 | `python tools/open-check.py` | 40 s | `docs/sw.js`: opens the app without network, on a slow or broken one, and over updates. The other checks shut the service worker out |

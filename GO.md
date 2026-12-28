@@ -19,6 +19,7 @@ None now.
 
 Candidate free-time work, one line each.
 
+- **A new goal makes every food stop fitting at first.** Seen 2026-12-28 with 3,400 mg of potassium at least: all foods count as 0 of it, so every card is dim with +17, and nothing says why. A line that the foods have no numbers for it yet, and that the assistant can fill them in: he would see it, a proposal.
 - **White words on the blue buttons are a little faint.** Measured 2026-12-28: a contrast of 3.2, and 4.5 is what small text wants (Save, Log, Send). A darker blue behind them: he would see it, a proposal.
 - **The assistant's Setup explains itself at too great length.** Seen 2026-12-28: five lines, with names out of the code (web_search). Two short sentences would do: a proposal.
 - **The list of orders above the foods is small for a finger.** Measured 2026-12-28: 32 pixels high, and just under it a miss adds a food. Taller, it moves the first cards down: a proposal.
@@ -54,6 +55,14 @@ Candidate free-time work, one line each.
 ## Done and dead ends
 
 Newest first: date, item, what came of it. Older than these: **In short**, below.
+
+- **2026-12-28, free time, test: goals he adds himself.** No check had ever eaten a day with one. `plan-check` now types them into the dialog on a third of its days: every kind, from 0.9 to 3,400, by weight and calories too.
+  Cards, +N and food pages kept their word. **One fault, mended:** a small goal loosened by a whole 1 at each step, so 2.4 µg of B12 fell to 1.4 and a limit of 0.9 doubled, where a step is a tenth. Now it is 0.2 and 0.1.
+  A whole number under 10 keeps its step of 1, as it may be a count (3 coffees). None of his goals today is that small, so nothing moves for him.
+  Proof: `plan-check` 502 on v99 finds the step of 1, v100 is clean on 511 to 514 (38 such goals). The rest once, clean: `press-check` 481 and 482 `--wide`, `days-check` 311, `open-check`, `file-check`,
+  `pc-copy/check.py` 311, `both-check` 201, `names-check`, `body-sim`, `solver-check`. `CACHE_VERSION` v100.
+  `ai-check` 34 said "still busy": its own doing. It pressed New chat 0.26 s after Save, which stood at the same place, and the app takes no press that quick. It waits its turn now: 34 and 35 clean.
+  Not covered: his phone. What a new goal does to foods without a number for it is on the Menu.
 
 - **2026-12-28, free time, bug: a goal by weight or calories set to 0 kept its old number** (off the Menu). The dialog said "Today 0 g", the list went on with the number of before, and so did the day.
   `followThr` took 0 for "not known". Now it asks whether the weight or the calories are known; the old number still stands in until they are.
@@ -118,14 +127,9 @@ Newest first: date, item, what came of it. Older than these: **In short**, below
   New: `tools/file-check.py`, 15 s, 18 things, all right. The rest: `names-check`, `body-sim`, `solver-check` OK; `press-check` 391 and 392 `--wide`, `plan-check` 181, `days-check` 231, `ai-check` 24, `pc-copy/check.py` 231, `both-check` 121 clean. `CACHE_VERSION` v91.
   Not covered: the real file picker and a file on his disk (the file was a real one, in the browser's own storage).
 
-- **2026-12-28, free time, bug: a food the assistant gave more than 10 servings a day could not be edited any more** (nor one over 5,000 calories, nor one with a number below 0). Edit food refused to save anything of it, its name too, until that number was changed.
-  Found by filling in every form as a hand would. Now the form allows what the food already has, and the assistant can no longer store a number below 0.
-  Proof: made to happen on v89 with three such foods, saved without trouble on the new one. The rest held: 78 foods, twice (with the parked goals on too), saved unchanged stay the same; each goal through every kind and what it goes by, saved and reopened; groups, activities; new foods with odd numbers.
-  `press-check` watches the food form for it now, and its stand-in assistant gives such numbers. `names-check`, `body-sim`, `solver-check` OK; `press-check` 381, 382 and 383 `--wide`, `plan-check` 171, `days-check` 221, `ai-check` 22 and 23, `pc-copy/check.py` 221, `both-check` 111 clean. `CACHE_VERSION` v90. Not seen on his phone.
-
 ## In short
 
-What the entries before those say that still counts. The whole story: `git show 073bc19:GO.md`. The quick second press and the day counted twice (v85): `git show ed0d279:GO.md`; old once more after an update (v86): `git show b390124:GO.md`; no copy from the phone since Dec 25, neither the PC's fault nor the app's (v87): `git show 779b5e5:GO.md`; the year of the weight estimate (v88): `git show ef845e8:GO.md`; Weight and the styles tidied (v89): `git show 4132b02:GO.md`. How things work is in `CLAUDE.md`.
+What the entries before those say that still counts. The whole story: `git show 073bc19:GO.md`. The quick second press and the day counted twice (v85): `git show ed0d279:GO.md`; old once more after an update (v86): `git show b390124:GO.md`; no copy from the phone since Dec 25, neither the PC's fault nor the app's (v87): `git show 779b5e5:GO.md`; the year of the weight estimate (v88): `git show ef845e8:GO.md`; Weight and the styles tidied (v89): `git show 4132b02:GO.md`; the food form that refused what the assistant had given (v90): `git show b02a892:GO.md`. How things work is in `CLAUDE.md`.
 
 **What Matthew settled**
 - The look: one page (4f30); cards and table on the PC "as different screens" (c1a4); the shorter menu, exercise first, last tapped first, "Add to today" (15a5, c36d).

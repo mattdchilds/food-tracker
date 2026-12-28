@@ -6,7 +6,8 @@ A tap on a card that fits asks nothing and costs no step; one with +N asks, and 
 taps what fits ends the day with every goal met. Before each tap the food's page is read: the day it promises, the foods it rules out and
 the goals it loosens have to be what comes of it, and no goal's words may go against its own numbers. The first tap often comes before the planner has answered. In between a food is taken off or skipped, exercise typed. Each day has a calorie
 target, goals and food values of its own, made up around his library (the PC copy, when it is there); a third have the variety and cost
-goals on, over a made-up week, and there the lines under the week have to say what the goals do. Real taps on the real page: solver-check looks at
+goals on, over a made-up week, and there the lines under the week have to say what the goals do; a third have goals he would add himself, typed into the
+dialog, of every kind and size. Real taps on the real page: solver-check looks at
 the planner by itself. Two seeds at a time, each a process of its own.
 """
 import argparse
@@ -37,7 +38,7 @@ window.__look = () => {
     cards: [...document.querySelectorAll('[data-food]')].map(c => { const f = getFoodById(c.dataset.food), n = servingsOf(f.id);
       return {id: f.id, name: f.name, fits: !c.matches('.no'), skip: c.matches('.skip'), push: c.querySelector('.push')?.textContent || '', full: n >= maxServingsOf(f), over: n > maxServingsOf(f)}; })};
 };
-window.__day = (lib, d) => {                            // a fresh day with goals and foods of its own
+window.__day = async (lib, d) => {                         // a fresh day with goals and foods of its own
   if (__open()) closeModal();
   applyLibrary(lib);
   S.servings = {}; S.exCals = 0; S.excluded = {}; S.relaxSteps = {}; S.trackingMode = false; S.temp = []; S.body.on = false;
@@ -53,7 +54,25 @@ window.__day = (lib, d) => {                            // a fresh day with goal
   S.categories.forEach(c => c.collapsed = false);
   for (const g of S.goals) { if (g.id === 'cal') { g.goal = d.cal; g.range = d.range; } if (g.id === 'meals') g.enabled = d.meals; else if (d.off.includes(g.id)) g.enabled = false; }
   for (const [id, by] of Object.entries(d.foods)) { const f = getFoodById(id); if (f) patchFood(id, x => ({...x, cal: Math.round(f.cal * by), maxServings: d.most[id]})); }
+  const own = d.own || [];                              // both-check has none
+  if ('wt' in d) S.body.wt = d.wt;
+  for (const o of own) {                              // a goal of his own, by hand, and then the foods' numbers for it
+    openGoalEditModal();
+    const form = document.querySelector('#mbox form'), put = (name, v, what) => { const e = form.elements[name]; e.value = v; e.dispatchEvent(new Event(what, {bubbles: true})); };
+    put('type', o.type, 'change'); put('name', o.name, 'input'); put('unit', o.unit, 'input');
+    if (o.group) put('targetCategory', o.group, 'input');
+    if (o.per) put('per', o.per, 'change');
+    put('gparam1', o.v, 'input');
+    if (!form.checkValidity()) throw new Error('the goal dialog refuses ' + JSON.stringify(o).slice(0, 90));
+    form.requestSubmit(); closeModal();
+    const g = S.goals.at(-1);
+    if (g.name !== o.name) throw new Error('the goal dialog adds nothing');
+    for (const [id, v] of Object.entries(o.foods)) patchFood(id, x => ({...x, extras: {...x.extras, [g.id]: v}}));
+    await new Promise(r => setTimeout(r, 3));           // its id is the time
+  }
   dayChanged();
+  return S.goals.slice(-own.length || S.goals.length).filter(g => (g.type === 'min' || g.type === 'max') && restThr(g) >= .7 && (g.per || restThr(g) % 1 || restThr(g) >= 10) && relaxStep(g) > restThr(g) * .15)
+    .map(g => `${g.type} ${restThr(g)}: ${relaxStep(g)} a step`);
 };
 window.__goals = () => { const st = computeStats(); return goalsOn().map(g => { const i = goalInfo(g, st); return `${g.name} ${i.now} / ${i.aim}`; }); };
 window.__sheet = id => {                                // what a food's page says of today, and of the day with one more of it
@@ -174,10 +193,29 @@ def main():
                                'foods': {i: [rng.sample(kinds, rng.choice([0, 1, 1, 2, 3])), rng.randrange(20, 600) / 100] for i in ids},
                                'days': [{i: rng.choice([1, 1, 2]) for i in rng.sample(ids, min(len(ids), rng.randint(3, 7)))} for _ in range(rng.randint(0, 7))]}
                 did['weeks'] += 1
-            pg.evaluate('([l, d]) => __day(l, d)', [lib, day])
+            day['own'], day['wt'] = [], rng.choice([0, 172.4])
+            if rng.random() < .35:
+                for n in range(rng.choice([1, 1, 2, 3])):
+                    size, kind = rng.choice([.9, 2.4, 9, 28, 420, 3400]), rng.choice(['min', 'min', 'max', 'max', 'avg_min', 'avg_max', 'count_min'])     # what a day of it is, about
+                    per, v = '', size
+                    if kind == 'count_min':
+                        v = rng.choice([1, 2, 3])
+                    elif kind[:3] == 'avg':
+                        v = round(size / 5 * rng.uniform(.7, 1.3), 2)
+                    elif rng.random() < .3 and day['wt']:
+                        per = rng.choice(['weight', 'cal'])
+                        v = round(size / (78 if per == 'weight' else 2), 2)
+                    day['own'].append({'name': 'Own %d' % n, 'unit': rng.choice(['', 'mg', 'g']), 'type': kind, 'v': v, 'per': per,
+                                       'group': rng.choice(pg.evaluate('S.categories.map(c => c.id)')) if kind == 'count_min' else '',
+                                       'foods': {} if kind == 'count_min' else {i: rng.choice([0, 1, 1, 1]) * float('%.2g' % (size / 5 * rng.uniform(.2, 2))) for i in ids}})
+                did['own goals'] += len(day['own'])
+            for c in pg.evaluate('([l, d]) => __day(l, d)', [lib, day]):
+                fault('a step is far more than a tenth of its goal', c)
             trail[:] = ['%d ± %d cal%s, off: %s' % (day['cal'], day['range'], ', 2 meals' if day['meals'] else '', ' '.join(day['off']) or 'none')]
             if 'week' in day:
                 trail.append('the week: %s, %d days behind' % (', '.join('%s %d' % x for x in day['week']['goals'].items() if x[1]) or 'no goals', len(day['week']['days'])))
+            for o in day['own']:
+                trail.append('own goal: %s %s %s %s' % (o['type'], o['v'], o['per'], o['group']))
             did['days'] += 1
             tame = rng.random() < .4                         # taps only what fits, and never past a food's limit
             if rng.random() < .6:

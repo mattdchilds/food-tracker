@@ -2995,7 +2995,9 @@ function relaxStep(g){
   if(g.type==='count_min'||g.type==='variety_min') return 1;                  // whole foods / families
   if(g.type==='avg_min'||g.type==='avg_max') return Math.max(.01, niceStep(g.threshold*.1));
   if(g.type==='variety_max') return Math.max(1, Math.round(niceStep(g.threshold*.2)));
-  return Math.max(g.unit==='$'?.5:1, niceStep(Math.abs(restThr(g))*.1));
+  // A whole number may be a count (3 coffees): whole steps. 2.4 µg is none, nor is what follows weight or calories.
+  const t=restThr(g);
+  return Math.max(g.unit==='$'?.5:g.per||t%1?.1:1, niceStep(Math.abs(t)*.1));
 }
 function stepsOf(g){ return (S.relaxSteps&&S.relaxSteps[g.id])||0; }
 // g with n relaxation steps applied. Range goals widen symmetrically (the

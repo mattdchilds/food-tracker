@@ -160,6 +160,7 @@ def main():
                         pg.evaluate("localStorage.setItem('__off', +(localStorage.getItem('__off') || 0) + 864e5)")
                     elif what == 'new chat':                                # no answer comes any more: the way out of a stalled one
                         chat()
+                        pg.evaluate('_press = null')                         # Save in Setup stood at the same place: that soon after it the app takes no press
                         pg.click('#btn-ai-new')
                         ended = True
                     trail.append('meanwhile: ' + what)
