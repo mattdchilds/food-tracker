@@ -136,7 +136,7 @@ def main():
                 pg.click('#btn-ai-new')
                 trail.append('New chat')
             chat()
-            text, refused, arrived = 'Ask %d' % ask, len(srv.refused), False
+            text, refused, arrived, anew = 'Ask %d' % ask, len(srv.refused), False, False
             pg.fill('#chat-inp', text)
             pg.click('#chat-send')
             trail.append(text)
@@ -151,7 +151,7 @@ def main():
                     if what == 'close':
                         pg.evaluate('closeModal()')
                     elif what == 'setup':
-                        what = setup()
+                        what, anew = setup(), True
                     elif what == 'window':
                         srv.n += 1
                         kept['Other %d' % srv.n] = [111, 7]
@@ -196,7 +196,10 @@ def main():
             if c['busy']:
                 fault('still busy')
                 break
-            if not c['lines'] or c['lines'][-1] == text or c['lines'][0].startswith('Ask me'):
+            empty = not c['lines'] or c['lines'][0].startswith('Ask me')
+            if empty and anew and trail[-1] == 'no words':                  # Setup began a new chat, and what came after it said nothing
+                pass
+            elif empty or c['lines'][-1] == text:
                 fault('ends without a word')
             if len(srv.refused) == refused and (c['field'] == text) == arrived:
                 fault('the message is back in its field, though it got there' if arrived else 'the message is gone')

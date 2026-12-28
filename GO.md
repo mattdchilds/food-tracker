@@ -29,6 +29,8 @@ What waits on your eyes or a decision. Delete an entry once answered.
 
 Candidate free-time work, one line each.
 
+- **A last tap may reach the PC only later, once the data grows.** Measured 2026-12-27: with a made-up year of weigh-ins and days a save is 55 KB. Above 60 (`syncPc`, `keepalive`) the browser may drop one still on its way when the app closes, and it goes at the next opening.
+  Nothing is lost. Sending only what changed, or the past days in fewer letters, would keep it small; the server has to follow. Not before he is near it (31 KB on 2026-12-25, before the past days were in it).
 - **The assistant may change a food whose name only contains what it said.** Read in the code, 2026-12-27: asked for "Coffee" with only "Iced coffee" in the list, `aiFindFood` takes that one, and the chat says "Updated 1 food" without its name. The name in that line: he would see it, a proposal.
 - **Saving a food that was deleted elsewhere meanwhile says nothing.** Read in the code, 2026-12-27: what was typed is lost without a word (`patchFood` finds no food). A word, or the food back: he would see it, a proposal.
 - **The app does not say when the PC stops keeping its copy.** Seen 2026-12-26: off for six hours, and only the line in Library and backup would have shown it. A notice after, say, three days without a copy: he would see it, a proposal.
@@ -54,6 +56,14 @@ Candidate free-time work, one line each.
 ## Done and dead ends
 
 Newest first: date, item, what came of it.
+
+- **2026-12-27, Check, speed: a tap, the dialogs, opening, the shared day; and a click that got lost, mended.** Measured in headless Chromium with his foods and a made-up year behind them, slowed 4 times.
+  (1) After each tap three or four answers of the planner come in, and each replaced all cards, also when nothing on them had changed. Now only what differs is changed (`draw`). Drawing the cards: 38 ms before, 10 now; the tap on the screen after some 130 ms before, 75 now;
+  the page held up by long work after a tap 170 to 900 ms before, 0 to 57 now. Half of the drawing itself was one question to the planner's state and one number format made anew for every card.
+  (2) Found on the way: with a mouse, a click was lost when such an answer came between press and release: 4 of 4 when made to happen, 3 of 14 ordinary second clicks within 0.7 s of the first. Now 0 and 0. A finger never lost one, before or now.
+  Not a problem: Weight with 182 weigh-ins opens in 77 ms, the other dialogs mostly in under 60, the first of its kind up to 0.4 s; opening the app, first cards after 80 ms (made-up network); a look at the PC every 15 s costs some 10 ms, putting two devices together 20 to 30.
+  `press-check` now holds every change in place against the same drawn anew, and lets a redraw come before some presses. Seeds 251 and 252, 934 presses, `plan-check` seed 71, `names-check`, `body-sim`, `solver-check` clean; `days-check` seed 111, `pc-copy/check.py` seed 61 clean.
+  `ai-check` seed 6 found an empty chat, the same on the version before, and right: the model was changed in Setup halfway, which begins a new chat, and the late answer had no words. The check knows that case now; seeds 6 and 7 clean. `CACHE_VERSION` v76. Not measured on his phone.
 
 - **2026-12-27, free time: does a food's page keep its word? Yes; two faults in the words, mended.** Only the cards were ever held to what they say, not the page behind ⋯. `plan-check` now reads that page before each tap:
   the day with one more, how many foods it rules out, which goals it loosens. On the version before, seeds 61 and 62, 530 pages, 205 of them with the coloured edges on: every promise kept.

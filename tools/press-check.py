@@ -3,7 +3,7 @@
     python tools/press-check.py [SEED] [--seconds 50] [--page docs/index.html] [--lib FILE]
 
 A press, a number or name typed, a day that goes by, a reload; the assistant is a stand-in. After each: no error, what
-is on the screen reads as words and numbers and fits the phone, what is in memory is saved, a finished day keeps its
+is on the screen reads as words and numbers and fits the phone, what is changed in place is as if drawn anew, a redraw takes nothing from under the finger, what is in memory is saved, a finished day keeps its
 calories, a reload brings back the same day, and the steps held are the fewest that will do. What it reports is a lead, with the
 presses before it: on a full PC "never settles" may only be slow. Two seeds at a time, each a process of its own.
 """
@@ -38,8 +38,15 @@ window.__idle = () => {
   if (_waiting.length && !document.getElementById('overlay').classList.contains('h')) closeModal();   // each tap that waits may ask something: no to all
   return !_computing && !_incComputing && !_restrictWorker && !_pushWorker && !_fewest && !_waiting.length;
 };
+window.__drawn = new Set();
+{ const real = draw; window.draw = (el, html, ready) => {                   // changed in place must be the same as drawn anew
+  real(el, html, ready);
+  const t = document.createElement('template'); t.innerHTML = html; ready?.(t.content);
+  const a = [...el.childNodes], b = [...t.content.childNodes], i = a.findIndex((x, i) => !b[i] || !x.isEqualNode(b[i]));
+  if (a.length !== b.length || i >= 0) __drawn.add('changed in place is not what it should show: ' + el.id + ' ' + (a[i]?.textContent || '').slice(0, 80));
+}; }
 window.__faults = () => {
-  const out = [], text = document.body.innerText;
+  const out = [...__drawn], text = document.body.innerText;
   const odd = text.match(/.{0,40}(NaN|undefined|\bnull\b|Infinity|\[object).{0,30}/); if (odd) out.push('odd words: ' + odd[0]);
   if (document.documentElement.scrollWidth > innerWidth) out.push('page wider than the phone');
   const box = document.getElementById('mbox'), open = !document.getElementById('overlay').classList.contains('h');
@@ -64,9 +71,9 @@ window.__faults = () => {
 window.__step = async (rnd) => {
   const pick = a => a[Math.floor(rnd() * a.length)], wait = () => new Promise(r => setTimeout(r, 0));
   const over = document.getElementById('overlay'), open = !over.classList.contains('h');
-  const before = __state(), dom = document.body.innerHTML, day = S.dayDate, ate = __kcal(), asked = __asked, at = document.activeElement, old = __hist(day);
+  const before = __state(), day = S.dayDate, ate = __kcal(), asked = __asked, at = document.activeElement, old = __hist(day);
   const title0 = open ? document.querySelector('#mbox h2')?.textContent.slice(0, 22) || '?' : 'main page';
-  let said, press = false;
+  const early = []; let said, press = false, dom = document.body.innerHTML;
   if (rnd() < (open ? .02 : .04)) {                                      // time goes by, also with a dialog open
     const h = pick([5, 24, 24, 24, 72]); localStorage.setItem('__off', +(localStorage.getItem('__off') || 0) + h * 36e5);
     said = `${h} hours later`; window.dispatchEvent(new Event('focus'));
@@ -89,12 +96,15 @@ window.__step = async (rnd) => {
       e.type === 'number' ? pick(['', '0', '1', '2', '7.5', '180', '250', '600', '-5', '99999', String(+e.value * 1.1), e.value])
       : e.type === 'range' ? pick(['0', '.35', '.6', '1']) : e.type === 'date' ? pick(['', addDays(todayStr(), -3), addDays(todayStr(), -1), todayStr(), addDays(todayStr(), 2)])
       : pick(['', '  ', 'Chili', 'A "b" <i>c</i> & \'d\'', 'Peanut butter, crunchy, no added sugar, from the big jar', 'Zoete', e.value]));
-    else { press = e.type !== 'checkbox' && !e.matches('[data-bar][aria-pressed=true]') && !(e.type === 'submit' && e.form && !e.form.checkValidity()); said = title + (e.matches('.fc') ? 'card ' : '') + label; e.click(); }
+    else { press = e.type !== 'checkbox' && !e.matches('[data-bar][aria-pressed=true]') && !(e.type === 'submit' && e.form && !e.form.checkValidity()); said = title + (e.matches('.fc') ? 'card ' : '') + label;
+      if (e.closest('#foods,#plate') && !_waiting.length && rnd() < .4) {         // an answer of the planner while the button is down
+        render(); dom = document.body.innerHTML; if (!e.isConnected) early.push('a redraw takes away what is being pressed: ' + label); }
+      e.click(); }
   }
   const form = open && !press && document.querySelector('#mbox form'), send = form && form.querySelector('[type=submit]');
   if (send && !send.disabled && rnd() < .3 && form.checkValidity()) { said += ', ' + send.innerText; send.click(); }
   await wait(); await wait(); await wait();
-  const out = __faults();
+  const out = [...early, ...__faults()];
   const kept = __hist(day) + (S.dayDate < day ? __kcal() : 0);          // ended early twice: the next real day is an earlier date, and takes the food along
   if (S.dayDate !== day && ate + old > 0 && Math.abs(kept - ate - old) > 1e-6) out.push(`day ${day}: ${ate} eaten (${old} before) but the week holds ${kept}`);
   if (press && !/^(Ask the assistant: (New chat|Send)|Weight: (Log|Save))$/.test(said) && asked === __asked && at === document.activeElement && before === __state() && dom === document.body.innerHTML) out.push('press does nothing: ' + said);

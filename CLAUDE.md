@@ -136,7 +136,9 @@ inside it (a comment is enough) ends the string and the whole app fails to parse
 ## The screen  (one page, his choice of 2026-12-23, to-do 4f30)
 
 One column, phone first. The skeleton in the HTML holds everything a finger can be in (the exercise field, the sort list)
-and `render()` only fills the boxes around it, so a solver answer never takes a field away while he types. Top to bottom:
+and `render()` only fills the boxes around it, so a solver answer never takes a field away while he types. Whatever in those boxes can be
+pressed goes in through `draw(el, html)`, which changes only what differs: three or four answers come in after a tap, and a mouse click with a redraw
+between press and release is lost if its card was replaced (and laying out all cards anew was most of the work). `#top` is filled anew on purpose: kept, its bars would slide. Top to bottom:
 
 - `#top`, always in view: calories, the other goals (the first 7), three buttons (assistant, add, menu). `renderTop`.
   Before the calories, the way back to Home, his front page of all apps (to-do 0097; copied from `I:/hub/home-button.html`):

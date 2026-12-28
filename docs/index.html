@@ -1559,9 +1559,9 @@ function getHealthMetric(f){
 // What the colour strip on top of each food card means: the food's health
 // score, or how much of the rest of the day picking it would close off.
 function barMode(){ return LS.get(lk('barMode'), 'restrict') === 'health' ? 'health' : 'restrict'; }
-function edgeHtml(f){
+function edgeHtml(f, R){
   if(barMode()==='health') return `<div class="edge" style="background:${healthColor(getHealthMetric(f))}"></div>`;
-  const r=restrictInfo(f);
+  const r=restrictInfo(f,R);
   return r ? `<div class="edge" style="background:${healthColor(1-r.frac)}"></div>` : '<div class="edge none"></div>';
 }
 // The same in words, for a food that fits (its sheet says it)
@@ -2427,9 +2427,10 @@ function startRestrictCompute(){
 
 // null = not known yet (still computing, or this food's probe was cut short).
 // frac is 0 for "rules nothing out" .. 1 for "rules out everything else".
-function restrictInfo(f){
-  const R = S.restrict;
-  if(!R || R.hash !== incFeasHash()) return null;
+// Drawing all the cards asks for the answer once (freshRestrict) and hands it on.
+function freshRestrict(){ return S.restrict?.hash===incFeasHash() ? S.restrict : null; }
+function restrictInfo(f, R=freshRestrict()){
+  if(!R) return null;
   const lost = R.map[f.id];
   if(typeof lost !== 'number') return null;
   const denom = Math.max(1, (R.total||1) - 1);
@@ -2575,7 +2576,36 @@ function render(){
   nextTap();
 }
 
-const num=n=>Number(n).toLocaleString();
+// Changes in el only what differs from html. What stays keeps its element, so a click with a planner's
+// answer between press and release still counts, and the browser lays out no card that is the same.
+// ready(content) finishes the new content first.
+function draw(el, html, ready){
+  const t=document.createElement('template'); t.innerHTML=html;
+  ready?.(t.content); patch(el,t.content);
+}
+function patch(el, to){
+  // Another food or another action is another element: a press on one must never end on the other
+  const alike=(a,b)=>a.nodeName===b.nodeName&&['food','id','act'].every(k=>a.dataset?.[k]===b.dataset?.[k]);
+  let a=el.firstChild;
+  for(const b of [...to.childNodes]){
+    const next=a&&a.nextSibling;
+    if(!a) el.append(b);
+    else if(!alike(a,b)) a.replaceWith(b);
+    else if(!a.isEqualNode(b)){
+      if(!a.attributes) a.data=b.data;
+      else{
+        for(const {name} of [...a.attributes]) if(!b.hasAttribute(name)) a.removeAttribute(name);
+        for(const {name,value} of b.attributes) if(a.getAttribute(name)!==value) a.setAttribute(name,value);
+        patch(a,b);
+      }
+    }
+    a=next;
+  }
+  while(a){ const next=a.nextSibling; a.remove(); a=next; }
+}
+
+const NUM=new Intl.NumberFormat(); // made once: toLocaleString() makes one at every call
+const num=n=>NUM.format(n);
 // The long built-in names, cut to fit a card; any other goal shows its own
 const SHORT={'Health Score':'Health','Sugar Equivalent':'Sugar','Saturated Fat':'Sat fat'};
 function shortName(g){ return SHORT[g.name]||g.name; }
@@ -2640,7 +2670,7 @@ function renderDay(st){
     ? `${x} cal counted on ${fmtDay(d)} for the weight estimate. Tap again to undo.`
     : `“Ate extra to sleep” counts ${S.body.snack||BODY_DEF.snack} cal on ${fmtDay(d)}, for the weight estimate only.`;
 
-  document.getElementById('week').innerHTML=weekHtml(st);
+  draw(document.getElementById('week'),weekHtml(st));
 }
 
 // ── The week: a score per day, and the weekly goals that are on ──
@@ -2674,11 +2704,11 @@ function renderNotices(){
   const what=S.goals.filter(g=>stepsOf(g)>0).map(g=>{ const r=applySteps(g,stepsOf(g));
     return g.type==='range'?`${esc(shortName(g))} within ${fmtBig(r.range,g)} (was ${fmtBig(g.range,g)})`
       :`${esc(shortName(g))} ${fmtBig(r.threshold,g)} (was ${fmtBig(baseThr(g),g)})`; }).join(', ');
-  document.getElementById('notices').innerHTML=
+  draw(document.getElementById('notices'),
     (_unsaved.size?'<div class="note2"><span><b>Not saved.</b> This browser has no room left for the app’s data: what you change now is gone when the app closes. Library can export a copy.</span><button data-act="library">Library</button></div>':'')
     +(S.skipDay?'<div class="note2 info"><span>Today is not tracked.</span><button data-act="track">Track today</button></div>'
       :S.trackingMode?'<div class="note2 info"><span>Only tracking: planning is paused, any food can be added.</span><button data-act="plan">Plan again</button></div>':'')
-    +(n?`<div class="note2${relaxTone(n)?'':' few'}"><span><b>${n} step${n===1?'':'s'} loosened today.</b> ${what}</span><button data-act="restore">Restore</button></div>`:'');
+    +(n?`<div class="note2${relaxTone(n)?'':' few'}"><span><b>${n} step${n===1?'':'s'} loosened today.</b> ${what}</span><button data-act="restore">Restore</button></div>`:''));
 }
 
 function openVarietyModal(){
@@ -2843,9 +2873,9 @@ function stepper(f, s){
 }
 function renderPlate(){
   const ate=allFoods().filter(f=>servingsOf(f.id)>0);
-  document.getElementById('plate').innerHTML=ate.map(f=>
+  draw(document.getElementById('plate'),ate.map(f=>
     `<div class="plate"><button class="pn" data-act="sheet" data-id="${esc(f.id)}">${esc(f.name)}</button>${tempTag(f)}${stepper(f,servingsOf(f.id))}</div>`).join('')
-    || '<p>Nothing yet. Tap a food to add it.</p>';
+    || '<p>Nothing yet. Tap a food to add it.</p>');
   const n=allFoods({includeArchived:true}).filter(toBuy).length, buy=document.getElementById('btn-buy');
   buy.classList.toggle('hidden',!n);
   buy.textContent=`To buy ${n}`;
@@ -2879,9 +2909,9 @@ function foodVal(f, g){ return fmtBig(getMetric(f,g),g); }
 function valsHtml(f, goals, ranges){
   return `<div class="a-vals">${goals.map(g=>`<span><small>${esc(shortName(g))}</small><b class="${foodTone(f,g,ranges)}">${foodVal(f,g)}</b></span>`).join('')}</div>`;
 }
-function cardHtml(f, feas, goals, ranges){
+function cardHtml(f, feas, goals, ranges, R){
   const s=servingsOf(f.id), skip=isExcluded(f.id), no=!S.trackingMode&&!skip&&feas[f.id]===false, id=esc(f.id);
-  return `<div class="fc${s?' in':''}${no?' no':''}${skip?' skip':''}" data-food="${id}">${edgeHtml(f)}<div class="a-in">
+  return `<div class="fc${s?' in':''}${no?' no':''}${skip?' skip':''}" data-food="${id}">${edgeHtml(f,R)}<div class="a-in">
     <div class="t"><span class="fn"><span class="nm">${esc(f.name)}</span>${tempTag(f)}</span>${no?`<span class="push" data-push="${id}"></span>`:''}${s?`<span class="qty">${s}</span>`:''}</div>
     <div class="a-cl"><span class="a-c"><b>${num(f.cal)}</b> <small>cal</small></span>${
       isTemp(f)?`<button class="dots del" data-act="del" data-id="${id}" aria-label="Delete ${esc(f.name)}">🗑</button>`:''}<button class="dots" data-act="sheet" data-id="${id}" aria-label="All about ${esc(f.name)}">⋯</button></div>
@@ -2894,10 +2924,10 @@ function renderFoods(feas){
   const known=new Set(S.categories.map(c=>c.id));
   // Foods left behind by a deleted group have a place of their own
   const groups=[...S.categories.map(c=>[c,foods.filter(f=>getFoodCategory(f)===c.id)]),[{id:'',name:'Other'},foods.filter(f=>!known.has(getFoodCategory(f)))]];
-  const el=document.getElementById('foods');
-  el.innerHTML=groups.filter(([,l])=>l.length).map(([c,l])=>`<div class="sec">${c.id?`<button data-act="fold" data-id="${esc(c.id)}" aria-expanded="${!c.collapsed}">${esc(c.name)}<i>${c.collapsed?`▸ ${l.length}`:'▾'}</i></button>`:esc(c.name)}</div>${
-    c.collapsed?'':`<div class="cards">${l.map(f=>cardHtml(f,feas,goals,ranges)).join('')}</div>`}`).join('');
-  for(const p of el.querySelectorAll('.push')) fillPush(p);
+  const R=freshRestrict();
+  draw(document.getElementById('foods'),groups.filter(([,l])=>l.length).map(([c,l])=>`<div class="sec">${c.id?`<button data-act="fold" data-id="${esc(c.id)}" aria-expanded="${!c.collapsed}">${esc(c.name)}<i>${c.collapsed?`▸ ${l.length}`:'▾'}</i></button>`:esc(c.name)}</div>${
+    c.collapsed?'':`<div class="cards">${l.map(f=>cardHtml(f,feas,goals,ranges,R)).join('')}</div>`}`).join(''),
+    t=>t.querySelectorAll('.push').forEach(fillPush));
 }
 
 // A tap on a card: add it, or offer to loosen the goals it does not fit
