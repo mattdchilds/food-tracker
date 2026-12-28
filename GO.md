@@ -23,6 +23,8 @@ Candidate free-time work, one line each.
 - **The assistant's Setup explains itself at too great length.** Seen 2026-12-28: five lines, with names out of the code (web_search). Two short sentences would do: a proposal.
 - **The list of orders above the foods is small for a finger.** Measured 2026-12-28: 32 pixels high, and just under it a miss adds a food. Taller, it moves the first cards down: a proposal.
 - **Still no copy from the phone since Dec 25: look who asked.** From 2026-12-28, 02:03 on `tools/pc-copy/data/asked.json` has a line for each device and outcome. No line of the phone after he has used the app with Tailscale on: it is stopped on the phone (Chrome's permission, most likely). A refusal: that is the fault to mend.
+- **The assistant's answers can show raw signs and long web addresses.** Read in the code, 2026-12-28: they are put up as plain text, so a word in bold comes with its stars, a source with its whole address. Not seen, no real answer was tried. He would see it: a proposal.
+- **A goal by weight or calories set to 0 keeps its old number.** Read in the code, 2026-12-28: the dialog says "Today 0", but `followThr` takes 0 for "not known" and the goal stays where it was.
 - **After more than a year without a weigh-in, the next one starts the weight estimate over.** By the rule, 2026-12-28: the year counts back from the last weigh-in, so a new one after such a gap stands alone and the burn is the formula's again. Cannot happen before 2028.
 - **A last tap may reach the PC only later, once the data grows.** Measured 2026-12-27: with a made-up year of weigh-ins and days a save is 55 KB. Above 60 (`syncPc`, `keepalive`) the browser may drop one still on its way when the app closes, and it goes at the next opening.
   Nothing is lost. Sending only what changed, or the past days in fewer letters, would keep it small; the server has to follow. Not before he is near it (31 KB on 2026-12-25, before the past days were in it).
@@ -52,6 +54,13 @@ Candidate free-time work, one line each.
 ## Done and dead ends
 
 Newest first: date, item, what came of it. Older than these: **In short**, below.
+
+- **2026-12-28, free time, bug: with a stalled connection the assistant was stuck.** A question that got no answer, or half of one, left "…" standing: Send was off and New chat did nothing without a word. Only closing the app helped.
+  Now New chat ends the question under way and starts clean, and after 5 minutes without an answer it says so and puts the message back in the field.
+  Proof: a server that goes silent, or stops halfway: v97 stuck both times, v98 not, by New chat and by the time limit (set to 2 s for the try). `ai-check` presses New chat during an answer now.
+  All other checks once, clean: `ai-check` 31 and 32, `press-check` 461 and 464 `--wide`, `plan-check` 251, `days-check` 291, `open-check`, `file-check`, `pc-copy/check.py` 291, `both-check` 181, `names-check`, `body-sim`, `solver-check`. `CACHE_VERSION` v98.
+  `press-check` 462 `--wide` did report one: "never settles", with a calorie goal of 99,999 typed at random. No new fault, v97 is as slow: see Known limits.
+  Also looked up: OpenAI lists both models the app names, with no end date. Not covered: his phone, the real assistant, and whether a real answer ever needs more than 5 minutes.
 
 - **2026-12-28, free time, bug: with a weak signal the app could stay blank, though a whole copy of it is on the phone.** `sw.js` took the first bytes of the page for the answer of the network.
   When the rest stalled, nothing opened as long as it did; when the connection broke off halfway, half an app was shown, dead. Now the network has answered once the whole page is in; until then the 1.5 s run, and the kept app opens.
@@ -114,15 +123,9 @@ Newest first: date, item, what came of it. Older than these: **In short**, below
   Proof: old and new page side by side, 25 screens at 412 px and at 1600 as cards and as table: every computed style of 80,000 elements the same, but for those names, now red. The Weight dialog by its buttons (save, log, a wrong number, Enter, another pace, delete): same data, target and words.
   `names-check`, `body-sim`, `solver-check` OK; `press-check` 371 and 372 `--wide`, `days-check` 211 and 212, `plan-check` 161, `ai-check` 21, `pc-copy/check.py` 211, `both-check` 101 clean. `CACHE_VERSION` v89. Not seen on his phone.
 
-- **2026-12-28, free time, bug: long after the last weigh-in the weight estimate jumped, then was gone** (off the Menu). It looked back 365 days from today, so the old weigh-ins dropped out one by one with none in their place.
-  Now the year counts back from the last weigh-in (`bodyFrom`), and the log of eaten days is kept as far. The Menu's own idea, the tenth last weigh-in, was tried first and still jumped 10.7 lb in a day.
-  Proof: `body-sim` has it as a new case, 800 days, ten made-up people each: with no weigh-in after day 40 the old rule jumped up to 10.8 lb in a day and gave no estimate on 91 of the days looked at; now 0.1 lb and none.
-  In the app itself, last weighed 403 days ago: no estimate and no target before, a target after. Not better, and not to be had: without weigh-ins the weight is only counted from the food, off by up to 26 lb after two years (22 before).
-  `names-check`, `body-sim`, `solver-check` OK; `days-check` 201 and 202, `pc-copy/check.py` 201 and 202, `press-check` 361 and 362 `--wide`, `plan-check` 151, `ai-check` 20, `both-check` 95 clean. `CACHE_VERSION` v88.
-
 ## In short
 
-What the entries before those say that still counts. The whole story: `git show 073bc19:GO.md`. The quick second press and the day counted twice (v85): `git show ed0d279:GO.md`; old once more after an update (v86): `git show b390124:GO.md`; no copy from the phone since Dec 25, neither the PC's fault nor the app's (v87): `git show 779b5e5:GO.md`. How things work is in `CLAUDE.md`.
+What the entries before those say that still counts. The whole story: `git show 073bc19:GO.md`. The quick second press and the day counted twice (v85): `git show ed0d279:GO.md`; old once more after an update (v86): `git show b390124:GO.md`; no copy from the phone since Dec 25, neither the PC's fault nor the app's (v87): `git show 779b5e5:GO.md`; the year of the weight estimate (v88): `git show ef845e8:GO.md`. How things work is in `CLAUDE.md`.
 
 **What Matthew settled**
 - The look: one page (4f30); cards and table on the PC "as different screens" (c1a4); the shorter menu, exercise first, last tapped first, "Add to today" (15a5, c36d).
@@ -143,6 +146,7 @@ What the entries before those say that still counts. The whole story: `git show 
 - The same food tapped on phone and PC while apart counts twice: nobody can tell it from two servings.
 - A food deleted or archived on one device takes with it what the other ate of it today, as it does on one device.
 - Who eats far over the burn on every skipped day, for weeks, still sees part of it in the burn (150 cal at 1,000 over; 250 unmarked). Skipped days and snacks make the loss slower by what they were.
+- A calorie goal far beyond his foods takes the planner long: 6 s at 12,000, 24 s at 19,000, over 25 s at 99,999; 0.1 s up to 8,000 (v98, and 19,000 the same on v97). A slip of the finger, and typing the right number ends it.
 - Exercise of 15,000, three times what the field allows, took the check 31 s once. Up to 9,000: 7 s or less on a busy PC.
 - Phone and PC may show Eaten today in another order: sending the order would keep idle devices sending.
 

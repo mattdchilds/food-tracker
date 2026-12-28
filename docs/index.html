@@ -4001,8 +4001,10 @@ const AI = {
   owed: [],     // tool results the server has not had yet: it refuses every message until it gets them
   unsent: '',   // a message that never reached the server: back in the field, to send again
   busy: false,
+  ask: null,    // the request under way: New chat ends it
   thread: 0,    // counts the threads: an answer to one that was forgotten meanwhile begins nothing
 };
+const AI_WAIT=300e3; // a bulk change takes minutes; past this the connection has stalled
 function aiForget(){ AI.prevId=null; AI.owed=[]; AI.thread++; } // the next message starts a new thread on the server
 function aiKey(){ return LS.get(lk('ai_key'),''); }
 const AI_DEFAULT_MODEL='gpt-6.1-terra';
@@ -4233,7 +4235,8 @@ async function aiSend(text){
   const mine={role:'user',content:text};
   AI.msgs.push(mine);
   AI.busy=true; AI.unsent=''; renderChatLog();
-  let arrived=false, said=false, outs=[];
+  const ask=AI.ask=new AbortController();
+  let arrived=false, said=false, outs=[], late;
   try{
     // Responses API: server threads the conversation via previous_response_id,
     // so each round only sends the new items (user msg, then tool outputs).
@@ -4242,10 +4245,12 @@ async function aiSend(text){
     for(let round=0; round<6; round++){
       const body={model,instructions:aiSystemPrompt(),input,tools:aiTools()};
       if(AI.prevId) body.previous_response_id=AI.prevId;
+      late=AbortSignal.timeout(AI_WAIT);
       const res=await fetch('https://api.openai.com/v1/responses',{
         method:'POST',
         headers:{'Content-Type':'application/json','Authorization':'Bearer '+aiKey()},
         body:JSON.stringify(body),
+        signal:AbortSignal.any([ask.signal,late]),
       });
       if(!res.ok){
         let em='HTTP '+res.status;
@@ -4281,8 +4286,9 @@ async function aiSend(text){
     if(outs.length) throw new Error('Not finished yet. Send “go on”.');
     if(!said) throw new Error('No answer came back. Ask again.');
   }catch(e){
+    if(AI.ask!==ask) return; // New chat was pressed: nothing of this one goes into it
     if(!arrived){ AI.msgs=AI.msgs.filter(m=>m!==mine); AI.unsent=text; }
-    const em=e.message==='Failed to fetch'?'No connection.':String(e.message||e);
+    const em=late?.aborted?`No answer in ${AI_WAIT/6e4} minutes.`:e.message==='Failed to fetch'?'No connection.':String(e.message||e);
     const hint=/model/i.test(em)?' — change the model in Setup (see platform.openai.com/docs/models).':'';
     AI.msgs.push({role:'_sys',content:'⚠ '+em+hint});
   }
@@ -4342,7 +4348,7 @@ function openAIModal(){
       inp.value='';
       aiSend(text);
     });
-  document.getElementById('btn-ai-new').addEventListener('click',()=>{if(!AI.busy){AI.msgs=[];AI.unsent='';aiForget();renderChatLog();}});
+  document.getElementById('btn-ai-new').addEventListener('click',()=>{ AI.ask?.abort(); AI.ask=null; AI.busy=false; AI.msgs=[]; AI.unsent=''; aiForget(); renderChatLog(); });
   document.getElementById('btn-ai-cfg').addEventListener('click',openAISettingsModal);
   renderChatLog();
   document.getElementById('chat-inp').focus();

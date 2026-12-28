@@ -4,7 +4,7 @@
 
 The stand-in is strict where the real one is: a message goes on from an answer it gave to the same key and model, and
 brings the result of every tool that answer used. It answers in words, with tools, not at all, or halfway, and while it
-is busy the chat is closed, Setup changed, a day ends, or a second window saves. The check keeps books of its own of the
+is busy the chat is closed, Setup changed, New chat pressed, a day ends, or a second window saves. The check keeps books of its own of the
 foods. After each ask: no request refused, every tool that got here done once and none that did not, all saved, and
 the chat ends in words or has the message back in its field. No food and no key of his is in it.
 """
@@ -136,7 +136,7 @@ def main():
                 pg.click('#btn-ai-new')
                 trail.append('New chat')
             chat()
-            text, refused, arrived, anew = 'Ask %d' % ask, len(srv.refused), False, False
+            text, refused, arrived, anew, ended = 'Ask %d' % ask, len(srv.refused), False, False, False
             pg.fill('#chat-inp', text)
             pg.click('#chat-send')
             trail.append(text)
@@ -147,7 +147,7 @@ def main():
                     break
                 route, body, key = srv.waiting.pop()
                 if rng.random() < .3:                                       # meanwhile
-                    what = rng.choice(['close', 'setup', 'window', 'day'])
+                    what = rng.choice(['close', 'setup', 'window', 'day', 'new chat'])
                     if what == 'close':
                         pg.evaluate('closeModal()')
                     elif what == 'setup':
@@ -156,9 +156,15 @@ def main():
                         srv.n += 1
                         kept['Other %d' % srv.n] = [111, 7]
                         other.evaluate("""n => { rolloverIfNeeded(); S.custom.push({id: 'o' + n, name: 'Other ' + n, cal: 111, maxServings: 2, category: 'meals', extras: {pro: 7}}); saveState(); }""", srv.n)
-                    else:
+                    elif what == 'day':
                         pg.evaluate("localStorage.setItem('__off', +(localStorage.getItem('__off') || 0) + 864e5)")
+                    elif what == 'new chat':                                # no answer comes any more: the way out of a stalled one
+                        chat()
+                        pg.click('#btn-ai-new')
+                        ended = True
                     trail.append('meanwhile: ' + what)
+                    if ended:
+                        break
                 why = srv.wrong(body, key)
                 if why:
                     srv.refused.append(why)
@@ -197,11 +203,14 @@ def main():
                 fault('still busy')
                 break
             empty = not c['lines'] or c['lines'][0].startswith('Ask me')
-            if empty and anew and trail[-1] == 'no words':                  # Setup began a new chat, and what came after it said nothing
+            if ended:
+                if not empty or c['field']:
+                    fault('New chat did not end the one before')
+            elif empty and anew and trail[-1] == 'no words':                # Setup began a new chat, and what came after it said nothing
                 pass
             elif empty or c['lines'][-1] == text:
                 fault('ends without a word')
-            if len(srv.refused) == refused and (c['field'] == text) == arrived:
+            if not ended and len(srv.refused) == refused and (c['field'] == text) == arrived:
                 fault('the message is back in its field, though it got there' if arrived else 'the message is gone')
             pg.fill('#chat-inp', '')
             pg.evaluate("AI.unsent = ''; rolloverIfNeeded()")

@@ -242,9 +242,10 @@ every 15 s. Silent when the PC is away. The PC's file is the backup too, older o
 OpenAI Responses API, key and model in localStorage; `prevId` chains turns. Tools: `web_search`, `add_food`, `update_foods` (tags too, when variety is on). The prompt holds the enabled goals, the
 library without archived foods, and what was eaten.
 
-- `AI.owed` holds tool results the server has not had yet (a connection cut halfway): it refuses every message until they come, so they go with the next.
-- A message that never got there goes back into the field (`AI.unsent`), and every ask ends in words, a tool's result or a ⚠ line.
-- Another key or model in Setup ends the thread (`aiForget`). An answer still on its way does what it asks for, but hands on no thread (`AI.thread`).
+- `AI.owed`: tool results the server has not had yet (a connection cut halfway). It refuses every message until they come, so they go with the next.
+- A message that never got there goes back into the field (`AI.unsent`), and every ask ends in words, a tool's result or a ⚠ line, a stalled one after `AI_WAIT`.
+  New chat ends one under way at once: what comes back late sees that `AI.ask` is no longer its own.
+- Another key or model in Setup ends the thread (`aiForget`). An answer on its way still does what it asks, but hands on no thread (`AI.thread`).
 - `aiFoods()` gives every food a name of its own ("Chili (temp 2)") for the prompt, the tools and the lookup (`aiFindFood`). A name that fits two foods changes neither and goes back as missed.
 
 ## Testing
