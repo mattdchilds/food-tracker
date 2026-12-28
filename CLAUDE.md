@@ -22,8 +22,9 @@ A meal planner PWA for one person, phone first. The whole app is [docs/index.htm
 solver's Web Worker source inline). No build step, no package.json: edit the HTML, reload.
 
 - [docs/sw.js](docs/sw.js), the service worker. Navigations are network-first for at most `WAIT_MS` (1.5 s), then the kept app opens and the update
-  waits for the next time; everything else is stale-while-revalidate. An error page (400 and up) is neither shown as the app nor kept.
-  A new version fetches its files with `cache:'reload'`: GitHub lets the browser keep a page ten minutes, and the old one got into the new cache.
+  waits for the next time; everything else is stale-while-revalidate. An error page (400 and up) is neither shown as the app nor kept,
+  nor a page that stalls or breaks off halfway: the network has answered once the whole page is in.
+  A new version fetches its files with `cache:'reload'`: GitHub lets the browser keep an old page ten minutes.
   His other Pages apps share the origin, and so the list of caches: delete only names that start with `meal-planner-`.
 - [docs/manifest.webmanifest](docs/manifest.webmanifest), `docs/icons/`: the PWA shell.
 
@@ -259,6 +260,7 @@ Run what the change touches, the ones with a SEED with two seeds. Some use his f
 | `python tools/plan-check.py SEED` | 35 s | tapping, loosening, `settleSteps`, `goalInfo`, the food page, the week's lines, the worker: eats days by the cards, some with the parked goals on, and holds the page to what it promises |
 | `python tools/days-check.py SEED` | 40 s | the day boundary, `HIST`, the week, `syncBodyDays`, `applyAutoGoal`, the backup: lives through months, without the planner |
 | `python tools/ai-check.py SEED` | 15 s | the assistant, against a stand-in as strict as OpenAI's server |
+| `python tools/open-check.py` | 40 s | `docs/sw.js`: opens the app without network, on a slow or broken one, and over updates. The other checks shut the service worker out |
 | `python tools/file-check.py` | 15 s | Export, Import, the linked file: the real download and file chooser, a second window or browser saving meanwhile |
 | `python tools/pc-copy/check.py SEED` | 20 s | the server, `libraryData`, `applyLibrary`, the day's fields, the day boundary, sharing: three devices at random, without the planner |
 | `python tools/pc-copy/both-check.py SEED` | 45 s | waiting taps, `settleSteps`, what a day holds: two devices on one day, with the planner |

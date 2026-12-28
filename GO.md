@@ -53,6 +53,12 @@ Candidate free-time work, one line each.
 
 Newest first: date, item, what came of it. Older than these: **In short**, below.
 
+- **2026-12-28, free time, bug: with a weak signal the app could stay blank, though a whole copy of it is on the phone.** `sw.js` took the first bytes of the page for the answer of the network.
+  When the rest stalled, nothing opened as long as it did; when the connection broke off halfway, half an app was shown, dead. Now the network has answered once the whole page is in; until then the 1.5 s run, and the kept app opens.
+  Proof: new, `tools/open-check.py`, 40 s, as no check had ever run the service worker: 26 things, with a server that is off, slow, down, stalls, breaks off, or has an update, one with a file missing too. v96 failed those two and nothing else, v97 none.
+  All other checks once, clean: `press-check` 451 and 452 `--wide`, `plan-check` 241, `days-check` 282, `ai-check` 30, `pc-copy/check.py` 282, `both-check` 172, `file-check`, `names-check`, `body-sim`, `solver-check`. `CACHE_VERSION` v97.
+  Not covered: his phone and a real weak signal. The first opening that brings v97 still goes by the old rule.
+
 - **2026-12-28, free time, test: whole days with the parked goals on (cost, both variety goals).** No check had eaten a day with them. `plan-check` now does on a third of its days: made-up families, prices and up to seven days behind him.
   The planner held: no fault in what cards, +N and food pages promised. **One fault on the page, mended:** the line "Most eaten family" under the week went red at exactly its limit (25% of 25%), while the goal counted as met.
   The cost line did the same by a hair of rounding: 0.30 of 0.30 said "0.00 over", in red. And a family a little over its limit now shows a number above it, not the limit itself. He sees none of it while those goals are off.
@@ -113,11 +119,6 @@ Newest first: date, item, what came of it. Older than these: **In short**, below
   Proof: `body-sim` has it as a new case, 800 days, ten made-up people each: with no weigh-in after day 40 the old rule jumped up to 10.8 lb in a day and gave no estimate on 91 of the days looked at; now 0.1 lb and none.
   In the app itself, last weighed 403 days ago: no estimate and no target before, a target after. Not better, and not to be had: without weigh-ins the weight is only counted from the food, off by up to 26 lb after two years (22 before).
   `names-check`, `body-sim`, `solver-check` OK; `days-check` 201 and 202, `pc-copy/check.py` 201 and 202, `press-check` 361 and 362 `--wide`, `plan-check` 151, `ai-check` 20, `both-check` 95 clean. `CACHE_VERSION` v88.
-
-- **2026-12-28, free time: the notes every go reads, made short** (a lead of the Go page's go: true). `CLAUDE.md` 43 to 29 KB, this journal 98 to 17 KB. The guide keeps the rules and the traps, without
-  dates and stories; the checks stand in a table with what each is for. 66 entries up to 12-28 are folded into **In short**; the three newest stay whole. For Matthew and Menu are as they were.
-  Proof: every function, field and file the guide names is still in the code, and each name of the old guide that is gone was looked at. `docs/` and `tools/` are unchanged, so of the checks only `names-check` was run: OK.
-  Not covered: whether a detail left out will be missed. Both as they were: `git show 073bc19:CLAUDE.md`, `git show 073bc19:GO.md`.
 
 ## In short
 
