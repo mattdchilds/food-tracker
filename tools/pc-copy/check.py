@@ -154,6 +154,25 @@ def closed_waiting(phone):
     same('  also when it was the first food of that day', p.evaluate("d => { const r = HIST[addDays(d, 1)]; return [r?.servings.c1, r?.calGoal > 0, servingsOf('c1')]; }", day), [1, True, 0])
 
 
+def put_away(phone):
+    """Eaten on one device while the other, apart, archives the food or marks it to buy: as when one device did both."""
+    p, q = phone(), phone()
+    for pg in (p, q):
+        pg.on('dialog', lambda d: d.accept())
+        pg.evaluate('() => setPcCopy(true)')
+    p.evaluate("""() => { for (const id of ['away', 'shop']) S.custom.push({id, name: id, cal: 100, extras: {}}); dayChanged(); }""")
+    for pg in (p, q, p, q):
+        pg.evaluate(SETTLE)
+    q.evaluate("() => { for (const id of ['away', 'shop']) forceAddServing(id); }")
+    p.evaluate("() => { archiveFood('away'); archiveFood('shop', 'shop'); dayChanged(); }")
+    for pg in (p, q, p, q):
+        pg.evaluate(SETTLE)
+    see = """() => [['away', 'shop'].map(id => [servingsOf(id), isExcluded(id)]),
+      computeStats().rawCal === addUp(plateOf({servings: S.servings, temp: S.temp}), []).rawCal]"""
+    same('eaten here, put away there: archived is off the plate, to buy stays on it and is skipped; today counts what the week will',
+         [pg.evaluate(see) for pg in (p, q)], [[[[0, False], [1, True]], True]] * 2)
+
+
 def together(phone, up, down, data):
     """Three devices, each with a book of its own taps by date and food; now and then one is out of reach, unheard, closed, or a day on."""
     seed = int(sys.argv[1]) if len(sys.argv) > 1 else 1
@@ -435,6 +454,7 @@ def main():
         slow_and_full(phone, back)
         still_waiting(phone)
         closed_waiting(phone)
+        put_away(phone)
 
         with open(kept, encoding='utf-8') as f:
             was = {k: v for k, v in json.load(f).items() if k not in ('rev', 'acks', 'day', 'at')}

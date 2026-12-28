@@ -86,6 +86,7 @@ window.__step = async (rnd) => {
   } else if (!open && rnd() < .14) {                                     // straight to what is behind the menu
     const act = pick(['goals', 'goals', 'weight', 'weight', 'tabs', 'library', 'compare', 'presets', 'variety', 'sleep', 'skipdays', 'day', 'endday', 'resetday', 'resetweek']);
     said = 'menu, ' + act; ACT[act]();
+    if (act === 'compare' && S.trackingMode && /right now/.test(document.getElementById('mbox').textContent) && allFoods().filter(f => !isExcluded(f.id)).length > 1) early.push('only tracking, and Compare says that nothing fits');
   } else if (open && rnd() < .06) { const esc = rnd() < .5; said = esc ? 'Escape' : 'beside the dialog'; if (esc) key('Escape'); else over.click(); if (_back) early.push('closed, and the focus not given back'); }
   else if (!open && rnd() < .06) {                                       // a food by its name, as on the PC
     const f = pick(allFoods().filter(f => !f.archived)), plain = f.name.trim(); key('Escape'); [...plain].forEach(key); said = 'typed ' + plain;

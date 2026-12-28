@@ -1136,10 +1136,17 @@ function applyLibrary(data){
     if(DATE_RE.test(data.weekReset)&&!LS.get(lk('week_reset'),'')) LS.set(lk('week_reset'),data.weekReset);
   }
   // Today may hold what this library does not
-  const foods=new Set(allFoods().map(f=>f.id));
-  for(const day of [S.servings,S.excluded]) for(const id in day) if(!foods.has(id)) delete day[id];
+  tidyDay(allFoods({includeArchived:true}), S);
   for(const id in S.relaxSteps) if(!S.goals.some(g=>g.id===id&&g.enabled!==false)) delete S.relaxSteps[id];
   applyAutoGoal();   // the calorie target that came with the goals may be another day's
+}
+
+// A day under a library that came from elsewhere, as archiveFood() leaves it: what is gone or archived
+// there is off the plate, and what is to buy stays eaten, but skipped
+function tidyDay(foods, {servings,excluded}){
+  const by=new Map(foods.map(f=>[f.id,f]));
+  for(const day of [excluded,servings]) for(const id in day){ const f=by.get(id); if(!f||f.archived&&!(toBuy(f)&&servings[id]>0)) delete day[id]; }
+  for(const id in servings) if(toBuy(by.get(id))) excluded[id]=true;
 }
 
 // What a library file, an export and the copy on the PC hold.
@@ -1379,8 +1386,8 @@ function joinDocs(base, mine, theirs, mineLast=!base||(mine.at||0)>(theirs.at||0
   }
   const day=joinDay(b?.day,m.day,t.day,mineLast,!!base);
   delete day.completionPct; day.nth=slatesIn(hist[today])||undefined;
-  const foods=new Set([...BASE_FOODS,...out.custom,...day.temp].map(f=>f.id));
-  for(const o of [day.servings,day.excluded]) for(const id in o) if(!foods.has(id)) delete o[id];
+  day.excluded={...day.excluded}; // it may be the very one of `mine`, which takeDoc() compares with
+  tidyDay([...BASE_FOODS.map(f=>({...f,...out.overrides?.[f.id]})),...out.custom,...day.temp], day);
   day.relaxSteps=Object.fromEntries(Object.entries(day.relaxSteps||{}).filter(([id])=>out.goals.some(g=>g.id===id&&g.enabled!==false)));
   const body=normBody(out.body), settled=o=>o&&SETTLED.map(k=>o.body[k]);
   const was=settled(b), here=settled(m), own=!same(here,was)&&(same(settled(t),was)||m.body.goalDate>t.body.goalDate); // both changed, for the same day: the shared one
@@ -3841,8 +3848,8 @@ function showPresetEditor(){
 let _cmpQueue = [];
 
 function openCompare(){
-  const feas=computeFeasibility();
-  const pool=allFoods().filter(f=>feas[f.id]!==false);
+  const feas=computeFeasibility(), any=S.trackingMode; // only tracking: whatever is not skipped can be added
+  const pool=allFoods().filter(f=>any?!isExcluded(f.id):feas[f.id]!==false);
   const start=list=>{ _cmpQueue=[...list].sort(()=>Math.random()-.5); renderCompare(); };
   if(pool.length<2){
     openModal(`<h2>Compare foods</h2>
@@ -3853,7 +3860,7 @@ function openCompare(){
   // Which group? Not asked when only one has two foods that fit
   const groups=S.categories.map(c=>[c,pool.filter(f=>getFoodCategory(f)===c.id)]).filter(([,l])=>l.length>1);
   if(groups.length<2){ start(pool); return; }
-  const pick=(id,name,n)=>`<button type="button" class="btn" data-cmp-cat="${esc(id)}">${esc(name)}<small>${n} fit today</small></button>`;
+  const pick=(id,name,n)=>`<button type="button" class="btn" data-cmp-cat="${esc(id)}">${esc(name)}<small>${n} ${any?'foods':'fit today'}</small></button>`;
   openModal(`<h2>Compare foods</h2>
     <p class="say">Of two foods you keep the one you would rather eat, until one is left. From which group?</p>
     <div class="picks">${groups.map(([c,l])=>pick(c.id,c.name,l.length)).join('')}${pick('','All foods',pool.length)}</div>

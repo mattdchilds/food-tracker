@@ -55,6 +55,13 @@ Candidate free-time work, one line each.
 
 Newest first: date, item, what came of it. Older than these: **In short**, below.
 
+- **2026-12-28, Check, bugs: Compare while only tracking, and a food put away on one device but eaten on the other.** Found by reading the code on the page's side, both made to happen on v93:
+  (1) **Compare foods said "No food fits right now"** while only tracking (or on a skipped day) with the calories full, though every card can be tapped then. Now it compares all that is not skipped.
+  (2) **Eaten on one device, archived on the other while apart:** today showed 0 calories of it and no line on the plate, and after midnight the same day counted all of it (800 of 800 in the try). Marked to buy instead, it stayed in the plans.
+  Now both end as on one device: archived is off the plate, to buy stays eaten and is skipped. `tidyDay` does it, for the sharing, the linked file and Import.
+  Proof: both played on old and new; `pc-copy/check.py` and `press-check` watch for them now. All eleven checks once, clean: `press-check` 421 and 422 `--wide`, `plan-check` 211, `days-check` 261, `ai-check` 27,
+  `pc-copy/check.py` 261, `both-check` 151, `file-check`, `names-check`, `body-sim`, `solver-check`. `CACHE_VERSION` v94. Not covered: his phone and PC themselves; the sharing is not on in the PC's browser yet.
+
 - **2026-12-28, free time, bug: two browsers on one library file lost each other's foods** (off the Menu, where it was only about re-authorizing). Every save wrote over the file without a look at it:
   a food added in another browser was gone, one deleted there came back. Now each save reads the file first and, when another browser wrote it, joins the two with the sharing's `joinDocs`, against the last text both held (kept in IndexedDB).
   A file damaged while the app is open is left alone too, as at launch. Launch, save and re-authorize are one road now.
@@ -110,18 +117,9 @@ Newest first: date, item, what came of it. Older than these: **In short**, below
   Now `sw.js` asks for its files past the browser's own cache (`cache:'reload'`): the same steps give the new version at the second opening and without network. `names-check` OK; `index.html` is unchanged, so the other checks were not run.
   Left as it is: the first opening within ten minutes of the last one still shows the page the browser holds, and fetches the update meanwhile. Asking GitHub each time would make every quick return wait for the network. `CACHE_VERSION` v86. Not seen on his phone.
 
-- **2026-12-28, Check, bugs: a quick second press, and a day counted twice** (the Menu's first item, and more behind it). Until now every check pressed with `.click()`, never twice at one place with a real finger or mouse. Everything on eleven screens pressed twice, 0.15 s apart, on v84:
-  (1) **The second press landed on what had just come there.** Close, Cancel or an activity pressed twice also ate the food behind the dialog (or asked about it); − twice took off the next food too; Edit twice in Library archived the food, in Goals it could reach Delete; ⋯ or a card with +N opened and shut at once.
-  Now a second press within 0.4 s at the same place counts only on the same thing. Four quick taps on a food are still four, + three times is three, a switch goes on and off, two foods one after the other both count, keys as before.
-  Proof: 135 things by touch at 412 px and 194 by mouse at 1600: 1 wrong of 329 after (Close in Weight, its second press held up by the busy PC past the 0.4 s: 8 of 8 right when measured), 116 before.
-  (2) **A finished day could be counted twice.** `days-check` seed 181 met it once, and not again on either version: two windows open at midnight put the same day away within the same moments, and it stood in the record with double the food and exercise, wrong for the week and the weight estimate. Rare, and older than this go.
-  Made to happen on v84 by holding one window up: apple 3 for 2, chips 2 for 1, exercise 300 for 150; now right, a tap that still waited included. `days-check` asks after every step now whether a day put away twice counts once.
-  `names-check`, `body-sim`, `solver-check` OK; `press-check` 341 and 345, 342 and 343 `--wide`, `plan-check` 131, `days-check` 181 and 182, `ai-check` 18, `pc-copy/check.py` 181, 183, 184, `both-check` 81 and 83 clean. `CACHE_VERSION` v85. Not seen on his phone.
-  Not looked for: whether a day of his was ever doubled (his past days are only on his phone).
-
 ## In short
 
-What the entries before those say that still counts. The whole story: `git show 073bc19:GO.md`. How things work is in `CLAUDE.md`.
+What the entries before those say that still counts. The whole story: `git show 073bc19:GO.md`. The quick second press and the day counted twice (v85): `git show ed0d279:GO.md`. How things work is in `CLAUDE.md`.
 
 **What Matthew settled**
 - The look: one page (4f30); cards and table on the PC "as different screens" (c1a4); the shorter menu, exercise first, last tapped first, "Add to today" (15a5, c36d).
@@ -141,6 +139,7 @@ What the entries before those say that still counts. The whole story: `git show 
 
 **Known limits, left as they are**
 - The same food tapped on phone and PC while apart counts twice: nobody can tell it from two servings.
+- A food deleted or archived on one device takes with it what the other ate of it today, as it does on one device.
 - Who eats far over the burn on every skipped day, for weeks, still sees part of it in the burn (150 cal at 1,000 over; 250 unmarked). Skipped days and snacks make the loss slower by what they were.
 - Exercise of 15,000, three times what the field allows, took the check 31 s once. Up to 9,000: 7 s or less on a busy PC.
 - Phone and PC may show Eaten today in another order: sending the order would keep idle devices sending.
