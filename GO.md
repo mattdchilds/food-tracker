@@ -55,6 +55,13 @@ Candidate free-time work, one line each.
 
 Newest first: date, item, what came of it. Older than these: **In short**, below.
 
+- **2026-12-28, Check, bugs: the new sharing between phone and PC.** Read whole, then joins played that no check had: two PC windows at once, eight dialogs open, a tap still waiting, PC and phone a day apart, a day ended early. The new photos of the assistant were only read, nothing found.
+  **Two faults, mended, both when a day had been ended early:** (1) The phone ended its day, then a PC joined: the empty day of the PC went over what the phone had eaten, and it was gone on both. (2) A PC that had ended its own day joined: that ended the phone's day too.
+  Now an empty day never wins over one with food, and a PC that takes the shared copy lets go of its own early end. A new phone with food of its own on that day adds it (the larger number of each food).
+  Proof: `pc-copy/check.py` has both as new cases: wrong on v105, clean on v106 (371). `CACHE_VERSION` v106.
+  The rest once, clean: `both-check` 261, `press-check` 541 and 542 `--wide`, `plan-check` 571, `days-check` 371, `ai-check` 45, `file-check`, `open-check`, `names-check`, `body-sim`, `solver-check`.
+  Not covered: his phone, which still has not asked the PC for anything (`asked.json`).
+
 - **2026-12-28, his to-do f3c4: phone and PC share by themselves.** The sharing was there, but each browser had to be ticked by hand, and the PC's never was. Now each joins at its first opening. The PC's copy is the shared one, the browser's own what works offline.
   The phone's foods and days go first; the PC's browser waits for them, then takes them whole, and what it had is put aside on the PC (`data/aside/`). His old library file holds 12 foods, all of them in the phone's copy of Dec 25.
   Two days without the PC, or Chrome in the way: an orange dot on the menu button, the reason in the menu. `CACHE_VERSION` v105, and the server is new too.
@@ -122,16 +129,9 @@ Newest first: date, item, what came of it. Older than these: **In short**, below
   All other checks once, clean: `press-check` 451 and 452 `--wide`, `plan-check` 241, `days-check` 282, `ai-check` 30, `pc-copy/check.py` 282, `both-check` 172, `file-check`, `names-check`, `body-sim`, `solver-check`. `CACHE_VERSION` v97.
   Not covered: his phone and a real weak signal. The first opening that brings v97 still goes by the old rule.
 
-- **2026-12-28, free time, test: whole days with the parked goals on (cost, both variety goals).** No check had eaten a day with them. `plan-check` now does on a third of its days: made-up families, prices and up to seven days behind him.
-  The planner held: no fault in what cards, +N and food pages promised. **One fault on the page, mended:** the line "Most eaten family" under the week went red at exactly its limit (25% of 25%), while the goal counted as met.
-  The cost line did the same by a hair of rounding: 0.30 of 0.30 said "0.00 over", in red. And a family a little over its limit now shows a number above it, not the limit itself. He sees none of it while those goals are off.
-  Proof: `plan-check` 231 and 232, a minute each: v95 wrong 1 and 7 times, v96 clean over 17 such days. The cost line played on both. All eleven checks clean: `press-check` 441 and 442 `--wide`, `days-check` 281, `ai-check` 29,
-  `pc-copy/check.py` 281, `both-check` 171, `file-check`, `names-check`, `body-sim`, `solver-check` (it stopped at first: it cuts functions out by name and had to be told of the new `tooOften`). `CACHE_VERSION` v96.
-  Not covered: his own families and prices (made up here), and those goals with a food list longer than his.
-
 ## In short
 
-What the entries before those say that still counts. The whole story: `git show 073bc19:GO.md`. The quick second press and the day counted twice (v85): `git show ed0d279:GO.md`; old once more after an update (v86): `git show b390124:GO.md`; no copy from the phone since Dec 25, neither the PC's fault nor the app's (v87): `git show 779b5e5:GO.md`; the year of the weight estimate (v88): `git show ef845e8:GO.md`; Weight and the styles tidied (v89): `git show 4132b02:GO.md`; the food form that refused what the assistant had given (v90): `git show b02a892:GO.md`; an import that wiped what another window had saved (v91): `git show 49d77ce:GO.md`; the screens never looked at and the press under the ⋯ (v92): `git show 7b6580f:GO.md`; two browsers on one library file (v93): `git show d9013f2:GO.md`; Compare while only tracking, a food put away on one device and eaten on the other (v94): `git show 867c235:GO.md`; the planner with more foods (v95): `git show 732db96:GO.md`. How things work is in `CLAUDE.md`.
+What the entries before those say that still counts. The whole story: `git show 073bc19:GO.md`. The quick second press and the day counted twice (v85): `git show ed0d279:GO.md`; old once more after an update (v86): `git show b390124:GO.md`; no copy from the phone since Dec 25, neither the PC's fault nor the app's (v87): `git show 779b5e5:GO.md`; the year of the weight estimate (v88): `git show ef845e8:GO.md`; Weight and the styles tidied (v89): `git show 4132b02:GO.md`; the food form that refused what the assistant had given (v90): `git show b02a892:GO.md`; an import that wiped what another window had saved (v91): `git show 49d77ce:GO.md`; the screens never looked at and the press under the ⋯ (v92): `git show 7b6580f:GO.md`; two browsers on one library file (v93): `git show d9013f2:GO.md`; Compare while only tracking, a food put away on one device and eaten on the other (v94): `git show 867c235:GO.md`; the planner with more foods (v95): `git show 732db96:GO.md`; days with cost and variety on, played with made-up families and prices only (v96): `git show 451a887:GO.md`. How things work is in `CLAUDE.md`.
 
 **What Matthew settled**
 - The look: one page (4f30); cards and table on the PC "as different screens" (c1a4); the shorter menu, exercise first, last tapped first, "Add to today" (15a5, c36d).

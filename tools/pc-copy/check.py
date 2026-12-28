@@ -201,6 +201,29 @@ def by_itself(phone, up, down, data):
     a.evaluate(SETTLE)
     same('  back: both gone', a.evaluate(dot), [False, False])
 
+    def joins(end):
+        net = {'is': 'off'}
+        n = phone(net, 'PC')
+        n.on('dialog', lambda q: q.accept())
+        n.evaluate(FILL)
+        if end:
+            n.evaluate("() => endDayNow()")
+        net['is'] = 'on'
+        for pg in (n, a):
+            pg.evaluate(SETTLE)
+        return n
+    a.on('dialog', lambda q: q.accept())
+    a.evaluate("() => { forceAddServing('c1'); forceAddServing('c3'); }")
+    a.evaluate(SETTLE)
+    now = "() => [S.dayDate, S.servings]"
+    was = a.evaluate(now)
+    n = joins(True)
+    same('a PC that had ended its day joins: the day of the phone goes on', [n.evaluate(now), a.evaluate(now)], [was] * 2)
+    a.evaluate("() => endDayNow()")
+    a.evaluate(SETTLE)
+    n = joins(False)
+    same('the phone ends its day, then a PC joins: what was eaten that day stays', [pg.evaluate("d => HIST[d].servings", was[0]) for pg in (n, a)], [was[1]] * 2)
+
 
 def closed_waiting(phone):
     """The app closed for good while a tap still waits: it waits on when opened that day, counts on its own day when opened later, and once with two windows."""

@@ -226,14 +226,14 @@ Every browser of his holds the same foods, goals, weigh-ins, past days and day, 
 every 15 s. Silent when the PC is away. The PC's file is the backup too, older ones in `tools/pc-copy/data/days/` (gitignored).
 
 - The server takes a save only on top of the newest `rev`; else the app gets the other copy and `joinDocs(base, mine, theirs)` joins them, `base` being the last common copy (`lk('sync')`).
-  Field by field the later change; servings and exercise **add up**, so a wrong base counts food twice. Without a base the larger number counts.
+  Field by field the later change; servings and exercise **add up**, so a wrong base counts food twice. Without one the larger number counts, past days too, and an empty day never wins.
 - So a save on its way is kept (`sent`), the server names the last it took of each device (`acks`), and one not answered goes again unchanged under the same `id`: a new `id` would count its food twice.
   No room for the base: the window holds it (`_sync`); read it through `syncKept()`.
 - Copies are compared as seen from the same day (`asOf`). What a device works out by itself (`SETTLED`, frozen calories, scores) is no change (`changedSince`), or an idle PC would end the phone's day.
   A new field that is worked out and not entered belongs in that list.
 - `takeDoc()` saves the outcome as another window would, and `rolloverIfNeeded()` loads it: dialogs, workers and waiting taps need nothing of their own.
 - **Joining: the phone goes first** (his ask: nothing on it may be lost). One in use (`HIST` over 2 days) puts its own before the copy, a new one adds to it. Any other browser waits for a copy with a `rev` (0: from before sharing,
-  the phone's goes over it), then takes it whole; what it had goes to `data/aside/` first. Ticked by hand, it asks before replacing. While shared, a linked file is written, not read.
+  the phone's goes over it), then takes it whole; what it had goes to `data/aside/` first. Ticked by hand, it asks first. While shared, a linked file is only written.
 - `pcSilent()`: two days without the PC, or Chrome in the way, is a dot on the menu button and words in the menu, where nothing moves the cards.
 - **The server** answers only the Pages origin and, over Tailscale, only the user's own login: keep both checks. No request may wait for `tailscale status` (30 s on a full PC): `data/tailnet.json` keeps its answer (`Owner`).
   A damaged copy is answered with the newest older one that reads (`Store.newest`). Opened in a browser it shows words, no data. New code comes with a restart. `tools/pc-copy/setup.cmd`, the one-time switch-on, he runs himself.

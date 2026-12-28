@@ -1340,6 +1340,7 @@ async function joinIn(){
 }
 // The shared copy, whole in place of what is here, or with the foods, weigh-ins and days that a new browser has of its own by now
 function takeCopy(got, whole){
+  if(whole) LS.del(lk('dayShift')); // a day ended here alone ends nobody else's
   const mine=upToDate(), {hist,day,custom,overrides,body:{weights,days}}=mine;
   takeDoc(joinDocs(null, whole?{day:{date:day.date}}:{hist,day,custom,overrides,body:{weights,days}}, got.lib, false), mine, got);
   LS.set(lk('pcCopyAt'), got.saved); hideLibBanner();
@@ -1424,17 +1425,19 @@ function asOf(doc, today){
 // not count: a PC left on would else end the day of a phone that is still on yesterday's. "End the day" does.
 function changedSince(base, doc){
   if(!base||doc.day.date>base.day?.date&&todayStr()>localDateStr(new Date())) return true;
-  const today=[base.day?.date||'',doc.day.date].sort()[1], some=o=>Object.keys(o||{}).length>0;
+  const today=[base.day?.date||'',doc.day.date].sort()[1];
   const did=d=>{
     const {hist,day,body,goals,at,...rest}=asOf(d,today), {calGoal,relaxScore,relaxSteps,nth,...slate}=day, b={...body};
     for(const k of SETTLED) delete b[k];
     b.days=Object.fromEntries(Object.entries(b.days).filter(([,r])=>r.x||r.s).map(([k,r])=>[k,{x:r.x,s:r.s}]));
     return {...rest, body:b, slate, steps:some(day.servings)||some(day.excluded)?relaxSteps:null,
       goals:goals.map(g=>g.id==='cal'&&body.on?{...g,goal:0}:g),
-      past:Object.fromEntries(Object.entries(hist).filter(([,r])=>some(r.servings)||r.exCals||r.skip||r.temp.length).map(([k,r])=>[k,ate(r)]))};
+      past:Object.fromEntries(Object.entries(hist).filter(([,r])=>dayUsed(r)).map(([k,r])=>[k,ate(r)]))};
   };
   return !same(did(base),did(doc));
 }
+function some(o){ return Object.keys(o||{}).length>0; }
+function dayUsed(r){ return some(r.servings)||!!r.exCals||!!r.skip||r.temp.length>0; }
 function ate(r){ return {servings:r.servings||{}, temp:r.temp||[], exCals:r.exCals||0, skip:!!r.skip}; }
 // Two devices on one day: every tap counts, so what each added since b is added up. With no
 // common copy (hasBase) nobody knows which taps are the same ones: the larger number.
@@ -1457,7 +1460,8 @@ function joinDocs(base, mine, theirs, mineLast=!base||(mine.at||0)>(theirs.at||0
   const out=join(rest(b),rest(m),rest(t),mineLast), hist={};
   for(const d in {...t.hist,...m.hist}){
     const x=m.hist[d], y=t.hist[d];
-    hist[d]=x&&y&&base ? joinDay(b.hist[d],x,y,mineLast,true) : x||y;
+    hist[d]=!x||!y ? x||y : base ? joinDay(b.hist[d],x,y,mineLast,true)
+      : !dayUsed(x) ? y : !dayUsed(y) ? x : joinDay(undefined,x,y,mineLast,false); // an empty day here, ended early there: what was eaten stays
   }
   const day=joinDay(b?.day,m.day,t.day,mineLast,!!base);
   delete day.completionPct; day.nth=slatesIn(hist[today])||undefined;
