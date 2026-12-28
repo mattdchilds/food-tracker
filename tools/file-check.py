@@ -116,6 +116,16 @@ def main():
         choose(g, out)
         g.evaluate('__until(() => S.custom.length === 2)')
 
+        # Only goals of his own here: it asks too
+        n = window(browser())
+        n.evaluate("() => { S.goals.push({id: 'pot', name: 'Potassium', type: 'min', threshold: 3400, unit: 'mg', default: 100}); dayChanged(); __yes = false; }")
+        n.reload()
+        n.evaluate('() => { __yes = false; }')
+        choose(n, out)
+        n.evaluate('__until(() => __asked.length)')
+        n.wait_for_timeout(300)
+        check('Import over goals alone', n.evaluate("[__asked.length, S.goals.some(g => g.id === 'pot'), S.custom.length].join()"), '1,true,0')
+
         # Another window saves while the file is being chosen, or read
         w = window(two)
         g.evaluate('__hide()')

@@ -49,9 +49,11 @@ Newest first: date, item, what came of it. Older than these: **In short**, below
 
 - **2026-12-28, his to-do 0d04: the four small surprises, approved.** All live, `CACHE_VERSION` v110: dashes for numbers a food does not have; the assistant names the foods it changed and opens with one short hint; Back closes the open dialog; Import asks before it replaces foods, Reset the day names what goes.
   Proof: a hidden browser with his foods, phone and PC size: six dialogs closed by Chrome's close request (Escape, the app's own key shut out), twice each, the dialog that asks to loosen too; both Reset questions; one, six and no foods named by the assistant's tool; looked at.
-  **`file-check` had gone blind there:** Playwright says no to a question by itself, so its "eaten in another window, then Import" imported nothing. It says yes now, and has three cases of its own (not asked in an empty browser, no, yes).
+  **`file-check` had gone blind there:** Playwright says no to a question by itself, so its "eaten in another window, then Import" imported nothing. It says yes now, and has four cases of its own (not asked in an empty browser, no, yes, goals alone).
   `press-check` 592 `--wide` found 357.50000000000006 cut off in the exercise field: it had typed that itself, a tenth more than 325. Short numbers now, clean.
   The rest once, clean: `press-check` 591, `plan-check` 621, `days-check` 411, `ai-check` 61, `both-check` 301, `check.py` 421, `open-check`, `names-check`, `body-sim`, `solver-check`.
+  Codex: two finds, both true, both mended: Import went over goals of one's own unasked when there were no foods yet (a case in `file-check` now), and Edit still showed a goal's "New foods start at" as if it were the food's number.
+  After that once more, clean: `press-check` 593 and 594 `--wide`, `check.py` 422, `ai-check` 62, `file-check`, `names-check`.
   Not covered: the Back button of a real phone. From the design go before: two windows saving within some 20 ms lose one of the two saves, as Chrome tells one late of the other's; no hand is that quick, and `ai-check` waits 100 ms there.
 
 - **2026-12-28, free time, design: larger letters on the phone** (never looked at before). 15 screens and dialogs with his foods, all text at 130 and 150% on his size (412 wide), 130% at 360 wide, 115% at 343 wide. **Nothing to mend:** no button is out of reach, nothing slides sideways, no number is cut off on the main page.

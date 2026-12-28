@@ -1564,7 +1564,8 @@ function importLibraryJSON(){
     try{
       const data=JSON.parse(await file.text());
       if(!isLibrary(data)) throw new Error('bad format');
-      if(haveLocalLibrary()&&!confirm(`Replace all your foods and goals with this file’s, from ${new Date(file.lastModified).toLocaleDateString()}?`)) return;
+      const own=haveLocalLibrary()||JSON.stringify(S.goals)!==JSON.stringify(DEF_GOALS);
+      if(own&&!confirm(`Replace all your foods and goals with this file’s, from ${new Date(file.lastModified).toLocaleDateString()}?`)) return;
       rolloverIfNeeded();
       applyLibrary(data);
       dayChanged(); openLibraryModal();
@@ -3759,7 +3760,7 @@ function foodFields(f){
     <h3>One serving has</h3>
     <div class="two">
       ${fg('Calories',`<input type="number" name="cal" value="${f.cal??''}" required min="0" max="${Math.max(5000,f.cal||0)}" placeholder="0" inputmode="numeric">`)}
-      ${goals.filter(g=>!slides(g)).map(g=>fg(`${esc(g.name)}${g.unit?` <small>${esc(g.unit)}</small>`:''}`,`<input type="number" name="ex_${esc(g.id)}" value="${val(g)||''}" min="0" step="any" placeholder="${f.id&&isGap(f,g)?'–':0}" inputmode="decimal">`)).join('')}
+      ${goals.filter(g=>!slides(g)).map(g=>fg(`${esc(g.name)}${g.unit?` <small>${esc(g.unit)}</small>`:''}`,`<input type="number" name="ex_${esc(g.id)}" value="${f.id&&isGap(f,g)?'':val(g)||''}" min="0" step="any" placeholder="${f.id&&isGap(f,g)?'–':0}" inputmode="decimal">`)).join('')}
     </div>
     ${goals.filter(slides).map(g=>fg(`${esc(g.name)} <output>${f.id&&isGap(f,g)?'–':val(g).toFixed(2)}</output>`,`<input type="range" name="ex_${esc(g.id)}" value="${val(g)}" min="0" max="1" step="0.05">`)).join('')}
     ${aiVarietyOn()?fg('Variety tags <small>1 to 3 food families, with commas</small>',`<input type="text" name="vtags" value="${esc((f.vtags||[]).join(', '))}" placeholder="pizza (empty: a family of its own)">`):''}`;
