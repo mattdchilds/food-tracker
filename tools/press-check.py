@@ -67,6 +67,8 @@ window.__faults = () => {
   for (const id in S.excluded) if (!any.has(id)) out.push('skipped, but not among the foods');
   for (const [id, n] of Object.entries(S.relaxSteps)) if (!(Number.isInteger(n) && n > 0)) out.push('steps of ' + id + ': ' + n);
   for (const f of allFoods()) if (!(f.cal >= 0) || !f.name) out.push('a food without calories or name: ' + JSON.stringify(f).slice(0, 120));
+  for (const g of S.goals) { const by = g.per === 'cal' ? dayCal(S.exCals) / 1000 : g.per === 'weight' ? (S.body.wt || 0) * .45359237 : 0;   // so much per 1,000 cal or kg, a 0 too
+    if (by > 0 && g.rate >= 0 && Math.abs(baseThr(g) - g.rate * by) > .51) out.push(`goal ${g.id}: ${g.rate} by ${g.per}, but today ${baseThr(g)}`); }
   const by = sortCol(), own = document.getElementById('sort-sel').selectedOptions[0];
   if (!own || own.dataset.col === '' && own.textContent.slice(0, -2) !== (by.g ? shortName(by.g) : 'Name')) out.push('the list of orders says ' + own?.textContent + ', sorted by ' + S.sort);
   const big = document.querySelector('#top-cal .big')?.textContent; if (big !== num(__kcal())) out.push(`the top says ${big}, eaten is ${num(__kcal())}`);

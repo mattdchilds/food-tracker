@@ -2970,8 +2970,8 @@ function baseThr(g, cal=dayCal(S.exCals)){
 // threshold stands in.
 function dayCal(ex){ return (S.goals.find(g=>g.id==='cal')?.goal||0)+ex; }
 function followThr(g, cal){
-  const v=g.rate*(g.per==='weight' ? (S.body?.wt||0)*0.45359237 : cal/1000);
-  return v>0 ? (v>=10?Math.round(v):Math.round(v*10)/10) : g.threshold;
+  const by=g.per==='weight' ? (S.body?.wt||0)*0.45359237 : cal/1000, v=g.rate*by;
+  return by>0&&v>=0 ? (v>=10?Math.round(v):Math.round(v*10)/10) : g.threshold; // a rate of 0 is a goal of 0
 }
 // The number before exercise: what Goals shows, and what step sizes come from,
 // so a workout logged mid-day can't resize the steps already held.

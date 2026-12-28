@@ -24,7 +24,7 @@ Candidate free-time work, one line each.
 - **The list of orders above the foods is small for a finger.** Measured 2026-12-28: 32 pixels high, and just under it a miss adds a food. Taller, it moves the first cards down: a proposal.
 - **Still no copy from the phone since Dec 25: look who asked.** From 2026-12-28, 02:03 on `tools/pc-copy/data/asked.json` has a line for each device and outcome. No line of the phone after he has used the app with Tailscale on: it is stopped on the phone (Chrome's permission, most likely). A refusal: that is the fault to mend.
 - **The assistant's answers can show raw signs and long web addresses.** Read in the code, 2026-12-28: they are put up as plain text, so a word in bold comes with its stars, a source with its whole address. Not seen, no real answer was tried. He would see it: a proposal.
-- **A goal by weight or calories set to 0 keeps its old number.** Read in the code, 2026-12-28: the dialog says "Today 0", but `followThr` takes 0 for "not known" and the goal stays where it was.
+- **A sodium limit of 0 is loosened one milligram at a time.** Seen 2026-12-28: a card then says +748, and calories, protein and fiber give way instead (a step is a tenth of the goal, and of 0 that is 1). Nobody eats no sodium, so rare; a step fit for the unit would do it. He would see it, a proposal.
 - **After more than a year without a weigh-in, the next one starts the weight estimate over.** By the rule, 2026-12-28: the year counts back from the last weigh-in, so a new one after such a gap stands alone and the burn is the formula's again. Cannot happen before 2028.
 - **A last tap may reach the PC only later, once the data grows.** Measured 2026-12-27: with a made-up year of weigh-ins and days a save is 55 KB. Above 60 (`syncPc`, `keepalive`) the browser may drop one still on its way when the app closes, and it goes at the next opening.
   Nothing is lost. Sending only what changed, or the past days in fewer letters, would keep it small; the server has to follow. Not before he is near it (31 KB on 2026-12-25, before the past days were in it).
@@ -54,6 +54,12 @@ Candidate free-time work, one line each.
 ## Done and dead ends
 
 Newest first: date, item, what came of it. Older than these: **In short**, below.
+
+- **2026-12-28, free time, bug: a goal by weight or calories set to 0 kept its old number** (off the Menu). The dialog said "Today 0 g", the list went on with the number of before, and so did the day.
+  `followThr` took 0 for "not known". Now it asks whether the weight or the calories are known; the old number still stands in until they are.
+  Proof: protein, fiber and saturated fat set to 0 in the dialog, in a hidden browser with his foods: v98 kept all three old numbers, v99 has 0, in the list, the day and the cards, and still after a tap. `press-check` holds each such goal to its rate now.
+  All other checks once, clean: `press-check` 471 and 472 `--wide`, `plan-check` 261, `days-check` 301, `ai-check` 33, `open-check`, `file-check`, `pc-copy/check.py` 301, `both-check` 191, `names-check`, `body-sim`, `solver-check`. `CACHE_VERSION` v99.
+  Not covered: his phone. A limit of 0 on sugar or sodium was right before too; what sodium does with it is on the Menu.
 
 - **2026-12-28, free time, bug: with a stalled connection the assistant was stuck.** A question that got no answer, or half of one, left "…" standing: Send was off and New chat did nothing without a word. Only closing the app helped.
   Now New chat ends the question under way and starts clean, and after 5 minutes without an answer it says so and puts the message back in the field.
@@ -117,15 +123,9 @@ Newest first: date, item, what came of it. Older than these: **In short**, below
   Proof: made to happen on v89 with three such foods, saved without trouble on the new one. The rest held: 78 foods, twice (with the parked goals on too), saved unchanged stay the same; each goal through every kind and what it goes by, saved and reopened; groups, activities; new foods with odd numbers.
   `press-check` watches the food form for it now, and its stand-in assistant gives such numbers. `names-check`, `body-sim`, `solver-check` OK; `press-check` 381, 382 and 383 `--wide`, `plan-check` 171, `days-check` 221, `ai-check` 22 and 23, `pc-copy/check.py` 221, `both-check` 111 clean. `CACHE_VERSION` v90. Not seen on his phone.
 
-- **2026-12-28, Check, simplify: Weight and its chart, the styles** (the two parts no go had tidied). Each of some 900 style values was tried off on four window sizes, over random presses: a dozen lines did nothing or said it twice, and are out.
-  In Weight the three copies of "new target, save, draw again" are one (`settle`), and what nothing read or could happen is gone. 4 lines less, so little: both were in good order.
-  **A fault came out of it, mended:** the names of loosened goals at the top go blue, amber, red with the 🔓, but from 7 steps on they stayed grey: the style of the names was stronger than the red. Older than this go.
-  Proof: old and new page side by side, 25 screens at 412 px and at 1600 as cards and as table: every computed style of 80,000 elements the same, but for those names, now red. The Weight dialog by its buttons (save, log, a wrong number, Enter, another pace, delete): same data, target and words.
-  `names-check`, `body-sim`, `solver-check` OK; `press-check` 371 and 372 `--wide`, `days-check` 211 and 212, `plan-check` 161, `ai-check` 21, `pc-copy/check.py` 211, `both-check` 101 clean. `CACHE_VERSION` v89. Not seen on his phone.
-
 ## In short
 
-What the entries before those say that still counts. The whole story: `git show 073bc19:GO.md`. The quick second press and the day counted twice (v85): `git show ed0d279:GO.md`; old once more after an update (v86): `git show b390124:GO.md`; no copy from the phone since Dec 25, neither the PC's fault nor the app's (v87): `git show 779b5e5:GO.md`; the year of the weight estimate (v88): `git show ef845e8:GO.md`. How things work is in `CLAUDE.md`.
+What the entries before those say that still counts. The whole story: `git show 073bc19:GO.md`. The quick second press and the day counted twice (v85): `git show ed0d279:GO.md`; old once more after an update (v86): `git show b390124:GO.md`; no copy from the phone since Dec 25, neither the PC's fault nor the app's (v87): `git show 779b5e5:GO.md`; the year of the weight estimate (v88): `git show ef845e8:GO.md`; Weight and the styles tidied (v89): `git show 4132b02:GO.md`. How things work is in `CLAUDE.md`.
 
 **What Matthew settled**
 - The look: one page (4f30); cards and table on the PC "as different screens" (c1a4); the shorter menu, exercise first, last tapped first, "Add to today" (15a5, c36d).
