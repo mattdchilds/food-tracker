@@ -3,7 +3,8 @@
     python tools/plan-check.py [SEED] [--seconds 30] [--page docs/index.html] [--lib FILE]
 
 A tap on a card that fits asks nothing and costs no step; one with +N asks, and the score moves by exactly N; and who only
-taps what fits ends the day with every goal met. The first tap often comes before the planner has answered. In between a food is taken off or skipped, exercise typed. Each day has a calorie
+taps what fits ends the day with every goal met. Before each tap the food's page is read: the day it promises, the foods it rules out and
+the goals it loosens have to be what comes of it, and no goal's words may go against its own numbers. The first tap often comes before the planner has answered. In between a food is taken off or skipped, exercise typed. Each day has a calorie
 target, goals and food values of its own, made up around his library (the PC copy, when it is there). Real taps on the real page: solver-check looks at
 the planner by itself. Two seeds at a time, each a process of its own.
 """
@@ -11,6 +12,7 @@ import argparse
 import json
 import os
 import random
+import re
 import sys
 import time
 from collections import Counter
@@ -22,7 +24,7 @@ URL = 'https://meals.test/'      # no such place: the page is handed over below,
 PAGE = r"""
 window.__open = () => !document.getElementById('overlay').classList.contains('h');
 window.__settle = async () => {                         // the cards, their +N and the steps have come to rest
-  const end = performance.now() + 60000, busy = () => _computing || _incComputing || _pushWorker || _fewest || _waiting.length;
+  const end = performance.now() + 60000, busy = () => _computing || _incComputing || _restrictWorker || _pushWorker || _fewest || _waiting.length;
   for (let calm = 0; calm < 2; calm = busy() ? 0 : calm + 1) { if (performance.now() > end) return false; await new Promise(r => setTimeout(r, 15)); }
   return true;
 };
@@ -38,11 +40,24 @@ window.__day = (lib, d) => {                            // a fresh day with goal
   if (__open()) closeModal();
   applyLibrary(lib);
   S.servings = {}; S.exCals = 0; S.excluded = {}; S.relaxSteps = {}; S.trackingMode = false; S.temp = []; S.body.on = false;
-  LS.set(lk('barMode'), 'health');                      // the edges are not looked at here
+  LS.set(lk('barMode'), d.edges ? 'restrict' : 'health');
   S.categories.forEach(c => c.collapsed = false);
   for (const g of S.goals) { if (g.id === 'cal') { g.goal = d.cal; g.range = d.range; } if (g.id === 'meals') g.enabled = d.meals; else if (d.off.includes(g.id)) g.enabled = false; }
   for (const [id, by] of Object.entries(d.foods)) { const f = getFoodById(id); if (f) patchFood(id, x => ({...x, cal: Math.round(f.cal * by), maxServings: d.most[id]})); }
   dayChanged();
+};
+window.__goals = () => { const st = computeStats(); return goalsOn().map(g => { const i = goalInfo(g, st); return `${g.name} ${i.now} / ${i.aim}`; }); };
+window.__sheet = id => {                                // what a food's page says of today, and of the day with one more of it
+  openFoodSheet(id);
+  const box = document.getElementById('mbox'), say = box.querySelector('#sheet-say').textContent;
+  const day = [...box.querySelectorAll('.sh-row:not(.h)')].map(r => r.children[0].textContent + ' ' + r.children[2].textContent);
+  closeModal();
+  return {say, day, steps: {...S.relaxSteps}};
+};
+window.__clash = () => {                                // the words of a goal against the two numbers beside them, as he reads them
+  const st = computeStats(), n = t => +t.replace(/[^\d.-]/g, '');
+  return goalsOn().map(g => [g, goalInfo(g, st)]).filter(([g, i]) => i.now !== '–' && (g.type === 'range' ? / to go|over/.test(i.say) && /^0 /.test(i.say)
+    : i.cap ? (i.tone === 'bad') !== (n(i.now) > n(i.aim)) : (i.tone === 'ok') !== (n(i.now) >= n(i.aim)))).map(([g, i]) => `${g.name} ${i.now} / ${i.aim}: ${i.say}`);
 };
 window.__hurry = (skip, ex, pick) => {                  // on the empty plate, before the planner has answered: skips, exercise, and a tap on a card that seems to fit
   for (const id of skip) ACT.skip(id);
@@ -87,15 +102,39 @@ def main():
         def rest():
             if not pg.evaluate('__settle()'):
                 fault('never settles')
+            for c in pg.evaluate('__clash()'):
+                fault('a goal’s words do not go with its numbers', c)
             return pg.evaluate('__look()')
 
         def tap(card):
+            page = pg.evaluate('id => __sheet(id)', card['id'])
             pg.evaluate("id => document.querySelector(`[data-food='${CSS.escape(id)}']`).click()", card['id'])
+            return page
+
+        def kept(page, card, was, now):                      # what the food's page said, against the day that came of the tap
+            steps = pg.evaluate('({...S.relaxSteps})')
+            did['pages'] += 1
+            if 'moves today' in page['say']:
+                said = sum(int(x.replace('−', '-')) for x in re.findall(r' ([+−]\d+)(?=[,.])', page['say'].split(': ', 1)[1]))
+                if said != now['score'] - was['score']:
+                    fault('the goals on the page of a food do not add up to what it cost', page['say'])
+            if steps != page['steps']:
+                return
+            day = pg.evaluate('__goals()')
+            if day != page['day']:
+                fault('the day with one more is another than its page said', str([x for x in zip(page['day'], day) if x[0] != x[1]]))
+            open_ = lambda look: {c['id'] for c in look['cards'] if c['fits'] and not c['skip'] and not c['full']} - {card['id']}
+            m = re.search(r'rules out (nothing else|(\d+) of the (\d+))', page['say'])
+            if m:
+                did['edges'] += 1
+                lost = len(open_(was) - open_(now))
+                if int(m[2] or 0) != lost or m[3] and int(m[3]) != len(open_(was)):
+                    fault('a food rules out another number than its page said', '%s It was %d of %d' % (page['say'], lost, len(open_(was))))
 
         start = time.time()
         while time.time() - start < a.seconds:
             ids = pg.evaluate('allFoods().map(f => f.id)')
-            day = {'cal': rng.randrange(1500, 2600, 10), 'range': rng.choice([25, 75, 75, 150]), 'meals': rng.random() < .3,
+            day = {'cal': rng.randrange(1500, 2600, 10), 'range': rng.choice([25, 75, 75, 150]), 'meals': rng.random() < .3, 'edges': rng.random() < .5,
                    'off': rng.sample(['sugar', 'fiber', 'satfat', 'sodium'], rng.choice([0, 0, 1, 2])),
                    'foods': {i: rng.uniform(.7, 1.4) for i in ids}, 'most': {i: rng.choice([1, 2, 2, 3]) for i in ids}}
             pg.evaluate('([l, d]) => __day(l, d)', [lib, day])
@@ -147,7 +186,7 @@ def main():
                 elif not tame and r < .3 and no:
                     c = rng.choice(no)
                     trail.append('tap %s (%s)' % (c['name'], c['push']))
-                    tap(c)
+                    page = tap(c)
                     now = rest()
                     did['+N'] += 1
                     if not now['dialog']:
@@ -165,12 +204,14 @@ def main():
                     now = rest()
                     if n != '' and now['score'] != was['score'] + n:
                         fault('the score moved by another number than the card said', '%d %+d, is %d' % (was['score'], n, now['score']))
+                    elif n != '':
+                        kept(page, c, was, now)
                 elif fit or full:
                     c = rng.choice(full if full and not tame and rng.random() < .1 or not fit else fit)
                     if tame and c['full']:
                         break
                     trail.append('tap %s%s' % (c['name'], ' (past its limit)' if c['full'] else ''))
-                    tap(c)
+                    page = tap(c)
                     now = rest()
                     kind = ' past its limit' if c['full'] else ''
                     did['fits' + kind] += 1
@@ -181,6 +222,8 @@ def main():
                         now = rest()
                     elif now['ate'] != was['ate'] + 1:
                         fault('a tap was not counted')
+                    else:
+                        kept(page, c, was, now)
                     if now['score'] > was['score']:
                         fault('a card%s that fits cost steps, unasked' % kind, '%d to %d' % (was['score'], now['score']))
                 else:

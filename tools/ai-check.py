@@ -22,7 +22,7 @@ CLOCK = """(() => { const R = Date, off = () => +(localStorage.getItem('__off') 
 # Name, calories, protein of what the assistant sees; and whether storage holds the same as the memory
 FOODS = """() => { const of = l => l.map(f => [f.name, f.cal, f.extras?.pro ?? 0]).sort(), day = LS.get(dayKeyFor(S.dayDate), {});
   return {kept: of(allFoods().filter(f => !isTemp(f))), temp: of(S.temp), day: S.dayDate,
-    saved: JSON.stringify([S.custom, S.overrides, S.temp]) === JSON.stringify([LS.get(lk('custom')), LS.get(lk('overrides')), day.temp || []])}; }"""
+    saved: JSON.stringify([S.custom, S.overrides, S.temp]) === JSON.stringify([LS.get(lk('custom'), []), LS.get(lk('overrides'), {}), day.temp || []])}; }"""
 CHAT = """() => ({busy: AI.busy, field: document.getElementById('chat-inp')?.value, lines: [...document.querySelectorAll('.chat-msg')].map(e => e.innerText)})"""
 
 

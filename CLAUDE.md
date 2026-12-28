@@ -147,7 +147,8 @@ and `render()` only fills the boxes around it, so a solver answer never takes a 
 - `openFoodSheet(id)`, behind ⋯ or a long press: one food's numbers, the day with one more of it, whether it fits and why
   not (`fillSheetSay`, written again as answers come in), and skip, edit, delete. `openMenu()` holds everything else.
 
-`goalInfo(g, st)` is a goal against the day, in numbers, words and tone; use it wherever a goal is shown. A button names its
+`goalInfo(g, st)` is a goal against the day, in numbers, words and tone; use it wherever a goal is shown. A miss too small for the digits shown
+(.548 of .55) shows as the last number that is still a miss, so the number never denies the words beside it. A button names its
 action in `data-act` and one listener looks it up in `ACT`; a card is `data-food`. **Nothing may live in a hover text alone:**
 a phone has none. A dialog can stay open for days (the phone is put away with it), and `S` be loaded anew under it: at a new day or another window's save
 `refreshDialog()` draws again or closes what speaks of today, and what a dialog saves it looks up in `S` then (by id, never by its place in a list), never in what it held when it opened. `settleSteps()` waits while a dialog is open, so `closeModal()` ends with a `render()`.
@@ -463,7 +464,7 @@ It cuts functions out of the HTML by name, so a renamed one stops it with "not f
 at random and checks after each press that nothing broke, all is saved and a reload gives the same day. Run it after a change to a
 screen or to saving, with two seeds; a new button or dialog is in it by itself.
 `python tools/plan-check.py SEED` (35 s, hidden Chrome, his foods with other calories) eats whole days by the cards: one that fits asks nothing and costs no step,
-one with +N moves the score by exactly N, and who taps only what fits ends with every goal met; the first tap often comes before the planner has answered. Run it after a change to tapping, loosening, `settleSteps` or the worker.
+one with +N moves the score by exactly N, and who taps only what fits ends with every goal met. Before each tap it reads the food's page: the day it promises, how many foods it rules out and which goals it loosens must be what comes of the tap. The first tap often comes before the planner has answered. Run it after a change to tapping, loosening, `settleSteps`, `goalInfo`, the food page or the worker.
 `python tools/days-check.py SEED` (40 s, hidden Chrome) lives through one to three made-up months (days ended early, flights, clock
 changes, a second window, a backup brought back) and keeps its own books beside the app: past days, the week, `body.days`, the target.
 Run it after a change to the day boundary, `HIST`, the week, `syncBodyDays`, `applyAutoGoal` or the backup, with two seeds. The planner is not in it.

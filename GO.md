@@ -55,6 +55,14 @@ Candidate free-time work, one line each.
 
 Newest first: date, item, what came of it.
 
+- **2026-12-27, free time: does a food's page keep its word? Yes; two faults in the words, mended.** Only the cards were ever held to what they say, not the page behind ⋯. `plan-check` now reads that page before each tap:
+  the day with one more, how many foods it rules out, which goals it loosens. On the version before, seeds 61 and 62, 530 pages, 205 of them with the coloured edges on: every promise kept.
+  (1) A goal missed by less than the digits show denied itself: health at .548 stood as "0.55 of 0.55, average needs to reach 0.55" (13 times in 55 days), 139.97 g of 140 as "0 g to go". Now 0.54, and 139.9 with 0.1 g to go; a limit just passed the same way up.
+  (2) A page opened while the +N was still being worked out could say "at least 0 steps" or "at least -2 steps", as the card never did. Now "Does not fit today without loosening a goal" until there is a number. Shown by handing the page such an answer, not met by chance.
+  `names-check`, `body-sim`, `solver-check` OK; `plan-check` seeds 61 and 62 (295 pages), `press-check` seeds 241 and 242, 864 presses, `pc-copy/check.py` seed 51 clean.
+  `days-check` seed 101 and `ai-check` seed 4 found one fault each, the same on the version before, and both the check's own, mended there: a date come by twice (a flight west after midnight) moves the target twice by its 20;
+  a new browser in which nothing was changed yet has nothing saved. Clean now, with seeds 102 and 5 too. `CACHE_VERSION` v75.
+
 - **2026-12-27, free time: the assistant after a change in Setup, and a check of its own** (none of the kept checks looked at what it does with an answer). Three faults, read first, then made to happen on the version before.
   (1) Another key in Setup kept the old conversation, which the server gives only to the key it began with: a key of another OpenAI project had every message refused until New chat. A new key starts a new chat now, as a new model did.
   (2) Setup changed while an answer was on its way: that answer brought the old conversation back, and the next message went on with it under the new key or model. It still adds the food it was asked for, and the next message starts anew.

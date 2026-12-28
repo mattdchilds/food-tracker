@@ -2600,8 +2600,10 @@ function goalInfo(g, st){
   const v=(isAvg(g)?st.avgs[g.id]:st.sums[g.id])||0, t=effThr(g), u=g.unit?' '+esc(g.unit):'', cap=isCap(g);
   const none=isAvg(g)&&!st.rawCal; // no average of an empty plate
   const tone=none?'go':cap?(v>t+1e-9?'bad':v>=t*.8?'warn':'go'):v>=t-1e-9?'ok':isAvg(g)?'warn':'go';
-  const d=fmtBig(Math.abs(t-v),g)+u;
-  return {g,steps,v,t,cap,tone,pct:t>0?v/t*100:v>0?100:0,now:none?'–':fmtBig(v,g),aim:fmtBig(t,g),
+  // A miss too small to see: .548 of .55 is not shown as .55, but as the last number that is still a miss
+  const miss=cap?v>t+1e-9:v<t-1e-9, least=isAvg(g)||g.unit==='$'?.01:Math.abs(t)>=1000?1:.1, hidden=miss&&fmtBig(v,g)===fmtBig(t,g);
+  const d=fmtBig(hidden?least:Math.abs(t-v),g)+u;
+  return {g,steps,v,t,cap,tone,pct:t>0?v/t*100:v>0?100:0,now:none?'–':fmtBig(hidden?t+(cap?least:-least):v,g),aim:fmtBig(t,g),
     say:isAvg(g)?(none?`average of ${fmtVal(t,g)} or ${cap?'less':'more'}`:tone==='ok'||cap&&tone!=='bad'?`average is fine, ${cap?'limit':'needs'} ${fmtVal(t,g)}`:`average needs to ${cap?'come down':'reach'} ${cap?'to ':''}${fmtVal(t,g)}`)
       :cap?(tone==='bad'?`${d} over the limit`:`room for ${d}`):tone==='ok'?'done':`${d} to go`};
 }
@@ -2938,7 +2940,7 @@ function fillSheetSay(){
     : computeFeasibility()[f.id]!==false ? edgeSay(f)
     : p&&p.steps ? `Does not fit today. Adding it moves today’s score by ${signed(p.n)}: ${Object.entries(stepChanges(p.steps)).map(([gid,v])=>{
         const g=S.goals.find(x=>x.id===gid); return g?`${shortName(g)} ${signed(v-stepsOf(g))}`:''; }).filter(Boolean).join(', ')||'the steps held now are enough'}.`
-    : p ? `Does not fit today. Adding it loosens your goals by at least ${p.n} step${p.n===1?'':'s'}.`
+    : p&&p.n>0 ? `Does not fit today. Adding it loosens your goals by at least ${p.n} step${p.n===1?'':'s'}.`
     : 'Does not fit today without loosening a goal.';
 }
 

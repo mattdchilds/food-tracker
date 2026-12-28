@@ -129,7 +129,7 @@ def main():
         ids = [i for i, c in books.cal.items() if c >= 80]
         pg.evaluate("() => { Object.assign(S.body, {on: true, heightIn: 70, age: 40}); logWeight(todayStr(), 180); applyAutoGoal(true); dayChanged(); }")
         books.weighed.add(books.day)
-        settled, before = None, None                             # (day, target, has he eaten, slates) as last seen; (day, target) of the day before
+        settled, before = None, None                             # (day, target, has he eaten, slates) as last seen; (day, target, slates) of the day before
 
         def check(pg):
             nonlocal settled, before
@@ -162,9 +162,9 @@ def main():
                 if books.day == day and books.slates == slates and ate and s['target'] != was:
                     fault('the calorie target moved after he had eaten', f'on {day}: {was} to {s["target"]}')
                 if books.day != day:
-                    before = (day, was)                          # what the day before ended on: today may sit 20 a day from it
-                if before and abs(s['target'] - before[1]) > 20 * max(1, abs((books.day - before[0]).days)):
-                    fault('the calorie target jumped', f'{before} to {books.day}: {s["target"]}')
+                    before = (day, was, slates)                  # what the day before ended on: today may sit 20 a day from it, a date come by twice counted twice
+                if before and abs(s['target'] - before[1]) > 20 * max(1, abs((books.day - before[0]).days), books.slates - before[2]):
+                    fault('the calorie target jumped', f'{before[0]}, {before[1]} to {books.day}: {s["target"]}')
             settled = (books.day, s['target'], bool(books.plate), books.slates)
 
         def back(pg):
