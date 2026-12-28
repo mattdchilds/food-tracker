@@ -62,7 +62,7 @@ Newest first: date, item, what came of it. Older than these: **In short**, below
   (2) Four leads from the gos' reviewers, all true, all mended: a photo still opening at New chat came into the new chat; words that came back after a failed message and were cleared came back again; a see-through picture went out black;
   a device that has never reached the PC had no dot, however long. After two days it has one now, and the menu says "Nothing shared yet".
   Proof: the forms on v108 (wrong) and v109 (right) in a hidden browser, the photos the same way. `pc-copy/check.py` has nine new cases, `ai-check` three. `CACHE_VERSION` v109.
-  All once, clean: `check.py` 411, `ai-check` 51 and 52, `press-check` 571 and 572 `--wide`, `plan-check` 601, `days-check` 401, `both-check` 291, `file-check`, `open-check`, `names-check`, `body-sim`, `solver-check`.
+  All once, clean: `check.py` 411, `ai-check` 51 and 52, `press-check` 571 and 572 `--wide`, `plan-check` 601, `days-check` 401, `both-check` 291, `file-check`, `open-check`, `names-check`, `body-sim`, `solver-check`. Codex: nothing found.
   **His phone shares:** `asked.json` has its save of 12-28, 11:07, 57 past days in it, and the PC was answered after that. The entry about Chrome's question is off his list.
   Not covered: his phone, the real assistant. An activity deleted here and changed there stays, as everywhere in the sharing.
 
