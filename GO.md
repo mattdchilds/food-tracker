@@ -13,6 +13,10 @@ What waits on your eyes or a decision. Delete an entry once answered.
   2. Exercise first under the top, the three explanations gone: what "Ate extra to sleep" does stands on its button. 3. Eaten today counts the foods and begins with the last one tapped, so a wrong tap is one press from gone;
   a second serving is a tap on the card or the name. `I:/go/data/shown/meals-design-20261225/` (your foods, a made-up week). Yes, or which ones.
 
+- **What you type in is eaten, and one box less?** Three people who had never seen the app tried it on made-up foods. 1. Add a food gets "Add to today" beside "To the list": now a new food only lands among the cards, and two of two had to look for it and tap it.
+  2. The box "2 steps loosened today" goes: the open lock at the top has the number, Goals in words says what was loosened. Its Restore button never helped (tried on three days: the same steps are back at once), and the box pushes the cards down under your finger.
+  3. A tap on the seven days of the week opens the Skip tracking calendar: all three tapped a day there, and nothing happens. `I:/go/data/shown/meals-stranger-20261227/` (made-up foods). Yes, or which ones.
+
 ## Projects
 
 ### Your planner on the big screen (to-do c1a4)
@@ -42,7 +46,9 @@ Candidate free-time work, one line each.
 - Proposal: a launch without the permission for the linked library file (PC) says so only in Library and backup, also when foods change after it. A banner at the first
   changed food or goal would tell him; it would also be one more nag, and nothing is lost meanwhile (the browser's copy wins).
 - Seen in the bug check of 2026-12-23: archiving a food eaten today takes it off today's plate, calories and all, without a word (Delete does too, but asks first). He would notice a change: a proposal.
-- Proposal: Restore on a day that cannot finish on the plain goals loosens them again at once, as it should, so the button seems to do nothing. A word saying so, or no button then.
+- **"Only track today" does not say that it adds the food.** Seen 2026-12-27 with first-time users: for a soup already eaten, one could not tell what it does, the other took it and stopped the planning for the day with it. Other words: he would see it, a proposal.
+- **A day far over its calories says "all goals met ✓".** Seen 2026-12-27: 2,303 of 1,750, with 14 steps loosened. True by the loosened goals, odd to read: a proposal.
+- **The note "Only tracking" pushes the cards down under the finger.** Seen 2026-12-27: a first-time user's next tap added a wrong food. A place for it that moves nothing: a proposal.
 - A chart or line in ⚖ Weight for calories logged per day against the target, from `body.days`: the data is already kept.
 - The estimator ignores today's food until the day finalizes; a weigh-in taken the morning after a big untracked day reads as scale noise. Fine so far, worth a second look once real data exists.
 - **The assistant's first words offer "tag my library" while variety is off**, where it can do nothing (read in the code, 2026-12-25). Show that sentence only when variety is on: he would see a line less, a proposal.
@@ -56,6 +62,14 @@ Candidate free-time work, one line each.
 ## Done and dead ends
 
 Newest first: date, item, what came of it.
+
+- **2026-12-27, Check, stranger: the main page, the food form, loosening, To buy, Skip tracking, Weight** (first time here; made-up foods and days, 412 x 840). Three who knew nothing: one Claude said what it saw, another Claude and Codex did the same five errands (a dish and a soup eaten, a burrito tonight, the last Huel, a day not tracked, a weigh-in). Both did all five.
+  **Mended, a fault: 18 could become 180.** A new food's boxes held a real 0; a tap in the left 14 pixels put the cursor before it, 18 typed there was saved as 180, elsewhere as "018". The 0 stands behind the field now, as at Calories; the same for a new activity's calories and a goal's "New foods start at".
+  Proof: a hidden phone, taps at four places in the box: 180 twice before, 18 four times now; a food saved untouched keeps its numbers, an emptied box is 0. `names-check`, `body-sim`, `solver-check` OK; `press-check` seeds 261 and 262, `plan-check` 81, `days-check` 121, `ai-check` 8 clean. `CACHE_VERSION` v77. Not seen on his phone.
+  Presented (For Matthew): three changes, `change.patch` beside the pictures. Tried on the copy: the new form with a food that fits, to the list only, a field refused first, and while only tracking; `press-check` seed 271 clean, before the form's three buttons went into one row.
+  **When he says yes:** `git apply --ignore-whitespace`, `CACHE_VERSION`, all checks (`plan-check` too), and "Restore" out of `CLAUDE.md`. It meets the patch of the design check of Dec 25 in `renderDay`: one by hand.
+  Only Codex: pressed Log and then Save too in Weight (Menu). Only the Claudes: Skip tracking sounded like today only (his word, from 8ce8; 3 above helps), "Only track today" unclear, a wrong food by a slip or a page that moved. Both: a new food is not on the plate, a day of the week is no button.
+  Not a fault: the coloured edge taken for a verdict on the food (his choice, said in Goals). Not tried by them: Goals, groups, the assistant, the library.
 
 - **2026-12-27, Check, speed: a tap, the dialogs, opening, the shared day; and a click that got lost, mended.** Measured in headless Chromium with his foods and a made-up year behind them, slowed 4 times.
   (1) After each tap three or four answers of the planner come in, and each replaced all cards, also when nothing on them had changed. Now only what differs is changed (`draw`). Drawing the cards: 38 ms before, 10 now; the tap on the screen after some 130 ms before, 75 now;

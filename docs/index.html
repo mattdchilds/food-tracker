@@ -3336,7 +3336,7 @@ function openGoalEditModal(id){
       </div>
       ${g.builtin?'':fg('Kind of goal',`<select name="type">${typeOpts}</select>`)}
       <div id="gparams"></div>
-      ${fg('New foods start at',`<input type="number" name="gdefault" value="${g.default??0}" step="any">`)}
+      ${fg('New foods start at',`<input type="number" name="gdefault" value="${g.default||''}" step="any" placeholder="0">`)}
       ${isNew||g.builtin?'':'<button type="button" class="btn dng" id="btn-del-goal" style="width:100%">Delete goal</button>'}
       <div class="mactions"><button type="submit" class="btn pri">${isNew?'Add':'Save'}</button><button type="button" class="btn" id="btn-goal-back">Back</button></div>
     </form>`,
@@ -3433,6 +3433,7 @@ function openGoalEditModal(id){
 // ── The fields of a food, for Add and Edit ────
 // Only enabled goals get a field — a parked goal's stored value is preserved
 // untouched by extrasFromForm rather than shown and re-entered.
+// A 0 stands behind the field, not in it: 18 typed in front of a real one made 180
 function foodFields(f){
   const goals=metricGoalsOn();
   const slides=g=>isAvg(g)&&g.threshold<=1&&g.threshold>=0;
@@ -3445,7 +3446,7 @@ function foodFields(f){
     <h3>One serving has</h3>
     <div class="two">
       ${fg('Calories',`<input type="number" name="cal" value="${f.cal??''}" required min="0" max="5000" placeholder="0" inputmode="numeric">`)}
-      ${goals.filter(g=>!slides(g)).map(g=>fg(`${esc(g.name)}${g.unit?` <small>${esc(g.unit)}</small>`:''}`,`<input type="number" name="ex_${esc(g.id)}" value="${val(g)}" min="0" step="any" inputmode="decimal">`)).join('')}
+      ${goals.filter(g=>!slides(g)).map(g=>fg(`${esc(g.name)}${g.unit?` <small>${esc(g.unit)}</small>`:''}`,`<input type="number" name="ex_${esc(g.id)}" value="${val(g)||''}" min="0" step="any" placeholder="0" inputmode="decimal">`)).join('')}
     </div>
     ${goals.filter(slides).map(g=>fg(`${esc(g.name)} <output>${val(g).toFixed(2)}</output>`,`<input type="range" name="ex_${esc(g.id)}" value="${val(g)}" min="0" max="1" step="0.05">`)).join('')}
     ${aiVarietyOn()?fg('Variety tags <small>1 to 3 food families, with commas</small>',`<input type="text" name="vtags" value="${esc((f.vtags||[]).join(', '))}" placeholder="pizza (empty: a family of its own)">`):''}`;
@@ -3608,7 +3609,7 @@ function showPresetEditor(){
     openModal(`<h2>Edit activities</h2>
       <form>
         ${grid}<small class="mut">Name</small><small class="mut">Calories</small></div>
-        ${working.map((p,i)=>`${grid}<input type="text" class="pe-name" value="${esc(p.name)}" ${NAMED} aria-label="Name"><input type="number" class="pe-cal" value="${p.cal}" min="0" max="9999" step="any" inputmode="numeric" aria-label="Calories"><button type="button" class="btn sq pe-del" data-i="${i}" aria-label="Delete ${esc(p.name)}">✕</button></div>`).join('')}
+        ${working.map((p,i)=>`${grid}<input type="text" class="pe-name" value="${esc(p.name)}" ${NAMED} aria-label="Name"><input type="number" class="pe-cal" value="${p.cal||''}" min="0" max="9999" step="any" placeholder="0" inputmode="numeric" aria-label="Calories"><button type="button" class="btn sq pe-del" data-i="${i}" aria-label="Delete ${esc(p.name)}">✕</button></div>`).join('')}
         <button type="button" class="btn" id="btn-ep-add" style="width:100%;margin-top:12px">Add an activity</button>
         <div class="mactions"><button type="submit" class="btn pri">Save</button><button type="button" class="btn" id="btn-ep-back">Back</button></div>
       </form>`,
