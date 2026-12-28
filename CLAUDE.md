@@ -26,6 +26,7 @@ the repo's Pages URL; the user installs it on their phone.
   `WAIT_MS` (1.5 s; then the cached app opens and the update is kept for the next time),
   everything else stale-while-revalidate. `CACHE_VERSION` gates the cache. An error
   page (400 and up) is neither shown as the app nor kept: the cached app opens instead.
+  A new version fetches its files with `cache:'reload'`: GitHub lets the browser keep a page ten minutes, and the old one got into the new cache.
   His other Pages apps share the origin and so the list of caches: delete only names that start with `meal-planner-`.
 - [docs/manifest.webmanifest](docs/manifest.webmanifest), `docs/icons/` — PWA shell.
 - `food-library.json`, `Blank Sheet - Sheet2.csv` — the user's real data,

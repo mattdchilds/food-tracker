@@ -17,7 +17,6 @@ None now.
 
 Candidate free-time work, one line each.
 
-- **Right after an update the app may open old once more.** Read in the code, 2026-12-28: `sw.js` fills its new cache through the browser's own (`addAll`), which may still hold the page of up to ten minutes ago. It mends itself at the next opening; `cache:'reload'` on those requests would end it. Not made to happen.
 - **A last tap may reach the PC only later, once the data grows.** Measured 2026-12-27: with a made-up year of weigh-ins and days a save is 55 KB. Above 60 (`syncPc`, `keepalive`) the browser may drop one still on its way when the app closes, and it goes at the next opening.
   Nothing is lost. Sending only what changed, or the past days in fewer letters, would keep it small; the server has to follow. Not before he is near it (31 KB on 2026-12-25, before the past days were in it).
 - **The assistant may change a food whose name only contains what it said.** Read in the code, 2026-12-27: asked for "Coffee" with only "Iced coffee" in the list, `aiFindFood` takes that one, and the chat says "Updated 1 food" without its name. The name in that line: he would see it, a proposal.
@@ -47,6 +46,11 @@ Candidate free-time work, one line each.
 ## Done and dead ends
 
 Newest first: date, item, what came of it.
+
+- **2026-12-28, bug: right after an update the app could open old once more** (the Menu's first item). Made to happen in a hidden Chrome with a server that lets pages be kept ten minutes, as GitHub does:
+  opened, new version put out, opened again within the ten minutes. The new offline copy was filled with the old page, and the second opening and one without network both still showed the old version.
+  Now `sw.js` asks for its files past the browser's own cache (`cache:'reload'`): the same steps give the new version at the second opening and without network. `names-check` OK; `index.html` is unchanged, so the other checks were not run.
+  Left as it is: the first opening within ten minutes of the last one still shows the page the browser holds, and fetches the update meanwhile. Asking GitHub each time would make every quick return wait for the network. `CACHE_VERSION` v86. Not seen on his phone.
 
 - **2026-12-28, Check, bugs: a quick second press, and a day counted twice** (the Menu's first item, and more behind it). Until now every check pressed with `.click()`, never twice at one place with a real finger or mouse. Everything on eleven screens pressed twice, 0.15 s apart, on v84:
   (1) **The second press landed on what had just come there.** Close, Cancel or an activity pressed twice also ate the food behind the dialog (or asked about it); − twice took off the next food too; Edit twice in Library archived the food, in Goals it could reach Delete; ⋯ or a card with +N opened and shut at once.

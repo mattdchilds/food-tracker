@@ -1,6 +1,6 @@
 'use strict';
 // Bump CACHE_VERSION on deploys that change cached assets.
-const CACHE_VERSION = 'v85';
+const CACHE_VERSION = 'v86';
 const OURS = 'meal-planner-'; // the other apps on this web address keep their offline copies in the same list
 const CACHE_NAME = OURS + CACHE_VERSION;
 const WAIT_MS = 1500; // how long opening the app waits for the network before the kept one opens
@@ -13,8 +13,11 @@ const SHELL = [
   './icons/maskable-512.png',
 ];
 
+// 'reload': past the browser's own cache, where GitHub's ten minutes (max-age=600) may still hold the page
+// from before this update; it renews that copy too, which is what the next opening asks.
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE_NAME).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  const files = SHELL.map(u => new Request(u, { cache: 'reload' }));
+  e.waitUntil(caches.open(CACHE_NAME).then(c => c.addAll(files)).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {
