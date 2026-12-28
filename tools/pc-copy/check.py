@@ -31,6 +31,13 @@ FILL = """() => {
   for (let i = 1; i < 30; i++) Object.assign(HIST, normHist({[addDays(todayStr(), -i)]: {servings: {c1: 2, c2: 3}, exCals: i * 10, completionPct: 1, relaxScore: i % 4, calGoal: 2000}}));
   LS.set(lk('hist'), HIST); syncBodyDays(); LS.set(lk('week_reset'), addDays(todayStr(), -5));
   applyAutoGoal(true); dayChanged(); }"""
+# One at a time put into a sound copy: each would leave the app empty or stop the sharing, so each is refused
+DAMAGE = """() => { const out = [], whole = () => JSON.parse(JSON.stringify(shareDoc()));
+  const say = (what, hurt) => { const d = whole(); hurt(d); if (isLibrary(d) !== (what === 'nothing')) out.push(what); };
+  say('nothing', d => {}); say('tags as text', d => { d.custom[0].vtags = 'a'; }); say('changed tags as text', d => { Object.values(d.overrides)[0].vtags = 'a'; });
+  say('no foods', d => { delete d.custom; }); say('no goals', d => { d.goals = null; }); say('no plate', d => { d.day.servings = null; });
+  say('skipped as text', d => { d.day.excluded = 'a'; }); say('no temporary foods', d => { d.day.temp = null; }); say('an empty day', d => { d.body.days['2026-01-01'] = null; });
+  return out; }"""
 LIB = '() => JSON.parse(JSON.stringify(libraryData()))'
 WEEK = "() => [weekRelaxDays(), weekRelaxAvg(), S.goals.find(g => g.id === 'cal').goal]"
 SEND = "async () => { patchFood('c2', f => ({...f, cal: f.cal + 1})); saveState(); await sendPcCopy(); }"
@@ -396,6 +403,13 @@ def main():
         d.on('dialog', lambda q: q.accept())
         d.evaluate('() => setPcCopy(true)')
         same('  and yes brings the foods, goals and days of the others', d.evaluate(ALL), a.evaluate(SETTLE) or a.evaluate(ALL))
+
+        same('a copy with one damaged entry is refused, a sound one is not', a.evaluate(DAMAGE), [])
+        name = "async n => { patchFood('c12', f => ({...f, name: n + (n === 'Half' ? '\\ud83c' : '')})); saveState(); await sendPcCopy(); }"
+        was = a.evaluate("() => getFoodById('c12').name")
+        a.evaluate(name, 'Half')
+        same('half an emoji in a name does not stop the sharing', [f['name'] for f in on_pc()['custom'] if f['id'] == 'c12'], ['Half\ud83c'])
+        a.evaluate(name, was)
 
         os.utime(kept, (time.time() - 90000,) * 2)               # yesterday's, so the next save puts it aside
         a.evaluate(SEND)

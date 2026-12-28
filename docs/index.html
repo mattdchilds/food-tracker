@@ -1031,11 +1031,14 @@ async function unlinkLibFile(){
 // and the app opens empty. So a file that has one is refused whole, before anything here is touched.
 function isLibrary(d){
   const thing=o=>!!o&&typeof o==='object'&&!Array.isArray(o), word=v=>typeof v==='string'&&!!v.trim();
-  const list=(l,ok)=>l==null||Array.isArray(l)&&l.every(o=>thing(o)&&word(o.id)&&ok(o)), cal=o=>o.cal!=null&&+o.cal>=0, food=f=>word(f.name)&&cal(f);
+  const list=(l,ok)=>l==null||Array.isArray(l)&&l.every(o=>thing(o)&&word(o.id)&&ok(o)), cal=o=>o.cal!=null&&+o.cal>=0;
+  const tags=o=>o.vtags==null||Array.isArray(o.vtags)&&o.vtags.every(word), food=f=>word(f.name)&&cal(f)&&tags(f);
+  // the day comes in the PC's copy only, and that one is whole
+  const day=({date,temp,servings,excluded})=>DATE_RE.test(date)&&Array.isArray(temp)&&list(temp, food)&&thing(servings)&&thing(excluded)&&!!d.goals&&!!d.custom;
   return thing(d) && !!(d.goals||d.custom||d.overrides)
-    && list(d.custom, food) && (d.day==null||DATE_RE.test(d.day.date)&&list(d.day.temp, food)) && list(d.categories, c=>word(c.name)) && list(d.exercisePresets, p=>word(p.name)&&cal(p))
+    && list(d.custom, food) && (d.day==null||day(d.day)) && Object.values(d.body?.days||{}).every(thing) && list(d.categories, c=>word(c.name)) && list(d.exercisePresets, p=>word(p.name)&&cal(p))
     && list(d.goals, ()=>true) && mergeGoals(d.goals||[]).every(g=>word(g.name)&&(TYPE_LABELS[g.type]||isVarietyGoal(g)))
-    && (d.overrides==null||thing(d.overrides)&&Object.values(d.overrides).every(o=>thing(o)&&(!('name' in o)||word(o.name))&&(!('cal' in o)||cal(o))));
+    && (d.overrides==null||thing(d.overrides)&&Object.values(d.overrides).every(o=>thing(o)&&(!('name' in o)||word(o.name))&&(!('cal' in o)||cal(o))&&tags(o)));
 }
 const NOT_A_LIBRARY='Could not read that file — is it a food-library.json export?';
 

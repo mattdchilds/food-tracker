@@ -137,7 +137,7 @@ class Store:
             os.makedirs(days, exist_ok=True)
             tmp = self.path + '.tmp'
             with open(tmp, 'w', encoding='utf-8') as f:
-                json.dump({**lib, 'rev': rev, 'acks': acks}, f, ensure_ascii=False, indent=1)
+                json.dump({**lib, 'rev': rev, 'acks': acks}, f, indent=1)    # as \u escapes: half an emoji in a name cannot be written as UTF-8
                 f.flush()
                 os.fsync(f.fileno())
             old = self.load(self.path)          # a damaged one is not worth keeping
