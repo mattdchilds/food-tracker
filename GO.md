@@ -56,6 +56,14 @@ Candidate free-time work, one line each.
 
 Newest first: date, item, what came of it. Older than these: **In short**, below.
 
+- **2026-12-28, Check, design: long names, a long chat, small and wide screens.** 22 screens at six sizes (320 to 1,600 wide), and at the phone's with the keyboard up, with 80-letter names, a unit "milligrams", a long web address.
+  The phone held up: nothing cut that matters, long words break, the chat too. **Two faults, mended:**
+  (1) **With a mouse the exercise field cut off its number:** 1450 read 145, 250 lost a bit of its 0. The arrows of a number field take 15 pixels there. It is 78 wide now, on the phone 62 as before.
+  (2) At 320 wide a food's page slid sideways with a long goal name and unit. The name breaks now.
+  Proof: 250, 375, 1450 and 5000 measured in the field on v102 (all cut at 1,600) and v103 (none), and looked at. `press-check` watches the field, and for anything that slides sideways. `CACHE_VERSION` v103.
+  All checks once, clean: `press-check` 511 and 512 `--wide`, `plan-check` 541, `days-check` 341, `ai-check` 39, `open-check`, `file-check`, `pc-copy/check.py` 341, `both-check` 231, `names-check`, `body-sim`, `solver-check`.
+  Not covered: his phone, and larger letters set in Android.
+
 - **2026-12-28, free time, bug: the assistant changed a food that was not meant** (off the Menu). A name it gave that no food has was taken for the only food it is a part of.
   So with Coffee archived, "Coffee" wrote its numbers over Iced coffee; after midnight, yesterday's temporary Chili over Chili con carne. The chat said "Updated 1 food", nothing more.
   Now only the whole name changes a food. The names it is a part of go back to the assistant, to choose from or to ask; the chat says "skipped: Coffee".
@@ -122,16 +130,9 @@ Newest first: date, item, what came of it. Older than these: **In short**, below
   Proof: both played on old and new; `pc-copy/check.py` and `press-check` watch for them now. All eleven checks once, clean: `press-check` 421 and 422 `--wide`, `plan-check` 211, `days-check` 261, `ai-check` 27,
   `pc-copy/check.py` 261, `both-check` 151, `file-check`, `names-check`, `body-sim`, `solver-check`. `CACHE_VERSION` v94. Not covered: his phone and PC themselves; the sharing is not on in the PC's browser yet.
 
-- **2026-12-28, free time, bug: two browsers on one library file lost each other's foods** (off the Menu, where it was only about re-authorizing). Every save wrote over the file without a look at it:
-  a food added in another browser was gone, one deleted there came back. Now each save reads the file first and, when another browser wrote it, joins the two with the sharing's `joinDocs`, against the last text both held (kept in IndexedDB).
-  A file damaged while the app is open is left alone too, as at launch. Launch, save and re-authorize are one road now.
-  Proof: `file-check` asks 32 things instead of 18. Of the first nine new ones and one old, v92 got ten wrong (some follow from others); now all 32 are right. One of them caught this fix itself: with the browser's storage wiped, it would have emptied the file.
-  `names-check`, `body-sim`, `solver-check` OK; `press-check` 411 and 412 `--wide`, `plan-check` 201, `days-check` 251, `ai-check` 26, `pc-copy/check.py` 251, `both-check` 141 clean. `CACHE_VERSION` v93.
-  Not covered: a file on his disk with two real browsers (the other one was a stand-in that writes the file). Weigh-ins and past days are still not joined through the file: that is what sharing is for.
-
 ## In short
 
-What the entries before those say that still counts. The whole story: `git show 073bc19:GO.md`. The quick second press and the day counted twice (v85): `git show ed0d279:GO.md`; old once more after an update (v86): `git show b390124:GO.md`; no copy from the phone since Dec 25, neither the PC's fault nor the app's (v87): `git show 779b5e5:GO.md`; the year of the weight estimate (v88): `git show ef845e8:GO.md`; Weight and the styles tidied (v89): `git show 4132b02:GO.md`; the food form that refused what the assistant had given (v90): `git show b02a892:GO.md`; an import that wiped what another window had saved (v91): `git show 49d77ce:GO.md`; the screens never looked at and the press under the ⋯ (v92): `git show 7b6580f:GO.md`. How things work is in `CLAUDE.md`.
+What the entries before those say that still counts. The whole story: `git show 073bc19:GO.md`. The quick second press and the day counted twice (v85): `git show ed0d279:GO.md`; old once more after an update (v86): `git show b390124:GO.md`; no copy from the phone since Dec 25, neither the PC's fault nor the app's (v87): `git show 779b5e5:GO.md`; the year of the weight estimate (v88): `git show ef845e8:GO.md`; Weight and the styles tidied (v89): `git show 4132b02:GO.md`; the food form that refused what the assistant had given (v90): `git show b02a892:GO.md`; an import that wiped what another window had saved (v91): `git show 49d77ce:GO.md`; the screens never looked at and the press under the ⋯ (v92): `git show 7b6580f:GO.md`; two browsers on one library file (v93): `git show d9013f2:GO.md`. How things work is in `CLAUDE.md`.
 
 **What Matthew settled**
 - The look: one page (4f30); cards and table on the PC "as different screens" (c1a4); the shorter menu, exercise first, last tapped first, "Add to today" (15a5, c36d).
@@ -139,12 +140,12 @@ What the entries before those say that still counts. The whole story: `git show 
 - The sleep snack is 200, counts on yesterday and is a loss, never taken back (ba96). A day can be skipped, afterwards too (8ce8, 483e). Pace is a number he types, 0 to 2 lb a week (4d7a). The first automatic target looked good to him (ad09).
 - Temporary foods go in one tap (5ca8); To buy stands beside Archive (e88a); health of .20 and under is red (9acd). To-dos are on the Go page, not in this app (3d67).
 
-**Last checks of each kind:** bugs, security 12-28; speed 12-27, 12-28 (the planner with more foods; taps, dialogs, opening); stranger 12-27; design 12-25 (daily screens), 12-28 (the rest); simplify 12-24 (planner), 12-25 (dialogs, assistant, saving), 12-28 (Weight, the styles): all of the app once.
+**Last checks of each kind:** bugs, security 12-28; speed 12-27, 12-28 (the planner with more foods; taps, dialogs, opening); stranger 12-27; design 12-25 (daily screens), 12-28 (the rest; long names, small and wide screens); simplify 12-24 (planner), 12-25 (dialogs, assistant, saving), 12-28 (Weight, the styles): all of the app once.
 
 **Never looked at, or not tried**
 - His phone: nothing here was seen or measured on it. Nor his phone sharing its day with the PC (the one-way copy before it did arrive, last on 12-25), nor the real assistant (always a stand-in) and what a web page it reads could talk it into (at worst wrong numbers on his foods).
 - His other apps on the same web address can read what this one keeps in the browser, the AI key too.
-- Design: a long chat with the assistant. Strangers: Goals, groups, the assistant, the library.
+- Larger letters set in Android. Strangers: Goals, groups, the assistant, the library.
 - The linked file was tried with a stand-in for the file picker, never on his disk.
 - Whether a day of his was ever counted twice before v85 (two windows at midnight): his past days are only on his phone.
 

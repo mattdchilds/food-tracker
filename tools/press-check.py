@@ -121,6 +121,9 @@ window.__step = async (rnd) => {
   await wait(); await wait(); await wait();
   const out = [...early, ...__faults()], app = document.getElementById('app'), up = !over.classList.contains('h');
   if (up && app.contains(document.activeElement)) out.push('a dialog is open, and Enter would press what is behind it');
+  const box = document.getElementById('mbox'), page = document.documentElement, ex = document.getElementById('ex-input');
+  if (page.scrollWidth > page.clientWidth || up && box.scrollWidth > box.clientWidth) out.push('it slides sideways');
+  if (ex.value <= 5000 && ex.scrollWidth > ex.clientWidth) out.push('the exercise field cuts off its number');
   if (up) key('Tab');
   if (app.inert !== up) out.push(up ? 'Tab leaves the dialog' : 'the page stays dead behind a closed dialog');
   const kept = __hist(day) + (S.dayDate < day ? __kcal() : 0);          // ended early twice: the next real day is an earlier date, and takes the food along
