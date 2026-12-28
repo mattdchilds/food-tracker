@@ -18,7 +18,7 @@ None now.
 
 Candidate free-time work, one line each.
 
-- **Still no copy from the phone since Dec 25: look who asked.** From 2026-12-28, 02:15 on `tools/pc-copy/data/asked.json` has a line for each device and outcome. No line of the phone after he has used the app with Tailscale on: it is stopped on the phone (Chrome's permission, most likely). A refusal: that is the fault to mend.
+- **Still no copy from the phone since Dec 25: look who asked.** From 2026-12-28, 02:03 on `tools/pc-copy/data/asked.json` has a line for each device and outcome. No line of the phone after he has used the app with Tailscale on: it is stopped on the phone (Chrome's permission, most likely). A refusal: that is the fault to mend.
 - **Nine months without a weigh-in and the weight estimate forgets.** Simulated 2026-12-28 over 800 days: fine with a weigh-in at least every 90 days (within some 50 cal and 2 lb). After the last one falls out of the 365 days (`bodyFilter`, `BODY.KEEP`), it is off by up to 22 lb, then gone, and Weight asks for a first weigh-in. Begin the window at the tenth last weigh-in when that is older, and prune `body.days` by the same date. Cannot happen before autumn 2027.
 - **A last tap may reach the PC only later, once the data grows.** Measured 2026-12-27: with a made-up year of weigh-ins and days a save is 55 KB. Above 60 (`syncPc`, `keepalive`) the browser may drop one still on its way when the app closes, and it goes at the next opening.
   Nothing is lost. Sending only what changed, or the past days in fewer letters, would keep it small; the server has to follow. Not before he is near it (31 KB on 2026-12-25, before the past days were in it).
