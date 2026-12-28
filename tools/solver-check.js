@@ -38,6 +38,7 @@ const app = new Function(`
   ${cut('function addUp(', '// ═══')}
   ${cut('function isAvg(', '// Variety is weekly')}
   ${cut('function slugTag(', '\nconst DEF_VARIETY')}
+  ${cut('function tooOften(', '// Tags already')}
   ${cut('function varietyWorkerCtx(', '// ═══')}
   ${cut('function baseThr(', 'function perText(')}
   ${cut('function niceStep(', '// The day\'s score is')}

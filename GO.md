@@ -53,6 +53,13 @@ Candidate free-time work, one line each.
 
 Newest first: date, item, what came of it. Older than these: **In short**, below.
 
+- **2026-12-28, free time, test: whole days with the parked goals on (cost, both variety goals).** No check had eaten a day with them. `plan-check` now does on a third of its days: made-up families, prices and up to seven days behind him.
+  The planner held: no fault in what cards, +N and food pages promised. **One fault on the page, mended:** the line "Most eaten family" under the week went red at exactly its limit (25% of 25%), while the goal counted as met.
+  The cost line did the same by a hair of rounding: 0.30 of 0.30 said "0.00 over", in red. And a family a little over its limit now shows a number above it, not the limit itself. He sees none of it while those goals are off.
+  Proof: `plan-check` 231 and 232, a minute each: v95 wrong 1 and 7 times, v96 clean over 17 such days. The cost line played on both. All eleven checks clean: `press-check` 441 and 442 `--wide`, `days-check` 281, `ai-check` 29,
+  `pc-copy/check.py` 281, `both-check` 171, `file-check`, `names-check`, `body-sim`, `solver-check` (it stopped at first: it cuts functions out by name and had to be told of the new `tooOften`). `CACHE_VERSION` v96.
+  Not covered: his own families and prices (made up here), and those goals with a food list longer than his.
+
 - **2026-12-28, free time, bug: with more foods the planner ran out of time.** Never measured until now: his 34 foods in use, then 68, 102 and 170, the new ones mixed from his own. At 68 the check after a tap ran into its 6 s
   on 6 of 40 days, the coloured edges on 21, the +N on 6. Nearly every slow question had "yes" for an answer: the search tried plates in a fixed order and was long about finding one.
   Now it mends the last plan it found (`mend`), and proves most a "no" by adding the limits up (`weigh`); what neither settles is searched as before. The two copies of the search are one (off the Menu).
@@ -112,16 +119,9 @@ Newest first: date, item, what came of it. Older than these: **In short**, below
   Proof: every function, field and file the guide names is still in the code, and each name of the old guide that is gone was looked at. `docs/` and `tools/` are unchanged, so of the checks only `names-check` was run: OK.
   Not covered: whether a detail left out will be missed. Both as they were: `git show 073bc19:CLAUDE.md`, `git show 073bc19:GO.md`.
 
-- **2026-12-28, free time: why has no copy reached the PC since Dec 25? Not the PC, nor the app; and what stops it can be seen now.** Three days without a copy while the PC was mostly on, and the last one came some hours before the page got its list of allowed addresses, so that was the first suspect. It is not that:
-  the live page, in a hidden Chrome on this PC, reads the copy through Tailscale once the permission is given. Nor the new sharing: his copy of Dec 25 on a server of its own, a made-up phone with the old switch on and three days since then, first the app of Dec 25, then today's: the new one took over and saved at the first opening.
-  An app of before Dec 27 still open is refused until it is opened anew. What is left is on the phone: Meal Planner not opened with Tailscale on, or Chrome blocking it. Not known which.
-  **Mended:** with the switch on and Chrome blocking, the line in Library and backup blamed the PC ("as soon as the PC answers"); now it says Chrome blocks it and where to allow it. The server notes who asked and what came of it (`asked.json`, no data in it), so the next look does not have to guess.
-  Proof: hidden Chrome with the permission refused and given, both lines read, looked at in 412 px. `pc-copy/check.py` has the old switch and the notes as new cases, seed 191 clean; `names-check` (it took a pattern for a function, mended), `body-sim`, `solver-check` OK;
-  `press-check` 351 and 352 `--wide`, `plan-check` 141, `days-check` 191, `ai-check` 19, `both-check` 91 clean. `CACHE_VERSION` v87. Not seen on his phone.
-
 ## In short
 
-What the entries before those say that still counts. The whole story: `git show 073bc19:GO.md`. The quick second press and the day counted twice (v85): `git show ed0d279:GO.md`; old once more after an update (v86): `git show b390124:GO.md`. How things work is in `CLAUDE.md`.
+What the entries before those say that still counts. The whole story: `git show 073bc19:GO.md`. The quick second press and the day counted twice (v85): `git show ed0d279:GO.md`; old once more after an update (v86): `git show b390124:GO.md`; no copy from the phone since Dec 25, neither the PC's fault nor the app's (v87): `git show 779b5e5:GO.md`. How things work is in `CLAUDE.md`.
 
 **What Matthew settled**
 - The look: one page (4f30); cards and table on the PC "as different screens" (c1a4); the shorter menu, exercise first, last tapped first, "Add to today" (15a5, c36d).
@@ -135,7 +135,7 @@ What the entries before those say that still counts. The whole story: `git show 
 - His phone: nothing here was seen or measured on it. Nor his phone sharing its day with the PC (the one-way copy before it did arrive, last on 12-25), nor the real assistant (always a stand-in) and what a web page it reads could talk it into (at worst wrong numbers on his foods).
 - His other apps on the same web address can read what this one keeps in the browser, the AI key too.
 - Design: a long chat with the assistant. Strangers: Goals, groups, the assistant, the library.
-- `plan-check` leaves out the variety goals. The linked file was tried with a stand-in for the file picker, never on his disk.
+- The linked file was tried with a stand-in for the file picker, never on his disk.
 - Whether a day of his was ever counted twice before v85 (two windows at midnight): his past days are only on his phone.
 
 **Known limits, left as they are**

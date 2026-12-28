@@ -256,7 +256,7 @@ Run what the change touches, the ones with a SEED with two seeds. Some use his f
 | `node tools/body-sim.js` | 7 s | the weight estimate: made-up dieters |
 | `node tools/solver-check.js` | 8 s | the worker, a goal type, a step rule, the rough estimate: 1,500 made-up days against every possible plate |
 | `python tools/press-check.py SEED` | 1 min | a screen or saving: presses everything at random. With `--wide` too (the PC's window; an odd seed starts in the table) |
-| `python tools/plan-check.py SEED` | 35 s | tapping, loosening, `settleSteps`, `goalInfo`, the food page, the worker: eats days by the cards and holds card and page to what they promise |
+| `python tools/plan-check.py SEED` | 35 s | tapping, loosening, `settleSteps`, `goalInfo`, the food page, the week's lines, the worker: eats days by the cards, some with the parked goals on, and holds the page to what it promises |
 | `python tools/days-check.py SEED` | 40 s | the day boundary, `HIST`, the week, `syncBodyDays`, `applyAutoGoal`, the backup: lives through months, without the planner |
 | `python tools/ai-check.py SEED` | 15 s | the assistant, against a stand-in as strict as OpenAI's server |
 | `python tools/file-check.py` | 15 s | Export, Import, the linked file: the real download and file chooser, a second window or browser saving meanwhile |

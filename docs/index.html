@@ -1771,11 +1771,7 @@ function allGoalsMet(sums, avgs){
       if(!vs) vs=varietyStats();
       if(g.type==='variety_min'){
         if(vs.distinct<effThr(g)) return false;
-      } else if(vs.total>0){
-        const cap=effThr(g)/100;
-        for(const c of Object.values(vs.tagServings))
-          if(c>=REPEAT_FLOOR&&c>cap*vs.total+1e-9) return false;
-      }
+      } else if(tooOften(vs,effThr(g))) return false;
       continue;
     }
     if(g.type==='range'){
@@ -2036,9 +2032,13 @@ function varietyStats(){
   return {tagServings,total,distinct:Object.keys(tagServings).length,topTag,topShare:total>0?topN/total:0};
 }
 
+// Is a family above pct of the week's servings? Exactly at it is within, as in the worker.
+function tooOften(vs,pct){
+  return Object.values(vs.tagServings).some(c=>c>=REPEAT_FLOOR&&c>pct/100*vs.total+1e-9);
+}
 // Tags already at/over the repetition cap this week (REPEAT_FLOOR servings
-// minimum so a 2-of-6 early-week tag doesn't flag everything). Drives the food
-// sheet's "You eat this often" and mirrors the solver's leaf check.
+// minimum so a 2-of-6 early-week tag doesn't flag everything), for the food
+// sheet's "You eat this often".
 function repeatTagSet(vs,vc){
   const set=new Set();
   if(vs.total>0) for(const [t,n] of Object.entries(vs.tagServings))
@@ -2852,7 +2852,7 @@ function weekHtml(st){
   for(const g of S.goals){
     if(!g.weekly||g.enabled===false) continue;
     const spent=trailingSpend(g)+(st.sums[g.id]||0), left=g.threshold-spent, u=g.unit?' '+esc(g.unit):'';
-    more+=line(`${esc(g.name)} this week`,`${fmtVal(spent,g)} of ${fmtVal(g.threshold,g)}${u}`,`${fmtVal(Math.abs(left),g)}${u} ${left<0?'over':'left'}`,left<0?'c-bad':'c-go');
+    more+=line(`${esc(g.name)} this week`,`${fmtVal(spent,g)} of ${fmtVal(g.threshold,g)}${u}`,`${fmtVal(Math.abs(left),g)}${u} ${left<-1e-9?'over':'left'}`,left<-1e-9?'c-bad':'c-go');
   }
   // Only while the variety goals are on: parked goals stay out of sight
   const vd=S.goals.find(g=>g.type==='variety_min'&&g.enabled!==false), vr=S.goals.find(g=>g.type==='variety_max'&&g.enabled!==false);
@@ -2860,8 +2860,8 @@ function weekHtml(st){
     const vs=varietyStats(), act=' data-act="variety" style="cursor:pointer"';
     if(vd){ const need=effThr(vd); // today's floor: it ramps up to the weekly target
       more+=line('Food families',`${vs.distinct} of ${vd.threshold} this week`,vs.distinct<need?`${need} needed by today`:'on track',vs.distinct<need?'c-warn':'c-ok',act); }
-    if(vr){ const top=Math.round(vs.topShare*100), over=repeatTagSet(vs,{topPct:effThr(vr)}).size>0;
-      more+=line('Most eaten family',vs.topTag?`${esc(vs.topTag)}, ${top}%`:'none yet',`limit ${effThr(vr)}%`,over?'c-bad':'c-ok',act); }
+    if(vr){ const lim=effThr(vr), over=tooOften(vs,lim), top=Math.round(vs.topShare*100);
+      more+=line('Most eaten family',vs.topTag?`${esc(vs.topTag)}, ${over?Math.max(top,Math.floor(lim)+1):top}%`:'none yet',`limit ${lim}%`,over?'c-bad':'c-ok',act); }
   }
   return `<div class="a-line"><span>Steps loosened</span><span class="mut">average ${Math.round(weekRelaxAvg()*10)/10}</span></div>
     <button class="days" data-act="skipdays" aria-label="Skip tracking a day">${h}</button>${more}`;

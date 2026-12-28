@@ -5,7 +5,8 @@
 A tap on a card that fits asks nothing and costs no step; one with +N asks, and the score moves by exactly N; and who only
 taps what fits ends the day with every goal met. Before each tap the food's page is read: the day it promises, the foods it rules out and
 the goals it loosens have to be what comes of it, and no goal's words may go against its own numbers. The first tap often comes before the planner has answered. In between a food is taken off or skipped, exercise typed. Each day has a calorie
-target, goals and food values of its own, made up around his library (the PC copy, when it is there). Real taps on the real page: solver-check looks at
+target, goals and food values of its own, made up around his library (the PC copy, when it is there); a third have the variety and cost
+goals on, over a made-up week, and there the lines under the week have to say what the goals do. Real taps on the real page: solver-check looks at
 the planner by itself. Two seeds at a time, each a process of its own.
 """
 import argparse
@@ -40,6 +41,14 @@ window.__day = (lib, d) => {                            // a fresh day with goal
   if (__open()) closeModal();
   applyLibrary(lib);
   S.servings = {}; S.exCals = 0; S.excluded = {}; S.relaxSteps = {}; S.trackingMode = false; S.temp = []; S.body.on = false;
+  HIST = {}; LS.del(lk('week_reset'));
+  if (d.week) {                                         // the parked goals on, families and prices for the foods, some days behind him
+    const w = d.week;
+    for (const g of S.goals) if (g.id in w.goals) { g.enabled = w.goals[g.id] > 0; if (g.enabled) g.threshold = w.goals[g.id]; }
+    for (const [id, [tags, cost]] of Object.entries(w.foods)) patchFood(id, x => ({...x, vtags: tags.length ? tags : undefined, extras: {...x.extras, cost}}));
+    w.days.forEach((servings, i) => { HIST[addDays(todayStr(), -1 - i)] = {servings, exCals: 0, temp: [], completionPct: 1, relaxScore: 0}; });
+  }
+  LS.set(lk('hist'), HIST); _trailCache = null;
   LS.set(lk('barMode'), d.edges ? 'restrict' : 'health');
   S.categories.forEach(c => c.collapsed = false);
   for (const g of S.goals) { if (g.id === 'cal') { g.goal = d.cal; g.range = d.range; } if (g.id === 'meals') g.enabled = d.meals; else if (d.off.includes(g.id)) g.enabled = false; }
@@ -58,6 +67,26 @@ window.__clash = () => {                                // the words of a goal a
   const st = computeStats(), n = t => +t.replace(/[^\d.-]/g, '');
   return goalsOn().map(g => [g, goalInfo(g, st)]).filter(([g, i]) => i.now !== '–' && (g.type === 'range' ? / to go|over/.test(i.say) && /^0 /.test(i.say)
     : i.cap ? (i.tone === 'bad') !== (n(i.now) > n(i.aim)) : (i.tone === 'ok') !== (n(i.now) >= n(i.aim)))).map(([g, i]) => `${g.name} ${i.now} / ${i.aim}: ${i.say}`);
+};
+window.__week = () => {                                 // the lines under the week, red or amber just when that goal is missed as it stands today
+  if (S.skipDay) return [];
+  const box = document.createElement('div'); box.innerHTML = weekHtml(computeStats());
+  const line = name => [...box.querySelectorAll('.a-line')].find(l => l.firstChild.textContent.startsWith(name + ' ')), out = [];
+  const families = {}; let all = 0;
+  for (const day of [...weekWindowDates().slice(1).map(d => HIST[d]), S]) for (const [id, n] of Object.entries(day.servings)) {
+    const f = getFoodById(id); if (!f || !n) continue;
+    all += n; for (const t of vtagsOf(f)) families[t] = (families[t] || 0) + n;
+  }
+  for (const g of S.goals.filter(g => g.enabled !== false)) {
+    if (g.weekly) { const l = line(g.name + ' this week'), spent = trailingSpend(g) + computeStats().sums[g.id], miss = spent > g.threshold + 1e-9;
+      if (!l || !!l.querySelector('b.c-bad') !== miss || / over$/.test(l.textContent) !== miss) out.push(`${miss ? 'missed' : 'met'}: ${l?.textContent}`); }
+    if (g.type === 'variety_min') { const l = line('Food families'), miss = Object.keys(families).length < effThr(g);
+      if (!l || !!l.querySelector('b.c-warn') !== miss) out.push(`${miss ? 'missed' : 'met'}: ${l?.textContent}`); }
+    if (g.type === 'variety_max') { const l = line('Most eaten family'), miss = Object.values(families).some(n => n >= 3 && n * 100 > effThr(g) * all + 1e-7);
+      if (!l || !!l.querySelector('b.c-bad') !== miss) out.push(`${miss ? 'missed' : 'met'}: ${l?.textContent}`);
+      else if (miss && +l.textContent.match(/, (\d+)%/)[1] <= effThr(g)) out.push(`red, but no number above the limit: ${l.textContent}`); }
+  }
+  return out;
 };
 window.__hurry = (skip, ex, pick) => {                  // on the empty plate, before the planner has answered: skips, exercise, and a tap on a card that seems to fit
   for (const id of skip) ACT.skip(id);
@@ -104,6 +133,8 @@ def main():
                 fault('never settles')
             for c in pg.evaluate('__clash()'):
                 fault('a goal’s words do not go with its numbers', c)
+            for c in pg.evaluate('__week()'):
+                fault('a line under the week does not go with its goal', c)
             return pg.evaluate('__look()')
 
         def tap(card):
@@ -137,8 +168,16 @@ def main():
             day = {'cal': rng.randrange(1500, 2600, 10), 'range': rng.choice([25, 75, 75, 150]), 'meals': rng.random() < .3, 'edges': rng.random() < .5,
                    'off': rng.sample(['sugar', 'fiber', 'satfat', 'sodium'], rng.choice([0, 0, 1, 2])),
                    'foods': {i: rng.uniform(.7, 1.4) for i in ids}, 'most': {i: rng.choice([1, 2, 2, 3]) for i in ids}}
+            if rng.random() < .35:
+                kinds = ['grains', 'dairy', 'fruit', 'meat', 'beans', 'nuts', 'shake', 'pizza', 'greens', 'soup']
+                day['week'] = {'goals': {'cost': rng.choice([0, 40, 70]), 'vdiv': rng.choice([0, 6, 8, 12]), 'vrep': rng.choice([0, 20, 25, 40])},
+                               'foods': {i: [rng.sample(kinds, rng.choice([0, 1, 1, 2, 3])), rng.randrange(20, 600) / 100] for i in ids},
+                               'days': [{i: rng.choice([1, 1, 2]) for i in rng.sample(ids, min(len(ids), rng.randint(3, 7)))} for _ in range(rng.randint(0, 7))]}
+                did['weeks'] += 1
             pg.evaluate('([l, d]) => __day(l, d)', [lib, day])
             trail[:] = ['%d ± %d cal%s, off: %s' % (day['cal'], day['range'], ', 2 meals' if day['meals'] else '', ' '.join(day['off']) or 'none')]
+            if 'week' in day:
+                trail.append('the week: %s, %d days behind' % (', '.join('%s %d' % x for x in day['week']['goals'].items() if x[1]) or 'no goals', len(day['week']['days'])))
             did['days'] += 1
             tame = rng.random() < .4                         # taps only what fits, and never past a food's limit
             if rng.random() < .6:
