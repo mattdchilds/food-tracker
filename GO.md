@@ -11,15 +11,7 @@ What waits on your eyes or a decision. Delete an entry once answered.
 
 ## Projects
 
-### Your planner on the big screen (to-do c1a4)
-"Make a desktop version of app (I'd use thru home app)" (2026-12-26)
-**Fixed:** one app, one file: the phone keeps its one column (his choice, 4f30), the wide look is for wide windows only. Opened from Home, in the same tab.
-**Steps**
-- The look on a window from some 1,100 pixels. His answer, 2026-12-27: "I like 1 and 2, as different screens", so the cards and the table both, with a way to switch. Next to build. Proof: 1600 x 900 and 1100 wide with his foods, `press-check` at that size too, the phone pixel for pixel as before.
-**Done**
-- 2026-12-27: by keys. Typing goes to the food of that name, Enter adds it, Escape closes a dialog or lets go, Tab stays in the dialog. The same whichever look he picks; its `scroll-margin` on the cards needs a look then.
-- 2026-12-27: the same day, foods, goals and weigh-ins on every device with "Same on phone and PC" on. Works once he has ticked it on the PC (For Matthew).
-- 2026-12-27: three pictures with his foods, `I:/go/data/shown/meals-desktop-20261227/` (`mock.py` there draws them over the real page: a start for the CSS).
+None now.
 
 ## Menu
 
@@ -54,6 +46,12 @@ Candidate free-time work, one line each.
 ## Done and dead ends
 
 Newest first: date, item, what came of it.
+
+- **2026-12-27, to-do c1a4, its last step: the wide look on the PC; the to-do is done.** His answer to the three pictures: "I like 1 and 2, as different screens". From 1,100 px the day stands at the left, always in view (calories, eaten today with − and +,
+  the goals in words, exercise, sleep, the week), the foods at the right as cards or as a table; one button at the top right switches, and each browser remembers its own. In the table a press on a column's head sorts by it, best first, pressed again the other way.
+  Other than in the pictures: the table has ⋯ at the end of a row, as the cards have (a right click works too), and the groups fold there. Goals are in words only (the small bars would say it twice); the calorie window comes back in words when it is loosened. Under 1,100 px (half his screen) it is the phone's column.
+  Proof: hidden Chromium with his foods; the phone at 412 px, shut and open, the same picture byte for byte as the version before; 1600 x 900 and 1100 x 700 looked at; 25 checks of what is new, all right. `press-check --wide` (new) seeds 11, 12 and 15 and the phone's 13,
+  `plan-check`, `days-check`, `ai-check`, `both-check` and `pc-copy/check.py` seed 5, `solver-check`, `body-sim`, `names-check`: clean. `CACHE_VERSION` v82. Not seen on his own screen. The steps before it are in the entries of the same day below.
 
 - **2026-12-27, to-dos 15a5 and c36d: the six changes he approved ("All b approved", b = the new picture of each pair), and 5555.** Both patches in, by hand where they met newer code.
   Menu: names only, 23 words, all in view, what resets or ends apart. Under the top: exercise first, the explanations gone, "Steps loosened" over the week, a tap on the week opens Skip tracking. Eaten today: a count, the last tapped first, ×2 for a second serving.

@@ -160,9 +160,14 @@ A day that ends (midnight, End the day, here or on the other device) while a tap
 Each window's waiting taps are in `lk('waiting')` too, for an app closed for good meanwhile: the next one opened takes them over (`takeWaiting`), on the day they were
 tapped. So change the list only through `keepWaiting()` and read it through `waiting()`, which drops what another window has taken: else a tap counts twice.
 
+**A wide window** (from 1,100 px, `WIDE`; to-do c1a4, "I like 1 and 2, as different screens") has the day at the left, always in view and always open (`dayShown()`), and the foods at the right as cards or as a table:
+`#btn-view` switches, `lk('view')` keeps it, each browser its own. It is the same skeleton: `#side` is `display:contents` on the phone, so nothing there may count on that box, and all of the wide look stands in one block at the end of the styles.
+`rowHtml()` is `cardHtml()` as a line of the table: what one shows of a food, the other shows too. A row is a `.fc[data-food]` like a card, so taps, keys and the checks need nothing of their own.
+A column's head sorts (`sortBy`, `sortCol`): `S.sort` can be any goal, each way (`fiber_asc`), and the list of orders over the cards gets a line for one it does not have (`showSort`). Set that list only through `showSort()`.
+
 **Keys, on the PC** (to-do c1a4): letters typed on the page go to the food of that name (`findFood`: the start of the name, else of its words, "chip bu"), Enter adds it, Escape lets go or closes a dialog.
 A food in a folded group marks the group's name; no such food, no mark. Nothing on the screen says so. While a dialog is open `#app` is `inert`, so Tab stays in the dialog and nothing behind it can take the focus; one opened by key gives it back.
-A card's `scroll-margin` keeps a found one clear of `#top`: a wide layout with another top has to set it anew.
+A card's `scroll-margin` keeps a found one clear of `#top`, a row's clear of the table's head.
 
 **To buy** (to-do e88a) is a second kind of put away, beside Archive: `f.archived` is `'shop'` (`toBuy(f)`), `true` for archived, so whatever
 hides an archived food hides it too. "Need to buy" in the food sheet puts it there; the button beside Eaten today, there only when the list
@@ -473,7 +478,7 @@ met". Run it after any change to the worker, a goal type, a step rule or the rou
 It cuts functions out of the HTML by name, so a renamed one stops it with "not found".
 `python tools/press-check.py SEED` (a minute, hidden Chrome, his foods from the PC copy when they are there) presses everything
 at random and checks after each press that nothing broke, all is saved and a reload gives the same day. Run it after a change to a
-screen or to saving, with two seeds; a new button or dialog is in it by itself.
+screen or to saving, with two seeds, and with `--wide` too (the PC's window; an odd seed starts in the table); a new button or dialog is in it by itself.
 `python tools/plan-check.py SEED` (35 s, hidden Chrome, his foods with other calories) eats whole days by the cards: one that fits asks nothing and costs no step,
 one with +N moves the score by exactly N, and who taps only what fits ends with every goal met. Before each tap it reads the food's page: the day it promises, how many foods it rules out and which goals it loosens must be what comes of the tap. The first tap often comes before the planner has answered. Run it after a change to tapping, loosening, `settleSteps`, `goalInfo`, the food page or the worker.
 `python tools/days-check.py SEED` (40 s, hidden Chrome) lives through one to three made-up months (days ended early, flights, clock

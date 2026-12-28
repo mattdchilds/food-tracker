@@ -1,11 +1,12 @@
 """Presses everything in the app at random, in a hidden browser, and watches for faults.
 
-    python tools/press-check.py [SEED] [--seconds 50] [--page docs/index.html] [--lib FILE]
+    python tools/press-check.py [SEED] [--seconds 50] [--wide] [--page docs/index.html] [--lib FILE]
 
 A press, a number or name typed, a day that goes by, a reload; the assistant is a stand-in. After each: no error, what
-is on the screen reads as words and numbers and fits the phone, what is changed in place is as if drawn anew, a redraw takes nothing from under the finger, what is in memory is saved, a finished day keeps its
+is on the screen reads as words and numbers and fits the window, what is changed in place is as if drawn anew, a redraw takes nothing from under the finger, what is in memory is saved, a finished day keeps its
 calories, a reload brings back the same day, and the steps held are the fewest that will do. What it reports is a lead, with the
 presses before it: on a full PC "never settles" may only be slow. Two seeds at a time, each a process of its own.
+--wide is the PC's window, with the day at the left and the foods as cards (an even seed starts there) or as a table (an odd one).
 """
 import argparse
 import json
@@ -48,9 +49,9 @@ window.__drawn = new Set();
 window.__faults = () => {
   const out = [...__drawn], text = document.body.innerText;
   const odd = text.match(/.{0,40}(NaN|undefined|\bnull\b|Infinity|\[object).{0,30}/); if (odd) out.push('odd words: ' + odd[0]);
-  if (document.documentElement.scrollWidth > innerWidth) out.push('page wider than the phone');
+  if (document.documentElement.scrollWidth > innerWidth) out.push('page wider than the window');
   const box = document.getElementById('mbox'), open = !document.getElementById('overlay').classList.contains('h');
-  if (open && box.scrollWidth > box.clientWidth + 1) out.push('dialog wider than the phone: ' + box.querySelector('h2')?.textContent);
+  if (open && box.scrollWidth > box.clientWidth + 1) out.push('dialog wider than the window: ' + box.querySelector('h2')?.textContent);
   const date = open && document.getElementById('wt-date'); if (date && date.max !== todayStr()) out.push('Weight is open for ' + date.max + ', today is ' + todayStr());
   const keep = {goals: S.goals, overrides: S.overrides, custom: S.custom, exPresets: S.exercisePresets, categories: S.categories, sort: S.sort, body: S.body};
   const flat = gs => JSON.stringify(mergeGoals(gs).map(g => Object.entries(g).sort()));   // opening gives a goal its unused defaults back
@@ -164,6 +165,7 @@ def main():
     a = argparse.ArgumentParser()
     a.add_argument('seed', nargs='?', type=int, default=1)
     a.add_argument('--seconds', type=float, default=50)
+    a.add_argument('--wide', action='store_true')
     a.add_argument('--page', default=os.path.join(HERE, '..', 'docs', 'index.html'))
     a.add_argument('--lib', default=COPY if os.path.exists(COPY) else '')
     a = a.parse_args()
@@ -179,7 +181,7 @@ def main():
 
     with sync_playwright() as p:
         b = p.chromium.launch()
-        ctx = b.new_context(viewport={'width': 412, 'height': 840}, service_workers='block')
+        ctx = b.new_context(viewport={'width': 1600, 'height': 900} if a.wide else {'width': 412, 'height': 840}, service_workers='block')
         ctx.route('**/*', lambda r: r.fulfill(body=html, content_type='text/html; charset=utf-8') if r.request.url == URL else r.abort())
         ctx.route('https://api.openai.com/**', assistant(rng))
         ctx.add_init_script(INIT)
@@ -206,6 +208,8 @@ def main():
 
         load(a.seed)
         lib = json.load(open(a.lib, encoding='utf-8')) if a.lib else None
+        if a.wide and a.seed % 2:
+            pg.evaluate("LS.set(lk('view'), 'table')")
         pg.evaluate("d => { LS.set(lk('ai_key'), 'none'); if (d) { applyLibrary(d); saveState(); } render(); }", lib)
         start, n, reloads = time.time(), 0, 0
         while time.time() - start < a.seconds:

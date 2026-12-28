@@ -11,7 +11,7 @@ const known=new Set([...code.matchAll(/(?:function|const|let|class)\s+([\w$]+)/g
 for(const m of code.matchAll(/\(([\w$\s,={}\[\]]*)\)\s*(?:=>|\{)/g))                    // parameters
   for(const n of m[1].match(/[\w$]+/g)||[]) known.add(n);
 const notOurs=new Set(('if for while switch catch return function async super '      // the language
-  +'alert confirm scrollTo Worker '                                                  // the browser
+  +'alert confirm scrollTo matchMedia Option Worker '                                                  // the browser
   +'var minmax repeat url translate rotate calc').split(' '));                       // CSS
 const lost=new Map();
 for(const m of code.matchAll(/(?<![\w$.^'-])([A-Za-z_$][\w$]*)\(/g)){
