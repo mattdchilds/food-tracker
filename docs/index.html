@@ -1996,7 +1996,7 @@ function varietyWorkerCtx(goals){
 // (the 🌙 button, pressed the next day). s is 1 for a day he skipped (Skip
 // tracking): what he ate is unknown. A date can hold x or s alone, when the day
 // itself was never tracked. (HIST prunes at HIST_KEEP days and re-prices from
-// the current library; a year of weight history can use neither. Records from
+// the current library; the weight history, a year or more, can use neither. Records from
 // the feature's first week may carry an `i`: it is not read.)
 //
 // All standard deviations, in the unit of the thing they blur:
@@ -2026,7 +2026,14 @@ function bodyPrior(b, lb){
   return (10*lb*0.45359237 + 6.25*b.heightIn*2.54 - 5*b.age + (b.sex==='f'?-161:5)) * b.activity;
 }
 
-// A two-state Kalman filter over calendar days, from the first weigh-in to
+// How far back the estimate looks: a year from his last weigh-in, not from today.
+// So nothing it learned drops out while no new weigh-in comes to make up for it.
+function bodyFrom(b, today){
+  const last=b.weights.filter(m=>m.d<=today).pop();
+  return addDays(last?last.d:today,-BODY.KEEP);
+}
+
+// A two-state Kalman filter over calendar days, from the first weigh-in there to
 // `today`: w = true weight (lb), T = maintenance burn before exercise (cal/day).
 // Each finished day moves w by (eaten - exercise - T)/3500 and lets T follow the
 // weight; each weigh-in pulls both toward what the scale says, in proportion to
@@ -2059,7 +2066,7 @@ function bodyPrior(b, lb){
 // Three weeks without a log leaves the weight genuinely unknown to a few
 // pounds, and the next weigh-in is then mostly believed.
 function bodyFilter(b, today){
-  const from=addDays(today,-BODY.KEEP);
+  const from=bodyFrom(b,today);
   const ws=b.weights.filter(m=>m.d<=today&&m.d>=from); if(!ws.length) return null;
   const byDate={}; for(const m of ws) byDate[m.d]=m.lb;
   const C=BODY.LB_CAL, k=4.536*b.activity, R=BODY.SD_SCALE**2;
@@ -2114,7 +2121,7 @@ function syncBodyDays(){
     b.days[d]={r:Math.round(addUp(plateOf(rec),[]).rawCal), e:rec.exCals||0, g:rec.calGoal||0, ...(had&&had.x?{x:had.x}:{}), ...(rec.skip||had&&had.s?{s:1}:{})};
     changed=true;
   }
-  const cutoff=dateStrDaysAgo(BODY.KEEP);
+  const cutoff=bodyFrom(b,todayStr());
   for(const d of Object.keys(b.days)) if(d<cutoff){ delete b.days[d]; changed=true; }
   if(changed){ _bodyEst=null; LS.set(lk('body'),b); }
 }

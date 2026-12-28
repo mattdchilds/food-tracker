@@ -169,7 +169,7 @@ today's plate. It stays in its group: `foodsIn()` counts it, so the group cannot
 ## Automatic calorie goal  (Weight)
 
 `S.body` holds a profile, the weigh-ins and its own calorie log per day. With `body.on` the app writes the calorie goal's **target** (`g.goal`); the solver just sees another number.
-Run `node tools/body-sim.js` before changing a constant in `BODY`: the weight lost per week must land on the chosen pace, sloppy logging included, and
+Run `node tools/body-sim.js` before changing a constant in `BODY`: the weekly loss must land on the chosen pace, sloppy logging too, and
 the goal must not climb when nothing is logged.
 
 - **Estimate.** `bodyFilter(b, today)`, a pure function of `S.body`: a Kalman filter over calendar days, `w` true weight (lb), `T` burn *before logged exercise*. A finished
@@ -181,7 +181,7 @@ the goal must not climb when nothing is logged.
   what was logged if that is more than `T`), outside `habit`, teaches `T` nothing and is out of the week (`HIST[d].skip`). Today it is `S.skipDay`: `trackingMode` goes on, the steps held are let go.
 - **Target.** `bodyEstimate()` = `T − rate·3500/7`, to the nearest 10, never under `body.floor`. `applyAutoGoal()` settles it **when a day starts**, at most `BODY.SLEW` cal a day
   from the last (`band`), and never moves it once something is eaten. A changed setting clears `goal/goalDate/band`, which makes a jump; Save or Enter with only a weigh-in typed does what Log does.
-- **`body.days`** (`{r,e,g,x,s}` per date) is filled by `syncBodyDays()` in `finalizeHistory()`, on or off: `HIST` ends at 60 days and re-prices from the library, the model needs a year frozen as eaten.
+- **`body.days`** (`{r,e,g,x,s}` per date) is filled by `syncBodyDays()` in `finalizeHistory()`, on or off: `HIST` ends at 60 days and re-prices from the library, the model needs a year as eaten, counted back from the last weigh-in (`bodyFrom`).
   `x` and `s` can be written after a day is frozen, or stand alone; `syncBodyDays` keeps them.
 - **Ate extra to sleep** (`toggleSleepSnack`) writes `body.snack` cal as `x` on **yesterday's** record and nothing else: no food logged, today's window untouched. **It is written off
   as a loss** (his decision): nothing takes it back out of a later target. So it is counted as eaten and kept out of `habit`; unmarked, it would sink into `T` and be repaid. A skipped day is not taken back either.

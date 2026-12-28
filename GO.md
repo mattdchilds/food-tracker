@@ -20,7 +20,7 @@ None now.
 Candidate free-time work, one line each.
 
 - **Still no copy from the phone since Dec 25: look who asked.** From 2026-12-28, 02:03 on `tools/pc-copy/data/asked.json` has a line for each device and outcome. No line of the phone after he has used the app with Tailscale on: it is stopped on the phone (Chrome's permission, most likely). A refusal: that is the fault to mend.
-- **Nine months without a weigh-in and the weight estimate forgets.** Simulated 2026-12-28 over 800 days: fine with a weigh-in at least every 90 days (within some 50 cal and 2 lb). After the last one falls out of the 365 days (`bodyFilter`, `BODY.KEEP`), it is off by up to 22 lb, then gone, and Weight asks for a first weigh-in. Begin the window at the tenth last weigh-in when that is older, and prune `body.days` by the same date. Cannot happen before autumn 2027.
+- **After more than a year without a weigh-in, the next one starts the weight estimate over.** By the rule, 2026-12-28: the year counts back from the last weigh-in, so a new one after such a gap stands alone and the burn is the formula's again. Cannot happen before 2028.
 - **A last tap may reach the PC only later, once the data grows.** Measured 2026-12-27: with a made-up year of weigh-ins and days a save is 55 KB. Above 60 (`syncPc`, `keepalive`) the browser may drop one still on its way when the app closes, and it goes at the next opening.
   Nothing is lost. Sending only what changed, or the past days in fewer letters, would keep it small; the server has to follow. Not before he is near it (31 KB on 2026-12-25, before the past days were in it).
 - **The assistant may change a food whose name only contains what it said.** Read in the code, 2026-12-27: asked for "Coffee" with only "Iced coffee" in the list, `aiFindFood` takes that one, and the chat says "Updated 1 food" without its name. The name in that line: he would see it, a proposal.
@@ -50,6 +50,12 @@ Candidate free-time work, one line each.
 ## Done and dead ends
 
 Newest first: date, item, what came of it. Older than these: **In short**, below.
+
+- **2026-12-28, free time, bug: long after the last weigh-in the weight estimate jumped, then was gone** (off the Menu). It looked back 365 days from today, so the old weigh-ins dropped out one by one with none in their place.
+  Now the year counts back from the last weigh-in (`bodyFrom`), and the log of eaten days is kept as far. The Menu's own idea, the tenth last weigh-in, was tried first and still jumped 10.7 lb in a day.
+  Proof: `body-sim` has it as a new case, 800 days, ten made-up people each: with no weigh-in after day 40 the old rule jumped up to 10.8 lb in a day and gave no estimate on 91 of the days looked at; now 0.1 lb and none.
+  In the app itself, last weighed 403 days ago: no estimate and no target before, a target after. Not better, and not to be had: without weigh-ins the weight is only counted from the food, off by up to 26 lb after two years (22 before).
+  `names-check`, `body-sim`, `solver-check` OK; `days-check` 201 and 202, `pc-copy/check.py` 201 and 202, `press-check` 361 and 362 `--wide`, `plan-check` 151, `ai-check` 20, `both-check` 95 clean. `CACHE_VERSION` v88.
 
 - **2026-12-28, free time: the notes every go reads, made short** (a lead of the Go page's go: true). `CLAUDE.md` 43 to 29 KB, this journal 98 to 17 KB. The guide keeps the rules and the traps, without
   dates and stories; the checks stand in a table with what each is for. 66 entries up to 12-28 are folded into **In short**; the three newest stay whole. For Matthew and Menu are as they were.

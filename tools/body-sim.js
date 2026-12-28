@@ -21,8 +21,8 @@ function newDate(ds, n) {
   const r = new Date(Date.parse(ds + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
   dates[n].set(ds, r); return r;
 }
-const { BODY, bodyPrior, bodyFilter } =
-  new Function('addDays', html.slice(a, z) + '\nreturn {BODY, bodyPrior, bodyFilter};')(addDays);
+const { BODY, bodyPrior, bodyFrom, bodyFilter } =
+  new Function('addDays', html.slice(a, z) + '\nreturn {BODY, bodyPrior, bodyFrom, bodyFilter};')(addDays);
 
 let seed = 1;
 const rnd = () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
@@ -108,5 +108,35 @@ console.log(`no calorie logs at all: goal stays ${none.lo}-${none.hi} (must not 
 if (none.hi - none.lo > 20) fails.push('goal moved with no calorie logs');
 console.log(`history, mean |estimate - true weight| per day over every run above: ${(hist.then / hist.n).toFixed(2)} lb as estimated on the day, ${(hist.now / hist.n).toFixed(2)} lb looking back`);
 if (!(hist.now < hist.then * 0.9)) fails.push('looking back does not improve the weight history');
+// Weighed twice a week for 40 days, then once every `every` days or never again. He eats at his true burn,
+// so the weight stays; the log is thrown away by the app's own rule. What must not happen: an estimate that
+// is gone, or jumps on the day a weigh-in turns a year old.
+function rare(every, s) {
+  seed = s;
+  const T = 2400, b = { heightIn: 68, age: 40, sex: 'm', activity: 1.3, weights: [], days: {} };
+  let d = '2030-01-01', last = null, gone = 0, errT = 0, errW = 0, jump = 0;
+  for (let day = 0; day < 800; day++, d = addDays(d, 1)) {
+    const seen = day < 40 ? day % 3 === 0 : every && day % every === 0;
+    if (seen) b.weights.push({ d, lb: Math.round((185 + gauss() * 1.5) * 10) / 10 });
+    const from = bodyFrom(b, d);
+    for (const x in b.days) { if (x >= from) break; delete b.days[x]; }
+    if (day >= 40 && day % 5 === 0 || day > 360 && day < 420) {
+      const e = bodyFilter(b, d);
+      if (!e) gone++;
+      else {
+        errT = Math.max(errT, Math.abs(e.T - T)); errW = Math.max(errW, Math.abs(e.w - 185));
+        if (last && !seen && last.day === day - 1) jump = Math.max(jump, Math.abs(e.w - last.w));
+        last = { day, w: e.w };
+      }
+    }
+    b.days[d] = { r: Math.round(T + gauss() * 120), e: 0, g: T };
+  }
+  return { gone, errT, errW, jump };
+}
+for (const every of [60, 90, 200, 0]) {
+  const rs = Array.from({ length: 10 }, (_, i) => rare(every, (i + 1) * 7919)), most = k => Math.max(...rs.map(r => r[k]));
+  console.log(`800 days, ${every ? `a weigh-in every ${every}` : 'none after day 40'}: burn off by up to ${Math.round(most('errT'))}, weight by ${most('errW').toFixed(1)} lb, ${most('jump').toFixed(1)} lb at most from one day to the next, days without an estimate ${most('gone')}`);
+  if (most('gone') || most('jump') > 0.5) fails.push(`weigh-ins every ${every || '(none)'} days: the estimate is gone or jumps`);
+}
 console.log(fails.length ? '\nFAIL: ' + fails.join('; ') : '\nOK: achieved loss within 0.15 lb/wk of the pace wherever the formula starts within ~300 cal of the truth');
 process.exit(fails.length ? 1 : 0);
