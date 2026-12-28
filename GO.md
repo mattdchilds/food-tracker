@@ -29,7 +29,7 @@ What waits on your eyes or a decision. Delete an entry once answered.
 
 Candidate free-time work, one line each.
 
-- **Goals left open can switch the wrong goal after a change elsewhere.** Read in the code, 2026-12-27: its rows go by place in the list, and a goal added or deleted on the other device moves them (`data-tog-g`, `data-edit-g`). Go by id. Make it happen first.
+- **Saving a food that was deleted elsewhere meanwhile says nothing.** Read in the code, 2026-12-27: what was typed is lost without a word (`patchFood` finds no food). A word, or the food back: he would see it, a proposal.
 - **The app does not say when the PC stops keeping its copy.** Seen 2026-12-26: off for six hours, and only the line in Library and backup would have shown it. A notice after, say, three days without a copy: he would see it, a proposal.
 - **Import replaces all foods and goals without asking first.** Read in the code, 2026-12-25: a wrong pick (an old export) takes the place of what is there, with no way back in the app. A question first, or Undo: he would see it, a proposal.
 - **The foods that still fit are scattered down the page.** Seen 2026-12-25 with three foods eaten: 6 of 33 fit, over three and a half screens. A sort "Fits first" would gather them, but must not move cards under his finger after each tap: a proposal.
@@ -53,6 +53,13 @@ Candidate free-time work, one line each.
 ## Done and dead ends
 
 Newest first: date, item, what came of it.
+
+- **2026-12-27, free time: Goals or Food groups left open while the other device, or another window, changes the list** (top of the Menu; made to happen, mended). The rows went by their place in the list. After a goal was deleted elsewhere, a switch did nothing or turned another goal,
+  and Edit opened another one. Worse in Food groups: moving a group up could write an empty entry into the list, and the app then opened empty at every start. Rows go by id now, and an open list is drawn again when something came in.
+  Beside it: saving a goal turned it on again when it had been turned off elsewhere meanwhile; saving the activities dropped one added elsewhere and brought back one deleted there.
+  Proof: two hidden windows on one store, the same script on both builds: 8 of 9 checks wrong before, 0 now, and six more with one window alone are as before.
+  `names-check`, `body-sim`, `solver-check` OK; `press-check` seeds 221 and 222, 719 presses, `plan-check` seed 41, `days-check` seed 81, `pc-copy/check.py` seed 31 clean. `CACHE_VERSION` v73.
+  Not tried: over the real PC copy with his phone; it comes in by the same way as another window's save. Left: a food deleted elsewhere while its Edit is open here, Save then does nothing and says nothing (read in the code, on the Menu).
 
 - **2026-12-27, Check, bugs: the day shared by phone and PC.** Read through, and two faults made to happen on the version before (`pc-copy/check.py`, new cases), both mended.
   (1) A save the phone had given up on (slow line, app closed right after a tap) could still reach the PC after the phone had sent it anew under another name: that food then counted twice. It goes again under the same name now, and the PC takes one.

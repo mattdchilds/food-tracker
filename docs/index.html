@@ -3218,6 +3218,8 @@ function refreshDialog(){
   else if(date){ if(_typed) date.max=todayStr(); else openBodyModal(); }
   else if(has('[data-pid]')) showPresetPicker();
   else if(has('[data-skip]')) openSkipDays();
+  else if(has('[data-edit-g]')) openSettings();
+  else if(has('[data-cat-edit]')) openCategoriesModal();
   else if(has('#btn-track-add,.cmp,[data-cmp-cat]')) closeModal(); // does not fit, Compare
 }
 document.getElementById('mbox').addEventListener('input',ev=>{
@@ -3251,9 +3253,9 @@ function goalSay(g){
 
 // ── Settings / Goal Manager ───────────────────
 function openSettings(){
-  const rows=S.goals.map((g,i)=>`<div class="row${g.enabled===false?' off':''}"><span>${esc(g.name)}<small>${goalSay(g)}</small></span>${
+  const rows=S.goals.map(g=>`<div class="row${g.enabled===false?' off':''}"><span>${esc(g.name)}<small>${goalSay(g)}</small></span>${
     // no switch for calories: the solver can't run without a calorie window
-    g.id==='cal'?'':`<label><input type="checkbox" data-tog-g="${i}"${g.enabled===false?'':' checked'} aria-label="${esc(g.name)}, on or off"></label>`}<button type="button" class="btn btn-sm" data-edit-g="${i}">Edit</button></div>`).join('');
+    g.id==='cal'?'':`<label><input type="checkbox" data-tog-g="${esc(g.id)}"${g.enabled===false?'':' checked'} aria-label="${esc(g.name)}, on or off"></label>`}<button type="button" class="btn btn-sm" data-edit-g="${esc(g.id)}">Edit</button></div>`).join('');
   const bm=barMode(), bar=(mode,name)=>`<button type="button" class="btn${bm===mode?' pri':''}" data-bar="${mode}" aria-pressed="${bm===mode}">${name}</button>`;
   openModal(`<h2>Goals</h2>
     ${rows}
@@ -3269,20 +3271,20 @@ function openSettings(){
     render(); openSettings();
   }));
   box.querySelectorAll('[data-tog-g]').forEach(sw=>sw.addEventListener('change',()=>{
-    const i=+sw.dataset.togG;
-    S.goals[i]={...S.goals[i], enabled:sw.checked};
-    delete S.relaxSteps[S.goals[i].id]; // steps of a goal that is off would still count in the day's score
+    const id=sw.dataset.togG;
+    S.goals=S.goals.map(g=>g.id===id?{...g, enabled:sw.checked}:g);
+    delete S.relaxSteps[id]; // steps of a goal that is off would still count in the day's score
     sw.closest('.row').classList.toggle('off',!sw.checked);
     dayChanged();
   }));
-  box.querySelectorAll('[data-edit-g]').forEach(btn=>btn.addEventListener('click',()=>openGoalEditModal(+btn.dataset.editG)));
-  document.getElementById('btn-add-goal').addEventListener('click',()=>openGoalEditModal(-1));
+  box.querySelectorAll('[data-edit-g]').forEach(btn=>btn.addEventListener('click',()=>openGoalEditModal(btn.dataset.editG)));
+  document.getElementById('btn-add-goal').addEventListener('click',()=>openGoalEditModal());
 }
 
-// ── Add / Edit Goal modal (idx -1 = a new one) ─
-function openGoalEditModal(idx){
-  const isNew=idx<0;
-  const g=S.goals[idx]||{id:'',name:'',unit:'',type:'min',threshold:0,default:0,builtin:false};
+// ── Add / Edit Goal modal (no id = a new one) ──
+function openGoalEditModal(id){
+  const isNew=!id;
+  const g=S.goals.find(x=>x.id===id)||{id:'',name:'',unit:'',type:'min',threshold:0,default:0,builtin:false};
   const at=()=>S.goals.findIndex(x=>x.id===g.id); // another window may have moved it meanwhile
   const back=()=>{ saveState(); render(); openSettings(); };
   // What is in the form, kept while another kind is picked: the number, what it goes by, the food group
@@ -3313,7 +3315,7 @@ function openGoalEditModal(idx){
       if(!name) return;
       const unit=d.get('unit').trim();
       const def=parseFloat(d.get('gdefault'))||0;
-      const updated={...g, name, unit, type, default:def, per:d.get('per')||''};
+      const updated={...(S.goals[at()]||g), name, unit, type, default:def, per:d.get('per')||''};
       delete updated.rate;
       if(type==='range'){
         updated.goal=(g.id==='cal'&&S.body.on ? S.goals[at()].goal : parseFloat(d.get('gparam1')))||0; // Weight's target may be a new day's
@@ -3568,7 +3570,7 @@ function showPresetPicker(){
 }
 
 function showPresetEditor(){
-  let working=S.exercisePresets.map(p=>({...p}));
+  const working=S.exercisePresets.map(p=>({...p})), was=new Set(working.map(p=>p.id));
   const grid='<div class="two" style="grid-template-columns:minmax(0,1fr) 84px 44px;gap:8px;margin-top:8px;align-items:center">';
   function draw(){
     openModal(`<h2>Edit activities</h2>
@@ -3580,7 +3582,9 @@ function showPresetEditor(){
       </form>`,
       ()=>{
         flush();
-        S.exercisePresets=working;
+        // What another window added or deleted meanwhile stays so
+        const now=S.exercisePresets, has=new Set(now.map(p=>p.id));
+        S.exercisePresets=[...working.filter(p=>has.has(p.id)||!was.has(p.id)), ...now.filter(p=>!was.has(p.id))];
         saveState();
         showPresetPicker();
       });
@@ -3651,24 +3655,24 @@ function renderCompare(){
 function foodsIn(catId){ return allFoods({includeArchived:true}).filter(f=>(!f.archived||toBuy(f))&&getFoodCategory(f)===catId); }
 function openCategoriesModal(){
   const last=S.categories.length-1;
-  const move=(i,to,name,t)=>`<button type="button" class="btn btn-sm sq" data-cat="${i}" data-to="${to}" aria-label="${name}"${to<0||to>last?' disabled':''}>${t}</button>`;
+  const move=(i,to,name,t)=>`<button type="button" class="btn btn-sm sq" data-cat="${esc(S.categories[i].id)}" data-by="${to-i}" aria-label="${name}"${to<0||to>last?' disabled':''}>${t}</button>`;
   openModal(`<h2>Food groups</h2>
     ${S.categories.map((c,i)=>{
       const n=foodsIn(c.id).length;
-      return `<div class="row"><span>${esc(c.name)}<small>${n} food${n===1?'':'s'}</small></span>${move(i,i-1,'Move up','▲')}${move(i,i+1,'Move down','▼')}<button type="button" class="btn btn-sm" data-cat-edit="${i}">Edit</button></div>`; }).join('')}
+      return `<div class="row"><span>${esc(c.name)}<small>${n} food${n===1?'':'s'}</small></span>${move(i,i-1,'Move up','▲')}${move(i,i+1,'Move down','▼')}<button type="button" class="btn btn-sm" data-cat-edit="${esc(c.id)}">Edit</button></div>`; }).join('')}
     <button type="button" class="btn" id="btn-add-cat" style="width:100%;margin-top:12px">Add a group</button>
     <div class="mactions"><button type="button" class="btn btn-cancel">Close</button></div>`);
-  document.querySelectorAll('[data-to]').forEach(btn=>btn.addEventListener('click',()=>{
-    const i=+btn.dataset.cat, to=+btn.dataset.to;
-    [S.categories[i],S.categories[to]]=[S.categories[to],S.categories[i]];
+  document.querySelectorAll('[data-by]').forEach(btn=>btn.addEventListener('click',()=>{
+    const i=S.categories.findIndex(c=>c.id===btn.dataset.cat), to=i+ +btn.dataset.by;
+    if(i>=0&&S.categories[to]) [S.categories[i],S.categories[to]]=[S.categories[to],S.categories[i]];
     saveState(); render(); openCategoriesModal();
   }));
-  document.querySelectorAll('[data-cat-edit]').forEach(btn=>btn.addEventListener('click',()=>openCategoryModal(+btn.dataset.catEdit)));
-  document.getElementById('btn-add-cat').addEventListener('click',()=>openCategoryModal(-1));
+  document.querySelectorAll('[data-cat-edit]').forEach(btn=>btn.addEventListener('click',()=>openCategoryModal(btn.dataset.catEdit)));
+  document.getElementById('btn-add-cat').addEventListener('click',()=>openCategoryModal());
 }
 
-function openCategoryModal(idx){
-  const cat=S.categories[idx], n=cat?foodsIn(cat.id).length:0;
+function openCategoryModal(id){
+  const cat=S.categories.find(c=>c.id===id), n=cat?foodsIn(cat.id).length:0;
   const goal=cat&&S.goals.find(g=>g.type==='count_min'&&g.targetCategory===cat.id); // without its group no day could meet it
   const back=()=>{ saveState(); render(); openCategoriesModal(); };
   openModal(`<h2>${cat?'Edit group':'Add a group'}</h2>
