@@ -1494,7 +1494,7 @@ function rolloverIfNeeded(){
   if(!behind){ countWaiting(); saveDayState(); }     // old day, under its own key
   cancelIncFeas(); cancelFewest();
   S.incFeas=null; _settled=null;
-  if(behind){ loadState(); showSort(); }
+  if(behind) loadState();
   else { loadDayState(); _histDay=null; ensureHistory(); }   // folds the finished day into HIST
   document.getElementById('ex-input').value=S.exCals||'';
   applyAutoGoal();                  // after the fold: yesterday's calories feed today's goal
@@ -1586,18 +1586,20 @@ function sortCol(){
 }
 // The list of orders over the cards; one that only the table has gets a line of its own there
 function showSort(){
-  const sel=document.getElementById('sort-sel'), {id,g,up}=sortCol();
-  sel.querySelector('[data-col]')?.remove();
-  sel.value=S.sort;
-  if(sel.selectedIndex>=0) return;
-  sel.value='name';
-  if(g||!up){ const o=new Option(`${g?shortName(g):'Name'} ${up?'↑':'↓'}`,S.sort,true,true); o.dataset.col=''; sel.add(o); }
+  const sel=document.getElementById('sort-sel'), {g,up}=sortCol(), old=sel.querySelector('[data-col]');
+  const fixed=[...sel.options].some(o=>o!==old&&o.value===S.sort), text=!fixed&&(g||!up)?`${g?shortName(g):'Name'} ${up?'↑':'↓'}`:'';
+  if((old?.textContent||'')!==text||old&&old.value!==S.sort){ // touched only when it is wrong: he may have the list open
+    old?.remove();
+    if(text){ const o=new Option(text,S.sort); o.dataset.col=''; sel.add(o); }
+  }
+  const at=fixed||text?S.sort:'name';
+  if(sel.value!==at) sel.value=at;
 }
 // A press on a column: its best first, pressed again the other way round
 function sortBy(col){
   const at=sortCol(), g=S.goals.find(g=>g.id===col), up=at.id===col?!at.up:col==='name'||col==='cal'||isCap(g);
   S.sort=col==='name'&&up?'name':`${col}_${up?'asc':'desc'}`;
-  showSort(); saveState(); render();
+  saveState(); render();
 }
 
 function toggleCategory(catId){
@@ -2742,7 +2744,7 @@ function renderDay(st){
 
   const d=addDays(todayStr(),-1), x=S.body.days[d]?.x||0, sl=document.getElementById('btn-sleep');
   sl.classList.toggle('on',!!x);
-  sl.innerHTML=`Ate extra to sleep${x?' ✓':''}<span class="mut">+${x||S.body.snack||BODY_DEF.snack} on ${fmtDay(d)}</span>`;
+  draw(sl,`Ate extra to sleep${x?' ✓':''}<span class="mut">+${x||S.body.snack||BODY_DEF.snack} on ${fmtDay(d)}</span>`);
 
   draw(document.getElementById('week'),weekHtml(st));
 }
@@ -3002,6 +3004,7 @@ function switchView(){
 }
 
 function renderFoods(feas){
+  showSort(); // a goal it names may have another name, or be gone
   const foods=sortFoods(allFoods().filter(f=>!f.archived)), goals=goalsOn().filter(g=>g.type!=='range'), ranges=perCalRanges(foods,goals);
   const known=new Set(S.categories.map(c=>c.id));
   // Foods left behind by a deleted group have a place of their own
@@ -3238,10 +3241,13 @@ function countWaiting(){
   for(const id of waiting()) if(id!==_asking&&!isExcluded(id)&&allFoods().some(f=>f.id===id&&!f.archived)) serveOne(id);
   keepWaiting([]);
 }
-// Put in anew each time: the order of the keys is the order he ate in, which the plate shows
+// Put in anew each time: the order of the keys is the order he ate in, which the plate shows.
+// Not while he is at the plate itself: a second press on a + would meet another food's
 function serveOne(id){
-  const n=servingsOf(id)+1; delete S.servings[id]; S.servings[id]=n;
-  document.getElementById('plate').scrollLeft=0;
+  const n=servingsOf(id)+1, plate=document.getElementById('plate');
+  if(!plate.matches(':hover,:focus-within')) delete S.servings[id];
+  S.servings[id]=n;
+  plate.scrollLeft=0;
 }
 function addServing(id){
   // Until the exact answer is in, a card goes by the rough estimate, which lets in too much: the
@@ -4329,7 +4335,6 @@ document.getElementById('ex-input').addEventListener('input', ev=>{
 loadState();
 applyAutoGoal();
 document.getElementById('ex-input').value=S.exCals||'';
-showSort();
 startIncFeasCompute(); // before the first render, which would otherwise price the +N from the rough estimate
 render();
 const _atLaunch=incFeasHash();

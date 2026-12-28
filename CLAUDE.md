@@ -144,7 +144,7 @@ between press and release is lost if its card was replaced (and laying out all c
   Before the calories, the way back to Home, his front page of all apps (to-do 0097; copied from `I:/hub/home-button.html`):
   hidden until Home has opened the app on that device (`home-page` in localStorage), so nobody else sees it.
 - `#day`, opened by the button under it: exercise, sleep, skip tracking, the goals in words (a loosened one says what it was), the week (a tap on it opens Skip tracking). `renderDay`, `weekHtml`.
-- `#notices` (not saved, tracking only; no box for steps loosened: the 🔓 at the top has the number), `#plate` (last tapped first: the order of the keys of `S.servings` is the order he ate in, so add a serving through `serveOne`), `#foods`. A card shows every goal's number; `foodTone` colours
+- `#notices` (not saved, tracking only; no box for steps loosened: the 🔓 at the top has the number), `#plate` (last tapped first: the order of the keys of `S.servings` is the order he ate in, so add a serving through `serveOne`; while the mouse or the focus is on the plate nothing there changes place, or a second press on a + meets another food), `#foods`. A card shows every goal's number; `foodTone` colours
   only what stands out per calorie over the library.
 - `openFoodSheet(id)`, behind ⋯ or a long press: one food's numbers, the day with one more of it, whether it fits and why
   not (`fillSheetSay`, written again as answers come in), and skip, edit, delete. `openMenu()` holds everything else.
@@ -163,7 +163,7 @@ tapped. So change the list only through `keepWaiting()` and read it through `wai
 **A wide window** (from 1,100 px, `WIDE`; to-do c1a4, "I like 1 and 2, as different screens") has the day at the left, always in view and always open (`dayShown()`), and the foods at the right as cards or as a table:
 `#btn-view` switches, `lk('view')` keeps it, each browser its own. It is the same skeleton: `#side` is `display:contents` on the phone, so nothing there may count on that box, and all of the wide look stands in one block at the end of the styles.
 `rowHtml()` is `cardHtml()` as a line of the table: what one shows of a food, the other shows too. A row is a `.fc[data-food]` like a card, so taps, keys and the checks need nothing of their own.
-A column's head sorts (`sortBy`, `sortCol`): `S.sort` can be any goal, each way (`fiber_asc`), and the list of orders over the cards gets a line for one it does not have (`showSort`). Set that list only through `showSort()`.
+A column's head sorts (`sortBy`, `sortCol`): `S.sort` can be any goal, each way (`fiber_asc`), and the list of orders over the cards gets a line for one it does not have (`showSort`). `renderFoods` keeps that list right through `showSort()`, which touches it only when it is wrong: he may have it open.
 
 **Keys, on the PC** (to-do c1a4): letters typed on the page go to the food of that name (`findFood`: the start of the name, else of its words, "chip bu"), Enter adds it, Escape lets go or closes a dialog.
 A food in a folded group marks the group's name; no such food, no mark. Nothing on the screen says so. While a dialog is open `#app` is `inert`, so Tab stays in the dialog and nothing behind it can take the focus; one opened by key gives it back.

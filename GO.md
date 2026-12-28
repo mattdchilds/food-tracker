@@ -17,6 +17,7 @@ None now.
 
 Candidate free-time work, one line each.
 
+- **A quick second press on − takes off the next food too.** Read in the code, 2026-12-28: the last serving gone, its row goes and the next one stands under the finger, on phone and PC. An emptied row that stays a moment, or Undo: he would see it, a proposal.
 - **A last tap may reach the PC only later, once the data grows.** Measured 2026-12-27: with a made-up year of weigh-ins and days a save is 55 KB. Above 60 (`syncPc`, `keepalive`) the browser may drop one still on its way when the app closes, and it goes at the next opening.
   Nothing is lost. Sending only what changed, or the past days in fewer letters, would keep it small; the server has to follow. Not before he is near it (31 KB on 2026-12-25, before the past days were in it).
 - **The assistant may change a food whose name only contains what it said.** Read in the code, 2026-12-27: asked for "Coffee" with only "Iced coffee" in the list, `aiFindFood` takes that one, and the chat says "Updated 1 food" without its name. The name in that line: he would see it, a proposal.
@@ -46,6 +47,12 @@ Candidate free-time work, one line each.
 ## Done and dead ends
 
 Newest first: date, item, what came of it.
+
+- **2026-12-28, Check, bugs: the wide look on the PC and the six changes of the day before.** Read through, three faults made to happen with a real mouse on v82, all mended.
+  (1) **+ pressed twice in Eaten today gave the second serving to another food.** The food pressed jumped to the top of the list and the next one stood under the mouse. Apple, + twice: Apple 2 and Grapes 2; now Apple 3. While the mouse (or the focus) is on that list nothing in it changes place;
+  a tap on a card still puts its food first, tried by touch at 412 px too. (2) "Ate extra to sleep" lost a click on its small text when the planner answered between press and release; it is changed in place now. (3) Sorted by a goal, then that goal renamed or deleted: the list of orders over the cards kept the old name.
+  Looked at and right: every food found by its name stands clear of the table's head, the table fits at 1100 and 1280 px.
+  Proof: the same presses before and after; `press-check` looks at the list of orders now. `names-check`, `body-sim`, `solver-check` OK; `press-check` 321, and 322 and 323 with `--wide`, `plan-check` 111, `days-check` 161, `ai-check` 15, `pc-copy/check.py` 91, `both-check` 61 clean. `CACHE_VERSION` v83. Not seen on his PC.
 
 - **2026-12-27, to-do c1a4, its last step: the wide look on the PC; the to-do is done.** His answer to the three pictures: "I like 1 and 2, as different screens". From 1,100 px the day stands at the left, always in view (calories, eaten today with − and +,
   the goals in words, exercise, sleep, the week), the foods at the right as cards or as a table; one button at the top right switches, and each browser remembers its own. In the table a press on a column's head sorts by it, best first, pressed again the other way.
