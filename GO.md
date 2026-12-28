@@ -55,6 +55,11 @@ Candidate free-time work, one line each.
 
 Newest first: date, item, what came of it. Older than these: **In short**, below.
 
+- **2026-12-28, free time, design: larger letters on the phone** (never looked at before). 15 screens and dialogs with his foods, all text at 130 and 150% on his size (412 wide), 130% at 360 wide, 115% at 343 wide. **Nothing to mend:** no button is out of reach, nothing slides sideways, no number is cut off on the main page.
+  What gives: at 150% (or 130% on a narrow screen) "Add to today" is 5 pixels wider than its button, the calories in the Skip tracking calendar touch each other, short goal names on the cards end in dots, the date in Weight loses its last digits.
+  How: `-webkit-text-size-adjust` in the page's own styles set from 100% to 130%. That is the worst case: by what is known of Chrome, Android enlarges only longer running text here. Its own setting (`accessibilityFontScaleFactor`) has no effect in a browser on the PC, tried four ways.
+  Nothing in the app changed, so no checks were run. Not covered: his phone, and what it really does with that setting.
+
 - **2026-12-28, free time, check: his real past days, the first time they could be looked at** (off the Menu). All 57 days in the PC's copy, read only. **None was counted twice:** a day added to itself would hold only even numbers of servings, and each day with food has at least one food at 1 or 3.
   Then the app opened on that copy in a hidden browser: the week takes the right days (Dec 27, empty, is left out), weight, burn and target agree with each other, the calendar shows what the log holds.
   The steps kept since Dec 23 fit what was eaten. Before that they cannot be held to today's goals, which were others then.
@@ -115,7 +120,7 @@ Newest first: date, item, what came of it. Older than these: **In short**, below
   (2) At 320 wide a food's page slid sideways with a long goal name and unit. The name breaks now.
   Proof: 250, 375, 1450 and 5000 measured in the field on v102 (all cut at 1,600) and v103 (none), and looked at. `press-check` watches the field, and for anything that slides sideways. `CACHE_VERSION` v103.
   All checks once, clean: `press-check` 511 and 512 `--wide`, `plan-check` 541, `days-check` 341, `ai-check` 39, `open-check`, `file-check`, `pc-copy/check.py` 341, `both-check` 231, `names-check`, `body-sim`, `solver-check`.
-  Not covered: his phone, and larger letters set in Android.
+  Not covered: his phone.
 
 - **2026-12-28, free time, bug: the assistant changed a food that was not meant** (off the Menu). A name it gave that no food has was taken for the only food it is a part of.
   So with Coffee archived, "Coffee" wrote its numbers over Iced coffee; after midnight, yesterday's temporary Chili over Chili con carne. The chat said "Updated 1 food", nothing more.
@@ -125,17 +130,9 @@ Newest first: date, item, what came of it. Older than these: **In short**, below
   `open-check` timed out on 2 of 26 beside two other checks on a full PC (CPU 90%), all 26 right when run alone: run it by itself.
   Not covered: the real assistant (a stand-in here), so whether it then picks the right name or asks.
 
-- **2026-12-28, Check, speed: what changed since yesterday's (v76): taps, dialogs, opening.** Measured in a hidden browser with his foods and a made-up year, slowed 4 times, the old build beside the new.
-  Taps, exercise, sorting: as quick as then. **One thing had become slower, mended: every dialog.** Since the keys on the PC, opening one switched the whole page behind it off (`inert`) and closing switched it on, which styled every card anew.
-  Now only Tab does that. In ms, v100 and v101: a food's page 59 and 21, the menu 46 and 12, Weight 179 and 78, closing 60 and 25 (taken in two runs; the old build stood at 27, 23, 90, 31 in the first).
-  Proof: real keys at phone and PC size: Tab stays in the dialog, Enter and Space press nothing behind it, the focus comes back. `press-check` holds the page to that now. `CACHE_VERSION` v101.
-  All other checks once, clean: `press-check` 491 and 492 `--wide`, `plan-check` 521, `days-check` 321 and 322, `ai-check` 36, `open-check`, `file-check`, `pc-copy/check.py` 321, `both-check` 211, `names-check`, `body-sim`, `solver-check`.
-  `days-check` 321 did report one at first, on v100 too: "target jumped" by 50. Its own mistake: after a flight west three days had begun, each moved it by 20 at most, and it counted two. It counts the beginnings now.
-  Not covered: his phone.
-
 ## In short
 
-What the entries before those say that still counts. The whole story: `git show 073bc19:GO.md`. The quick second press and the day counted twice (v85): `git show ed0d279:GO.md`; old once more after an update (v86): `git show b390124:GO.md`; no copy from the phone since Dec 25, neither the PC's fault nor the app's (v87): `git show 779b5e5:GO.md`; the year of the weight estimate (v88): `git show ef845e8:GO.md`; Weight and the styles tidied (v89): `git show 4132b02:GO.md`; the food form that refused what the assistant had given (v90): `git show b02a892:GO.md`; an import that wiped what another window had saved (v91): `git show 49d77ce:GO.md`; the screens never looked at and the press under the ⋯ (v92): `git show 7b6580f:GO.md`; two browsers on one library file (v93): `git show d9013f2:GO.md`; Compare while only tracking, a food put away on one device and eaten on the other (v94): `git show 867c235:GO.md`; the planner with more foods (v95): `git show 732db96:GO.md`; days with cost and variety on, played with made-up families and prices only (v96): `git show 451a887:GO.md`; the app blank on a weak signal, and `open-check` (v97): `git show 8bef574:GO.md`; the assistant stuck on a stalled connection (v98): `git show b1cb444:GO.md`; a goal by weight or calories set to 0 (v99): `git show 1a9903f:GO.md`; goals typed into the dialog, small ones loosened by a tenth (v100): `git show f822c86:GO.md`. How things work is in `CLAUDE.md`.
+What the entries before those say that still counts. The whole story: `git show 073bc19:GO.md`. The quick second press and the day counted twice (v85): `git show ed0d279:GO.md`; old once more after an update (v86): `git show b390124:GO.md`; no copy from the phone since Dec 25, neither the PC's fault nor the app's (v87): `git show 779b5e5:GO.md`; the year of the weight estimate (v88): `git show ef845e8:GO.md`; Weight and the styles tidied (v89): `git show 4132b02:GO.md`; the food form that refused what the assistant had given (v90): `git show b02a892:GO.md`; an import that wiped what another window had saved (v91): `git show 49d77ce:GO.md`; the screens never looked at and the press under the ⋯ (v92): `git show 7b6580f:GO.md`; two browsers on one library file (v93): `git show d9013f2:GO.md`; Compare while only tracking, a food put away on one device and eaten on the other (v94): `git show 867c235:GO.md`; the planner with more foods (v95): `git show 732db96:GO.md`; days with cost and variety on, played with made-up families and prices only (v96): `git show 451a887:GO.md`; the app blank on a weak signal, and `open-check` (v97): `git show 8bef574:GO.md`; the assistant stuck on a stalled connection (v98): `git show b1cb444:GO.md`; a goal by weight or calories set to 0 (v99): `git show 1a9903f:GO.md`; goals typed into the dialog, small ones loosened by a tenth (v100): `git show f822c86:GO.md`; dialogs slowed by switching the page behind them off (v101): `git show 07d26cc:GO.md`. How things work is in `CLAUDE.md`.
 
 **What Matthew settled**
 - The look: one page (4f30); cards and table on the PC "as different screens" (c1a4); the shorter menu, exercise first, last tapped first, "Add to today" (15a5, c36d).
@@ -143,12 +140,12 @@ What the entries before those say that still counts. The whole story: `git show 
 - The sleep snack is 200, counts on yesterday and is a loss, never taken back (ba96). A day can be skipped, afterwards too (8ce8, 483e). Pace is a number he types, 0 to 2 lb a week (4d7a). The first automatic target looked good to him (ad09).
 - Temporary foods go in one tap (5ca8); To buy stands beside Archive (e88a); health of .20 and under is red (9acd). To-dos are on the Go page, not in this app (3d67).
 
-**Last checks of each kind:** bugs, security 12-28; speed 12-27, 12-28 (the planner with more foods; taps, dialogs, opening); stranger 12-27; design 12-25 (daily screens), 12-28 (the rest; long names, small and wide screens); simplify 12-24 (planner), 12-25 (dialogs, assistant, saving), 12-28 (Weight, the styles): all of the app once.
+**Last checks of each kind:** bugs, security 12-28; speed 12-27, 12-28 (the planner with more foods; taps, dialogs, opening); stranger 12-27; design 12-25 (daily screens), 12-28 (the rest; long names, small and wide screens, larger letters); simplify 12-24 (planner), 12-25 (dialogs, assistant, saving), 12-28 (Weight, the styles): all of the app once.
 
 **Never looked at, or not tried**
 - His phone: nothing here was seen or measured on it. Nor the real assistant (always a stand-in) and what a web page it reads could talk it into (at worst wrong numbers on his foods).
 - His other apps on the same web address can read what this one keeps in the browser, the AI key too.
-- Larger letters set in Android. Strangers: Goals, groups, the assistant, the library.
+- Strangers: Goals, groups, the assistant, the library.
 - The linked file was tried with a stand-in for the file picker, never on his disk.
 
 **Known limits, left as they are**
