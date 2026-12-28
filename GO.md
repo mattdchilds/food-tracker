@@ -19,6 +19,7 @@ None now.
 
 Candidate free-time work, one line each.
 
+- **A photo already on the phone cannot be sent to the assistant.** By design, 2026-12-28: the camera button opens the camera only, so a screenshot of a menu stays out (the PC takes any picture). A long press, or Android's own choice between both: he would see it, a proposal.
 - **A new goal makes every food stop fitting at first.** Seen 2026-12-28 with 3,400 mg of potassium at least: all foods count as 0 of it, so every card is dim with +17, and nothing says why. A line that the foods have no numbers for it yet, and that the assistant can fill them in: he would see it, a proposal.
 - **White words on the blue buttons are a little faint.** Measured 2026-12-28: a contrast of 3.2, and 4.5 is what small text wants (Save, Log, Send). A darker blue behind them: he would see it, a proposal.
 - **The assistant's Setup explains itself at too great length.** Seen 2026-12-28: five lines, with names out of the code (web_search). Two short sentences would do: a proposal.
@@ -55,6 +56,15 @@ Candidate free-time work, one line each.
 ## Done and dead ends
 
 Newest first: date, item, what came of it. Older than these: **In short**, below.
+
+- **2026-12-28, his to-do ba63: photograph food for the assistant.** A camera button left of the message field; on the phone it opens the camera, on the PC it asks for a picture. The photos stand above the field, each with a ✕,
+  go with the next message (words are not needed) and come back with one that never got there. `CACHE_VERSION` v104.
+  The assistant is told to read a label's own numbers, to take a plate as one food and say what it took it for and how much, and not to add again what the library has.
+  Read up: OpenAI lists pictures, web search and tools for the model the app names; that all three go in one request it does not say in so many words. A photo goes as 1,600 px on the long side.
+  Proof: a hidden browser at phone, small phone and PC size: a 12-megapixel photo stored sideways arrives upright, 1,200 x 1,600, without the phone's details; a broken file says so. `ai-check` adds photos to its asks now: 41 and 42 clean.
+  The rest once: `press-check` 522 `--wide`, `plan-check` 551, `days-check` 351, `open-check`, `file-check`, `pc-copy/check.py` 351, `both-check` 241, `names-check`, `body-sim`, `solver-check`, all clean.
+  `press-check` 521 said "Take a photo" does nothing: it cannot see a file chooser. Excused like Send, and clean then.
+  Not covered: his phone's camera, and the real assistant, so how good its guesses from a photo are. Android can close the app while the camera is open when memory is short; the chat is then gone.
 
 - **2026-12-28, Check, design: long names, a long chat, small and wide screens.** 22 screens at six sizes (320 to 1,600 wide), and at the phone's with the keyboard up, with 80-letter names, a unit "milligrams", a long web address.
   The phone held up: nothing cut that matters, long words break, the chat too. **Two faults, mended:**
@@ -123,16 +133,9 @@ Newest first: date, item, what came of it. Older than these: **In short**, below
   All eleven checks once, clean: `press-check` 431 and 432 `--wide`, `plan-check` 221 and with twice his foods 222, `days-check` 271, `ai-check` 28, `pc-copy/check.py` 271, `both-check` 161, `file-check`, `names-check`, `body-sim`. `CACHE_VERSION` v95.
   Not covered: his phone, slower than the PC, and 170 foods (made, not run). Tried and no better: tables of the calories left for each goal in the check, eight mixes instead of four, weighing in 200 rounds.
 
-- **2026-12-28, Check, bugs: Compare while only tracking, and a food put away on one device but eaten on the other.** Found by reading the code on the page's side, both made to happen on v93:
-  (1) **Compare foods said "No food fits right now"** while only tracking (or on a skipped day) with the calories full, though every card can be tapped then. Now it compares all that is not skipped.
-  (2) **Eaten on one device, archived on the other while apart:** today showed 0 calories of it and no line on the plate, and after midnight the same day counted all of it (800 of 800 in the try). Marked to buy instead, it stayed in the plans.
-  Now both end as on one device: archived is off the plate, to buy stays eaten and is skipped. `tidyDay` does it, for the sharing, the linked file and Import.
-  Proof: both played on old and new; `pc-copy/check.py` and `press-check` watch for them now. All eleven checks once, clean: `press-check` 421 and 422 `--wide`, `plan-check` 211, `days-check` 261, `ai-check` 27,
-  `pc-copy/check.py` 261, `both-check` 151, `file-check`, `names-check`, `body-sim`, `solver-check`. `CACHE_VERSION` v94. Not covered: his phone and PC themselves; the sharing is not on in the PC's browser yet.
-
 ## In short
 
-What the entries before those say that still counts. The whole story: `git show 073bc19:GO.md`. The quick second press and the day counted twice (v85): `git show ed0d279:GO.md`; old once more after an update (v86): `git show b390124:GO.md`; no copy from the phone since Dec 25, neither the PC's fault nor the app's (v87): `git show 779b5e5:GO.md`; the year of the weight estimate (v88): `git show ef845e8:GO.md`; Weight and the styles tidied (v89): `git show 4132b02:GO.md`; the food form that refused what the assistant had given (v90): `git show b02a892:GO.md`; an import that wiped what another window had saved (v91): `git show 49d77ce:GO.md`; the screens never looked at and the press under the ⋯ (v92): `git show 7b6580f:GO.md`; two browsers on one library file (v93): `git show d9013f2:GO.md`. How things work is in `CLAUDE.md`.
+What the entries before those say that still counts. The whole story: `git show 073bc19:GO.md`. The quick second press and the day counted twice (v85): `git show ed0d279:GO.md`; old once more after an update (v86): `git show b390124:GO.md`; no copy from the phone since Dec 25, neither the PC's fault nor the app's (v87): `git show 779b5e5:GO.md`; the year of the weight estimate (v88): `git show ef845e8:GO.md`; Weight and the styles tidied (v89): `git show 4132b02:GO.md`; the food form that refused what the assistant had given (v90): `git show b02a892:GO.md`; an import that wiped what another window had saved (v91): `git show 49d77ce:GO.md`; the screens never looked at and the press under the ⋯ (v92): `git show 7b6580f:GO.md`; two browsers on one library file (v93): `git show d9013f2:GO.md`; Compare while only tracking, a food put away on one device and eaten on the other (v94): `git show 867c235:GO.md`. How things work is in `CLAUDE.md`.
 
 **What Matthew settled**
 - The look: one page (4f30); cards and table on the PC "as different screens" (c1a4); the shorter menu, exercise first, last tapped first, "Add to today" (15a5, c36d).

@@ -3,10 +3,10 @@
     python tools/ai-check.py [SEED] [--asks 60] [--page docs/index.html]
 
 The stand-in is strict where the real one is: a message goes on from an answer it gave to the same key and model, and
-brings the result of every tool that answer used. It answers in words, with tools, not at all, or halfway, and while it
+brings the result of every tool that answer used; its photos are JPEGs, the ones just added and no others. It answers in words, with tools, not at all, or halfway, and while it
 is busy the chat is closed, Setup changed, New chat pressed, a day ends, or a second window saves. The check keeps books of its own of the
 foods. After each ask: no request refused, every tool that got here done once and none that did not, all saved, and
-the chat ends in words or has the message back in its field. No food and no key of his is in it.
+the chat ends in words or has the message and its photos back. No food and no key of his is in it.
 """
 import argparse
 import json
@@ -16,6 +16,7 @@ import sys
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+PHOTO = os.path.join(HERE, '..', 'docs', 'icons', 'icon-512.png')
 URL, API = 'https://meals.test/', 'https://api.openai.com/v1/responses'      # no such page, and nothing leaves the PC
 CLOCK = """(() => { const R = Date, off = () => +(localStorage.getItem('__off') || 0);
   window.Date = class extends R { constructor(...a) { a.length ? super(...a) : super(R.now() + off()); } static now() { return R.now() + off(); } }; })();"""
@@ -23,7 +24,8 @@ CLOCK = """(() => { const R = Date, off = () => +(localStorage.getItem('__off') 
 FOODS = """() => { const of = l => l.map(f => [f.name, f.cal, f.extras?.pro ?? 0]).sort(), day = LS.get(dayKeyFor(S.dayDate), {});
   return {kept: of(allFoods().filter(f => !isTemp(f))), temp: of(S.temp), day: S.dayDate,
     saved: JSON.stringify([S.custom, S.overrides, S.temp]) === JSON.stringify([LS.get(lk('custom'), []), LS.get(lk('overrides'), {}), day.temp || []])}; }"""
-CHAT = """() => ({busy: AI.busy, field: document.getElementById('chat-inp')?.value, lines: [...document.querySelectorAll('.chat-msg')].map(e => e.innerText)})"""
+CHAT = """() => ({busy: AI.busy, field: document.getElementById('chat-inp')?.value, photos: AI.photos.length,
+  drawn: document.querySelectorAll('#chat-photos button').length, lines: [...document.querySelectorAll('.chat-msg')].map(e => e.innerText)})"""
 
 
 class Server:
@@ -36,6 +38,9 @@ class Server:
         self.waiting.append((route, json.loads(q.post_data), q.headers.get('authorization')))
 
     def wrong(self, body, key):
+        for part in [c for i in body['input'] if i.get('role') == 'user' for c in i['content']]:
+            if not (part['type'] == 'input_text' and part['text'] or part['type'] == 'input_image' and part['image_url'].startswith('data:image/jpeg;base64,/9j/')):
+                return 'Invalid content'
         prev, came = body.get('previous_response_id'), {i['call_id'] for i in body['input'] if i.get('type') == 'function_call_output'}
         if prev is None:
             return 'No tool call found' if came else None
@@ -140,15 +145,29 @@ def main():
                 trail.append('New chat')
             chat()
             text, refused, arrived, anew, ended = 'Ask %d' % ask, len(srv.refused), False, False, False
+            photos = rng.choice([0, 0, 1, 2])
+            if photos and rng.random() < .2:                                # only photos, no words
+                text = ''
             pg.fill('#chat-inp', text)
+            for _ in range(photos):
+                pg.set_input_files('#chat-file', PHOTO)
+            until(lambda: pg.evaluate('AI.photos.length') == photos and not pg.evaluate('AI.opening'), 'the photos')
+            if photos == 2 and rng.random() < .3:                           # one taken off again
+                pg.click('#chat-photos button')
+                photos = 1
             pg.click('#chat-send')
-            trail.append(text)
+            trail.append('%s, %d photos' % (text or 'no words', photos))
+            first = True
             for turn in range(9):
                 if not until(lambda: srv.waiting or not pg.evaluate('AI.busy'), 'an answer or a next request'):
                     break
                 if not srv.waiting:
                     break
                 route, body, key = srv.waiting.pop()
+                sent = sum(c['type'] == 'input_image' for i in body['input'] if i.get('role') == 'user' for c in i['content'])
+                if sent != (photos if first else 0):
+                    fault('%d photos sent' % sent)
+                first = False
                 if rng.random() < .3:                                       # meanwhile
                     what = rng.choice(['close', 'setup', 'window', 'day', 'new chat'])
                     if what == 'close':
@@ -212,12 +231,14 @@ def main():
                     fault('New chat did not end the one before')
             elif empty and anew and trail[-1] == 'no words':                # Setup began a new chat, and what came after it said nothing
                 pass
-            elif empty or c['lines'][-1] == text:
+            elif empty or text and c['lines'][-1] == text:
                 fault('ends without a word')
-            if not ended and len(srv.refused) == refused and (c['field'] == text) == arrived:
+            if text and not ended and len(srv.refused) == refused and (c['field'] == text) == arrived:
                 fault('the message is back in its field, though it got there' if arrived else 'the message is gone')
+            if c['photos'] != c['drawn'] or not ended and c['photos'] != (0 if arrived else photos) or ended and c['photos']:
+                fault('%d photos wait, %d drawn' % (c['photos'], c['drawn']))
             pg.fill('#chat-inp', '')
-            pg.evaluate("AI.unsent = ''; rolloverIfNeeded()")
+            pg.evaluate("AI.unsent = ''; AI.photos = []; renderChatLog(); rolloverIfNeeded()")
             now = pg.evaluate(FOODS)
             if now['day'] != day:
                 day = now['day']

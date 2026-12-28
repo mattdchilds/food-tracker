@@ -31,7 +31,7 @@ solver's Web Worker source inline). No build step, no package.json: edit the HTM
 **Two walls against a script in a name** (the assistant names foods from web pages, and the API key is in localStorage).
 (1) Screens are HTML strings, so every name that lands in one goes through `esc()`: foods, goals, units, tabs, presets, tags. Numbers are drawn
 without it, because `onlyNumbers()` in `applyLibrary` makes them numbers when a library comes in: a new numeric field goes in `NUMBERS`.
-(2) The Content-Security-Policy at the top of the page: no handler in an attribute (`oninput=`: use a listener), no `eval`, and only the servers in `connect-src`.
+(2) The Content-Security-Policy at the top of the page: no handler in an attribute (`oninput=`: use a listener), no `eval`, only the servers in `connect-src`, pictures only from here or as `data:`.
 
 ## Core model
 
@@ -242,9 +242,11 @@ every 15 s. Silent when the PC is away. The PC's file is the backup too, older o
 OpenAI Responses API, key and model in localStorage; `prevId` chains turns. Tools: `web_search`, `add_food`, `update_foods` (tags too, when variety is on). The prompt holds the enabled goals, the
 library without archived foods, and what was eaten.
 
-- `AI.owed`: tool results the server has not had yet (a connection cut halfway). It refuses every message until they come, so they go with the next.
-- A message that never got there goes back into the field (`AI.unsent`), and every ask ends in words, a tool's result or a ⚠ line, a stalled one after `AI_WAIT`.
-  New chat ends one under way at once: what comes back late sees that `AI.ask` is no longer its own.
+- **Photos** (`aiPhoto`, `AI.photos`) are drawn anew at 1,600 px as JPEG: quick to send, and without the place in the file. They are kept nowhere, only in the open chat.
+  The file field needs its `capture`: without it Android 14 offers photos already taken and no camera.
+- `AI.owed`: tool results the server has not had yet (a connection cut halfway). It refuses every message until they come.
+- A message that never got there comes back (`AI.unsent`, its photos too), and every ask ends in words, a tool's result or a ⚠ line, a stalled one after `AI_WAIT`.
+  New chat ends one under way: what comes back late sees that `AI.ask` is not its own.
 - Another key or model in Setup ends the thread (`aiForget`). An answer on its way still does what it asks, but hands on no thread (`AI.thread`).
 - `aiFoods()` gives every food a name of its own ("Chili (temp 2)") for the prompt, the tools and the lookup (`aiFindFood`). Only the whole name changes a food; a part of one goes back as missed, with the names it is in.
 

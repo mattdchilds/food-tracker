@@ -128,7 +128,7 @@ window.__step = async (rnd) => {
   if (app.inert !== up) out.push(up ? 'Tab leaves the dialog' : 'the page stays dead behind a closed dialog');
   const kept = __hist(day) + (S.dayDate < day ? __kcal() : 0);          // ended early twice: the next real day is an earlier date, and takes the food along
   if (S.dayDate !== day && ate + due + old > 0 && Math.abs(kept - ate - due - old) > 1e-6) out.push(`day ${day}: ${ate} eaten, ${due} tapped (${old} before) but the week holds ${kept}`);
-  if (press && !/^(Ask the assistant: (New chat|Send)|Weight: (Log|Save))$/.test(said) && asked === __asked && at === document.activeElement && before === __state() && dom === document.body.innerHTML) out.push('press does nothing: ' + said);
+  if (press && !/^(Ask the assistant: (New chat|Send|Take a photo)|Weight: (Log|Save))$/.test(said) && asked === __asked && at === document.activeElement && before === __state() && dom === document.body.innerHTML) out.push('press does nothing: ' + said);
   return {said, out, where: title0 + (said.endsWith(send && ', ' + send.innerText || '\0') ? ' (sent)' : '')};
 };
 window.__rest = () => new Promise(done => {                                  // the day has come to rest: is it right?

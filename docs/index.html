@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#0b1220">
 <!-- What this page may run and reach: its own script and the solver's worker, OpenAI and the copy on the PC.
      No handler in an attribute (onclick=, oninput=) runs: use a listener. A new address goes in connect-src. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'unsafe-inline'; script-src-attr 'none'; style-src 'unsafe-inline'; worker-src 'self' blob:; connect-src 'self' https://api.openai.com https://desktop.tail595cdb.ts.net:8445; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'unsafe-inline'; script-src-attr 'none'; style-src 'unsafe-inline'; worker-src 'self' blob:; img-src 'self' data:; connect-src 'self' https://api.openai.com https://desktop.tail595cdb.ts.net:8445; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Meal Planner</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
@@ -97,7 +97,17 @@ small{font-size:12px}
 .chat-msg.ai{align-self:flex-start;background:var(--raise)}
 .chat-msg.sys{align-self:center;background:none;color:var(--muted);font-size:13px;padding:0;max-width:100%}
 .chat-msg.tool{align-self:flex-start;background:var(--ok-lt);color:#86efac;font-size:13px;font-weight:600}
+.chat-pic{width:112px;height:112px;object-fit:cover;border-radius:12px;display:block}
+.chat-pics{display:flex;flex-wrap:wrap;gap:8px}
+.chat-pics.sent{align-self:flex-end;justify-content:flex-end;max-width:88%}
+#chat-photos:not(:empty){margin-bottom:8px}
+#chat-photos>*{position:relative;width:64px;height:64px;border-radius:12px}
+#chat-photos>button{padding:0;border:0;background:none;color:#fff;cursor:pointer}
+#chat-photos .chat-pic{width:100%;height:100%}
+#chat-photos .ico{position:absolute;right:4px;top:4px;width:22px;height:22px;padding:4px;border-radius:50%;background:rgba(0,0,0,.7);stroke-width:3}
+#chat-photos>span{border:2px dashed var(--border)}
 .chat-input-row{display:flex;gap:8px}
+.chat-input-row .btn.sq{width:44px;flex-shrink:0}
 .chat-input-row input{flex:1;min-width:0}
 #app{max-width:760px;margin:0 auto;padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 #app button,.chip{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-align:inherit}
@@ -4004,6 +4014,8 @@ const AI = {
   prevId: null, // last response id — chains rounds & turns in the Responses API
   owed: [],     // tool results the server has not had yet: it refuses every message until it gets them
   unsent: '',   // a message that never reached the server: back in the field, to send again
+  photos: [],   // {id,url}: go with the next message, and come back with one that never got there
+  opening: 0,   // photos being made smaller: Send waits for them
   busy: false,
   ask: null,    // the request under way: New chat ends it
   thread: 0,    // counts the threads: an answer to one that was forgotten meanwhile begins nothing
@@ -4117,6 +4129,8 @@ Eaten today:
 ${eaten}
 Exercise burned today: ${S.exCals} cal
 ${healthNote}${sugarNote}
+The user can send photos. A nutrition label or a menu with numbers: read the values off it, converted to one serving, and estimate only what it does not say. A meal: estimate the portion that is on the plate, and add it as one food unless asked otherwise; say in a few words what you took it for and how much. If it is clearly a food of the library, name that one instead of adding it again. If you cannot tell what it is, ask.
+
 You can add new foods with the add_food tool. When the user mentions a food that is not in the library, estimate realistic per-serving values for every goal metric yourself — do not ask for values unless the food is truly ambiguous. You also have web search: use it when the user names a specific brand, restaurant, or menu item (e.g. a fast-food order) so you can use the chain's published nutrition numbers instead of guessing, or when they ask you to look something up. For generic foods, your own estimates are fine — do not search for those. Default to a temporary food (permanent=false, lasts today only) unless the user asks to save it to the library. After a tool call succeeds, confirm briefly with the values you used. Keep answers short and practical.
 
 ${vOn?`Variety tags ("vtags"): each food gets 1–3 lowercase family tags used to track weekly dietary variety — the specific identity family first (two pizza variants share "pizza"; they are zero variety apart), plus a broader nutritional family where meaningful (oatmeal ["oats","grains"]; black beans ["beans","legumes"]; a meal-replacement shake ["shake","protein-supp","grains"]). Reuse tags already in the library where they fit — variety scoring works by overlap. Always include vtags when adding a food. Use update_foods to tag existing foods; if the user asks to "tag my library", tag every UNTAGGED food in one update_foods call.
@@ -4235,17 +4249,33 @@ function aiUpdateFoods(args){
     note:'No food has a name under "similar", so none was changed. If the user clearly meant one of the foods listed there, call again with its exact name; otherwise ask.'}:{})};
 }
 
+// The phone's photo is many times larger than the assistant looks at, and holds the place it was taken:
+// drawn anew at this size it is quick to send, and only a picture. A label can still be read.
+const PHOTO_SIDE=1600;
+let _photos=0;
+async function aiPhoto(file){
+  AI.opening++; renderChatLog();
+  try{
+    const pic=await createImageBitmap(file), k=Math.min(1,PHOTO_SIDE/Math.max(pic.width,pic.height));
+    const c=document.createElement('canvas'), x=c.getContext('2d');
+    c.width=Math.max(1,Math.round(pic.width*k)); c.height=Math.max(1,Math.round(pic.height*k));
+    x.imageSmoothingQuality='high'; x.drawImage(pic,0,0,c.width,c.height); pic.close();
+    AI.photos.push({id:'photo-'+ ++_photos,url:c.toDataURL('image/jpeg',.85)});
+  }catch{ AI.msgs.push({role:'_sys',content:'⚠ That photo cannot be opened.'}); }
+  AI.opening--; renderChatLog();
+}
+
 async function aiSend(text){
-  const mine={role:'user',content:text};
+  const photos=AI.photos, mine={role:'user',content:text,photos};
   AI.msgs.push(mine);
-  AI.busy=true; AI.unsent=''; renderChatLog();
+  AI.busy=true; AI.unsent=''; AI.photos=[]; renderChatLog();
   const ask=AI.ask=new AbortController();
   let arrived=false, said=false, outs=[], late;
   try{
     // Responses API: server threads the conversation via previous_response_id,
     // so each round only sends the new items (user msg, then tool outputs).
     const model=aiModel(), thread=AI.thread; // the model first: it forgets a thread whose model is gone
-    let input=[...AI.owed,{role:'user',content:text}];
+    let input=[...AI.owed,{role:'user',content:[{type:'input_text',text:text||'Add this food.'},...photos.map(p=>({type:'input_image',image_url:p.url}))]}];
     for(let round=0; round<6; round++){
       const body={model,instructions:aiSystemPrompt(),input,tools:aiTools()};
       if(AI.prevId) body.previous_response_id=AI.prevId;
@@ -4291,7 +4321,7 @@ async function aiSend(text){
     if(!said) throw new Error('No answer came back. Ask again.');
   }catch(e){
     if(AI.ask!==ask) return; // New chat was pressed: nothing of this one goes into it
-    if(!arrived){ AI.msgs=AI.msgs.filter(m=>m!==mine); AI.unsent=text; }
+    if(!arrived){ AI.msgs=AI.msgs.filter(m=>m!==mine); AI.unsent=text; AI.photos=[...photos,...AI.photos]; }
     const em=late?.aborted?`No answer in ${AI_WAIT/6e4} minutes.`:e.message==='Failed to fetch'?'No connection.':String(e.message||e);
     const hint=/model/i.test(em)?' — change the model in Setup (see platform.openai.com/docs/models).':'';
     AI.msgs.push({role:'_sys',content:'⚠ '+em+hint});
@@ -4307,12 +4337,14 @@ function renderChatLog(){
     : line('tool', r.searched!==undefined ? `🔍 Searched the web${r.searched?`: “${esc(r.searched)}”`:''}`
       : r.updated!==undefined ? `✓ Updated ${r.updated} food${r.updated===1?'':'s'}${r.missed.length?` — skipped: ${esc(r.missed.join(', '))}`:''}`
       : `✓ Added "${esc(r.added)}" — ${r.cal} cal (${r.permanent?'saved to library':'temporary, today only'})`);
+  const pics=m=>m.photos?.length?`<div class="chat-pics sent">${m.photos.map(p=>`<img class="chat-pic" src="${p.url}" alt="Your photo">`).join('')}</div>`:'';
   const KIND={user:'user',assistant:'ai',_sys:'sys'};
-  el.innerHTML=(AI.msgs.length ? AI.msgs.map(m=>m.role==='tool'?did(m.result):line(KIND[m.role],esc(m.content))).join('')
+  el.innerHTML=(AI.msgs.length ? AI.msgs.map(m=>m.role==='tool'?did(m.result):pics(m)+(m.content?line(KIND[m.role],esc(m.content)):'')).join('')
       : line('sys',`Ask me to add foods — e.g. "add a bowl of chili as a temp food" — and I'll estimate the values. For brand or restaurant items I can search the web for the real nutrition numbers — e.g. "look up a McDonald's Big Mac and add it". Or say "tag my library" to set variety tags on everything.`))
     +(AI.busy ? '<div class="chat-msg ai" style="color:var(--muted)">…</div>' : '');
   el.scrollTop=el.scrollHeight;
-  document.getElementById('chat-send').disabled=AI.busy;
+  document.getElementById('chat-send').disabled=AI.busy||AI.opening>0;
+  draw(document.getElementById('chat-photos'),AI.photos.map(p=>`<button type="button" data-id="${p.id}" aria-label="Remove this photo"><img class="chat-pic" src="${p.url}" alt=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button>`).join('')+'<span></span>'.repeat(AI.opening));
   const inp=document.getElementById('chat-inp');
   if(!inp.value) inp.value=AI.unsent;
 }
@@ -4340,7 +4372,10 @@ function openAIModal(){
   if(!aiKey()){ openAISettingsModal(); return; }
   openModal(`<h2>Ask the assistant</h2>
     <div class="chat-log" id="chat-log"></div>
+    <div class="chat-pics" id="chat-photos"></div>
     <form class="chat-input-row" autocomplete="off">
+      <button type="button" class="btn sq" id="btn-ai-photo" aria-label="Take a photo"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3.5L9 5.5h6L16.5 8H20v11H4z"/><circle cx="12" cy="13" r="3.3"/></svg></button>
+      <input type="file" id="chat-file" accept="image/*" capture="environment" hidden>
       <input type="text" id="chat-inp" placeholder="Add a bowl of chili, just today" aria-label="Your message" autocomplete="off">
       <button type="submit" class="btn pri" id="chat-send">Send</button>
     </form>
@@ -4348,11 +4383,18 @@ function openAIModal(){
     ()=>{
       const inp=document.getElementById('chat-inp');
       const text=inp.value.trim();
-      if(!text||AI.busy) return;
+      if(!text&&!AI.photos.length||AI.busy||AI.opening) return;
       inp.value='';
       aiSend(text);
     });
-  document.getElementById('btn-ai-new').addEventListener('click',()=>{ AI.ask?.abort(); AI.ask=null; AI.busy=false; AI.msgs=[]; AI.unsent=''; aiForget(); renderChatLog(); });
+  document.getElementById('btn-ai-new').addEventListener('click',()=>{ AI.ask?.abort(); AI.ask=null; AI.busy=false; AI.msgs=[]; AI.unsent=''; AI.photos=[]; aiForget(); renderChatLog(); });
+  // 'capture' has the phone open its camera at once: without it Android offers only photos already taken. A PC asks for a file
+  const file=document.getElementById('chat-file');
+  document.getElementById('btn-ai-photo').addEventListener('click',()=>file.click());
+  file.addEventListener('change',()=>{ for(const f of file.files) aiPhoto(f); file.value=''; });
+  document.getElementById('chat-photos').addEventListener('click',ev=>{
+    const b=ev.target.closest('button'); if(b){ AI.photos=AI.photos.filter(p=>p.id!==b.dataset.id); renderChatLog(); }
+  });
   document.getElementById('btn-ai-cfg').addEventListener('click',openAISettingsModal);
   renderChatLog();
   document.getElementById('chat-inp').focus();
