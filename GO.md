@@ -37,6 +37,7 @@ Candidate free-time work, one line each.
 - **"Only track today" does not say that it adds the food.** Seen 2026-12-27 with first-time users: for a soup already eaten, one could not tell what it does, the other took it and stopped the planning for the day with it. Other words: he would see it, a proposal.
 - **A day far over its calories says "all goals met ✓".** Seen 2026-12-27: 2,303 of 1,750, with 14 steps loosened. True by the loosened goals, odd to read: a proposal.
 - **The note "Only tracking" pushes the cards down under the finger.** Seen 2026-12-27: a first-time user's next tap added a wrong food. A place for it that moves nothing: a proposal.
+- **"New foods start at" in a goal also changes old foods without a number.** Read in the code, 2026-12-28: `getMetric` falls back to it for every food that has none of its own. Other words, or old foods left alone: he would see it, a proposal.
 - A chart or line in ⚖ Weight for calories logged per day against the target, from `body.days`: the data is already kept.
 - The estimator ignores today's food until the day finalizes; a weigh-in taken the morning after a big untracked day reads as scale noise. Fine so far, worth a second look once real data exists.
 - **The assistant's first words offer "tag my library" while variety is off**, where it can do nothing (read in the code, 2026-12-25). Show that sentence only when variety is on: he would see a line less, a proposal.
@@ -50,6 +51,11 @@ Candidate free-time work, one line each.
 ## Done and dead ends
 
 Newest first: date, item, what came of it. Older than these: **In short**, below.
+
+- **2026-12-28, free time, bug: a food the assistant gave more than 10 servings a day could not be edited any more** (nor one over 5,000 calories, nor one with a number below 0). Edit food refused to save anything of it, its name too, until that number was changed.
+  Found by filling in every form as a hand would. Now the form allows what the food already has, and the assistant can no longer store a number below 0.
+  Proof: made to happen on v89 with three such foods, saved without trouble on the new one. The rest held: 78 foods, twice (with the parked goals on too), saved unchanged stay the same; each goal through every kind and what it goes by, saved and reopened; groups, activities; new foods with odd numbers.
+  `press-check` watches the food form for it now, and its stand-in assistant gives such numbers. `names-check`, `body-sim`, `solver-check` OK; `press-check` 381, 382 and 383 `--wide`, `plan-check` 171, `days-check` 221, `ai-check` 22 and 23, `pc-copy/check.py` 221, `both-check` 111 clean. `CACHE_VERSION` v90. Not seen on his phone.
 
 - **2026-12-28, Check, simplify: Weight and its chart, the styles** (the two parts no go had tidied). Each of some 900 style values was tried off on four window sizes, over random presses: a dozen lines did nothing or said it twice, and are out.
   In Weight the three copies of "new target, save, draw again" are one (`settle`), and what nothing read or could happen is gone. 4 lines less, so little: both were in good order.

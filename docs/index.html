@@ -3592,7 +3592,8 @@ function openGoalEditModal(id){
 // ── The fields of a food, for Add and Edit ────
 // Only enabled goals get a field — a parked goal's stored value is preserved
 // untouched by extrasFromForm rather than shown and re-entered.
-// A 0 stands behind the field, not in it: 18 typed in front of a real one made 180
+// A 0 stands behind the field, not in it: 18 typed in front of a real one made 180.
+// The assistant may give a food more than a field allows: that stays allowed, or the form could never be saved.
 function foodFields(f){
   const goals=metricGoalsOn();
   const slides=g=>isAvg(g)&&g.threshold<=1&&g.threshold>=0;
@@ -3600,11 +3601,11 @@ function foodFields(f){
   return `${fg('Name',`<input type="text" name="name" value="${esc(f.name||'')}" ${NAMED}>`)}
     <div class="two">
       ${fg('Food group',`<select name="category">${S.categories.map(c=>`<option value="${esc(c.id)}"${c.id===getFoodCategory(f)?' selected':''}>${esc(c.name)}</option>`).join('')}</select>`)}
-      ${fg('Most servings a day',`<input type="number" name="maxServings" value="${f.maxServings||2}" min="1" max="10" step="1" inputmode="numeric">`)}
+      ${fg('Most servings a day',`<input type="number" name="maxServings" value="${f.maxServings||2}" min="1" max="${Math.max(10,f.maxServings||0)}" step="1" inputmode="numeric">`)}
     </div>
     <h3>One serving has</h3>
     <div class="two">
-      ${fg('Calories',`<input type="number" name="cal" value="${f.cal??''}" required min="0" max="5000" placeholder="0" inputmode="numeric">`)}
+      ${fg('Calories',`<input type="number" name="cal" value="${f.cal??''}" required min="0" max="${Math.max(5000,f.cal||0)}" placeholder="0" inputmode="numeric">`)}
       ${goals.filter(g=>!slides(g)).map(g=>fg(`${esc(g.name)}${g.unit?` <small>${esc(g.unit)}</small>`:''}`,`<input type="number" name="ex_${esc(g.id)}" value="${val(g)||''}" min="0" step="any" placeholder="0" inputmode="decimal">`)).join('')}
     </div>
     ${goals.filter(slides).map(g=>fg(`${esc(g.name)} <output>${val(g).toFixed(2)}</output>`,`<input type="range" name="ex_${esc(g.id)}" value="${val(g)}" min="0" max="1" step="0.05">`)).join('')}
@@ -4112,7 +4113,7 @@ function aiExecTool(name,args){
   };
   for(const g of metricGoals()){
     const v=args.extras&&args.extras[g.id];
-    food.extras[g.id]=v!==undefined&&v!==null?+v||0:(g.default??0);
+    food.extras[g.id]=v!==undefined&&v!==null?Math.max(0,+v||0):(g.default??0);
   }
   const vt=Array.isArray(args.vtags)?parseVtags(args.vtags.join(',')):[];
   if(vt.length) food.vtags=vt;
@@ -4143,7 +4144,7 @@ function aiUpdateFoods(args){
     if(it.extras&&typeof it.extras==='object')
       for(const g of metricGoals()){
         const v=it.extras[g.id];
-        if(v!==undefined&&v!==null) ex[g.id]=+v||0;
+        if(v!==undefined&&v!==null) ex[g.id]=Math.max(0,+v||0);
       }
     const hasEx=Object.keys(ex).length>0;
     if(!Object.keys(upd).length&&!hasEx){ missed.push(f.name+' (no recognized fields)'); continue; }

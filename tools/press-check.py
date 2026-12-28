@@ -52,6 +52,7 @@ window.__faults = () => {
   if (document.documentElement.scrollWidth > innerWidth) out.push('page wider than the window');
   const box = document.getElementById('mbox'), open = !document.getElementById('overlay').classList.contains('h');
   if (open && box.scrollWidth > box.clientWidth + 1) out.push('dialog wider than the window: ' + box.querySelector('h2')?.textContent);
+  if (open && box.querySelector('[name=cal]')) for (const e of box.querySelectorAll('form input')) if (e.value && e.value === e.defaultValue && !e.validity.valid) out.push('the food form refuses what the food has: ' + e.name.slice(0, 12) + ' ' + e.value);
   const date = open && document.getElementById('wt-date'); if (date && date.max !== todayStr()) out.push('Weight is open for ' + date.max + ', today is ' + todayStr());
   const keep = {goals: S.goals, overrides: S.overrides, custom: S.custom, exPresets: S.exercisePresets, categories: S.categories, sort: S.sort, body: S.body};
   const flat = gs => JSON.stringify(mergeGoals(gs).map(g => Object.entries(g).sort()));   // opening gives a goal its unused defaults back
@@ -154,8 +155,8 @@ def assistant(rng):
         done = any(i.get('type') == 'function_call_output' for i in body.get('input', []))
         names = re.findall(r'^- (.+?): \d+ cal,', body.get('instructions', ''), re.M) or ['Chili']
         call = rng.choice([
-            ('add_food', {'name': rng.choice(['Chili', 'Taco <b>', names[0]]), 'cal': rng.choice([250, 611.4]), 'extras': {'pro': 12.5}, 'permanent': rng.random() < .4}),
-            ('update_foods', {'updates': [{'food': rng.choice(names), 'cal': 320, 'extras': {'pro': 9, 'health': .5}}, {'food': 'No such food', 'cal': 3}]}),
+            ('add_food', {'name': rng.choice(['Chili', 'Taco <b>', names[0]]), 'cal': rng.choice([250, 611.4]), 'extras': {'pro': 12.5, 'sugar': rng.choice([4, -3])}, 'maxServings': rng.choice([2, 12]), 'permanent': rng.random() < .4}),
+            ('update_foods', {'updates': [{'food': rng.choice(names), 'cal': rng.choice([320, 5200]), 'extras': {'pro': 9, 'health': .5}}, {'food': 'No such food', 'cal': 3}]}),
             ('add_food', {'name': '', 'cal': 'x', 'extras': None})])
         out = [{'type': 'message', 'content': [{'type': 'output_text', 'text': 'Done.'}]}] if done else \
               [{'type': 'function_call', 'name': call[0], 'call_id': 'c1', 'arguments': json.dumps(call[1])}]
