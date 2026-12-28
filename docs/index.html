@@ -4064,12 +4064,11 @@ function aiFoods(){
     return {f,name};
   });
 }
-// The food of that name, or the only one with it as a part of its name; never a guess between two.
+// The food of that name and no other: the chat may still speak of a Coffee archived or gone since, and that
+// is not the Iced coffee. The names it is a part of go back with the answer, for the assistant to choose from.
 function aiFindFood(name){
   const nm=String(name||'').trim().toLowerCase(), list=aiFoods();
-  if(!nm) return null;
-  const hit=list.find(x=>x.name.toLowerCase()===nm), part=list.filter(x=>x.name.toLowerCase().includes(nm));
-  return hit?hit.f:part.length===1?part[0].f:null;
+  return {f:list.find(x=>x.name.toLowerCase()===nm)?.f, near:nm?list.filter(x=>x.name.toLowerCase().includes(nm)).map(x=>x.name):[]};
 }
 
 function aiSystemPrompt(){
@@ -4207,10 +4206,10 @@ function aiExecTool(name,args){
 function aiUpdateFoods(args){
   const items=Array.isArray(args.updates)?args.updates:[];
   if(!items.length) return {ok:false,error:'updates array is empty'};
-  let updated=0; const missed=[];
+  let updated=0; const missed=[], similar={};
   for(const it of items){
-    const f=aiFindFood(it?.food);
-    if(!f){ missed.push(it?.food||'(blank)'); continue; }
+    const {f,near}=aiFindFood(it?.food);
+    if(!f){ missed.push(it?.food||'(blank)'); if(near.length) similar[it.food]=near; continue; }
     const upd={};
     if(it.cal!==undefined&&it.cal!==null) upd.cal=Math.max(0,Math.round(+it.cal||0));
     if(it.maxServings!==undefined&&it.maxServings!==null) upd.maxServings=Math.max(1,parseInt(it.maxServings)||f.maxServings||2);
@@ -4230,7 +4229,8 @@ function aiUpdateFoods(args){
     updated++;
   }
   saveState(); render();
-  return {ok:true,updated,missed};
+  return {ok:true,updated,missed,...(Object.keys(similar).length?{similar,
+    note:'No food has a name under "similar", so none was changed. If the user clearly meant one of the foods listed there, call again with its exact name; otherwise ask.'}:{})};
 }
 
 async function aiSend(text){

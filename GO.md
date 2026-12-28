@@ -29,7 +29,7 @@ Candidate free-time work, one line each.
 - **After more than a year without a weigh-in, the next one starts the weight estimate over.** By the rule, 2026-12-28: the year counts back from the last weigh-in, so a new one after such a gap stands alone and the burn is the formula's again. Cannot happen before 2028.
 - **A last tap may reach the PC only later, once the data grows.** Measured 2026-12-27: with a made-up year of weigh-ins and days a save is 55 KB. Above 60 (`syncPc`, `keepalive`) the browser may drop one still on its way when the app closes, and it goes at the next opening.
   Nothing is lost. Sending only what changed, or the past days in fewer letters, would keep it small; the server has to follow. Not before he is near it (31 KB on 2026-12-25, before the past days were in it).
-- **The assistant may change a food whose name only contains what it said.** Read in the code, 2026-12-27: asked for "Coffee" with only "Iced coffee" in the list, `aiFindFood` takes that one, and the chat says "Updated 1 food" without its name. The name in that line: he would see it, a proposal.
+- **The assistant does not say which foods it changed.** Read in the code, 2026-12-28: the chat says "Updated 1 food", without its name. The name in that line: he would see it, a proposal.
 - **Saving a food that was deleted elsewhere meanwhile says nothing.** Read in the code, 2026-12-27: what was typed is lost without a word (`patchFood` finds no food). A word, or the food back: he would see it, a proposal.
 - **The app does not say when the PC stops keeping its copy.** Seen 2026-12-26: off for six hours, and only the line in Library and backup would have shown it. A notice after, say, three days without a copy: he would see it, a proposal.
 - **Import replaces all foods and goals without asking first.** Read in the code, 2026-12-25: a wrong pick (an old export) takes the place of what is there, with no way back in the app. A question first, or Undo: he would see it, a proposal.
@@ -55,6 +55,14 @@ Candidate free-time work, one line each.
 ## Done and dead ends
 
 Newest first: date, item, what came of it. Older than these: **In short**, below.
+
+- **2026-12-28, free time, bug: the assistant changed a food that was not meant** (off the Menu). A name it gave that no food has was taken for the only food it is a part of.
+  So with Coffee archived, "Coffee" wrote its numbers over Iced coffee; after midnight, yesterday's temporary Chili over Chili con carne. The chat said "Updated 1 food", nothing more.
+  Now only the whole name changes a food. The names it is a part of go back to the assistant, to choose from or to ask; the chat says "skipped: Coffee".
+  Proof: both cases played in a hidden browser, v101 wrong, v102 right. `ai-check` sends parts of names now: 37 and 38 find it on v101, clean on v102. `CACHE_VERSION` v102.
+  The rest once, clean: `press-check` 501 and 502 `--wide`, `plan-check` 531, `days-check` 331, `file-check`, `pc-copy/check.py` 331, `both-check` 221, `names-check`, `body-sim`, `solver-check`.
+  `open-check` timed out on 2 of 26 beside two other checks on a full PC (CPU 90%), all 26 right when run alone: run it by itself.
+  Not covered: the real assistant (a stand-in here), so whether it then picks the right name or asks.
 
 - **2026-12-28, Check, speed: what changed since yesterday's (v76): taps, dialogs, opening.** Measured in a hidden browser with his foods and a made-up year, slowed 4 times, the old build beside the new.
   Taps, exercise, sorting: as quick as then. **One thing had become slower, mended: every dialog.** Since the keys on the PC, opening one switched the whole page behind it off (`inert`) and closing switched it on, which styled every card anew.
@@ -121,16 +129,9 @@ Newest first: date, item, what came of it. Older than these: **In short**, below
   `names-check`, `body-sim`, `solver-check` OK; `press-check` 411 and 412 `--wide`, `plan-check` 201, `days-check` 251, `ai-check` 26, `pc-copy/check.py` 251, `both-check` 141 clean. `CACHE_VERSION` v93.
   Not covered: a file on his disk with two real browsers (the other one was a stand-in that writes the file). Weigh-ins and past days are still not joined through the file: that is what sharing is for.
 
-- **2026-12-28, Check, design: the screens never looked at** (forms, Goals, Library, groups, activities, the assistant's Setup, Compare). Each opened at 412, 360 and 1600 px, with a long name, with nothing in it, and seven of them as low as with the keyboard up.
-  In good order: nothing cut off or sticking out, no field under the buttons. **One fault: a tap just under the ⋯ of a food card ate the food**, as the ⋯ took a finger over 29 px only. Some 90 other buttons were 32 to 40 high.
-  Now all but the list of orders take a press over 44 px, on a touch screen only, and look the same. A quick second press beside a small button counts as one at the same place. The last labels of 11 px in the dialogs are 12.
-  Proof: real touches in a hidden phone-size Chrome, 5 px under the ⋯: v91 ate the food, v92 opens its page, pressed twice too. Pictures of 16 screens, old and new: 13 the same to the pixel, 3 differ by the larger labels.
-  All eleven checks once, clean: `press-check` 401 and 402 `--wide`, `plan-check` 191, `days-check` 241, `ai-check` 25, `pc-copy/check.py` 241, `both-check` 131. `CACHE_VERSION` v92.
-  Not covered: his phone (Chrome there helps a finger that just misses, so it may have gone wrong less often), and the look of a long chat: my made-up one was drawn without its words.
-
 ## In short
 
-What the entries before those say that still counts. The whole story: `git show 073bc19:GO.md`. The quick second press and the day counted twice (v85): `git show ed0d279:GO.md`; old once more after an update (v86): `git show b390124:GO.md`; no copy from the phone since Dec 25, neither the PC's fault nor the app's (v87): `git show 779b5e5:GO.md`; the year of the weight estimate (v88): `git show ef845e8:GO.md`; Weight and the styles tidied (v89): `git show 4132b02:GO.md`; the food form that refused what the assistant had given (v90): `git show b02a892:GO.md`; an import that wiped what another window had saved (v91): `git show 49d77ce:GO.md`. How things work is in `CLAUDE.md`.
+What the entries before those say that still counts. The whole story: `git show 073bc19:GO.md`. The quick second press and the day counted twice (v85): `git show ed0d279:GO.md`; old once more after an update (v86): `git show b390124:GO.md`; no copy from the phone since Dec 25, neither the PC's fault nor the app's (v87): `git show 779b5e5:GO.md`; the year of the weight estimate (v88): `git show ef845e8:GO.md`; Weight and the styles tidied (v89): `git show 4132b02:GO.md`; the food form that refused what the assistant had given (v90): `git show b02a892:GO.md`; an import that wiped what another window had saved (v91): `git show 49d77ce:GO.md`; the screens never looked at and the press under the ⋯ (v92): `git show 7b6580f:GO.md`. How things work is in `CLAUDE.md`.
 
 **What Matthew settled**
 - The look: one page (4f30); cards and table on the PC "as different screens" (c1a4); the shorter menu, exercise first, last tapped first, "Add to today" (15a5, c36d).

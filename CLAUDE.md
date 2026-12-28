@@ -246,7 +246,7 @@ library without archived foods, and what was eaten.
 - A message that never got there goes back into the field (`AI.unsent`), and every ask ends in words, a tool's result or a ⚠ line, a stalled one after `AI_WAIT`.
   New chat ends one under way at once: what comes back late sees that `AI.ask` is no longer its own.
 - Another key or model in Setup ends the thread (`aiForget`). An answer on its way still does what it asks, but hands on no thread (`AI.thread`).
-- `aiFoods()` gives every food a name of its own ("Chili (temp 2)") for the prompt, the tools and the lookup (`aiFindFood`). A name that fits two foods changes neither and goes back as missed.
+- `aiFoods()` gives every food a name of its own ("Chili (temp 2)") for the prompt, the tools and the lookup (`aiFindFood`). Only the whole name changes a food; a part of one goes back as missed, with the names it is in.
 
 ## Testing
 

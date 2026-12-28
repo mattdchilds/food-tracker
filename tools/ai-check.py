@@ -124,6 +124,9 @@ def main():
                     list_ = [{'food': n, 'cal': c, 'extras': {'pro': x}} for n, c, x in ups]
                     if rng.random() < .3:                                   # something that is no change, among them
                         list_.insert(rng.randrange(len(list_) + 1), rng.choice([None, {}, 'Bagel', {'food': 'No such food', 'cal': 5}, {'food': names()[0]}]))
+                    part = rng.choice(names())[:-1]                         # a part of a name is no name: that food stays as it is
+                    if rng.random() < .5 and part.strip().lower() not in {n.lower() for n in names()}:
+                        list_.append({'food': part, 'cal': 5})
                     calls.append(('update_foods', {'updates': list_}))
                     todo += [(n, c, x, None) for n, c, x in ups]
             return calls, todo
