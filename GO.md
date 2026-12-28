@@ -29,6 +29,7 @@ What waits on your eyes or a decision. Delete an entry once answered.
 
 Candidate free-time work, one line each.
 
+- **Goals left open can switch the wrong goal after a change elsewhere.** Read in the code, 2026-12-27: its rows go by place in the list, and a goal added or deleted on the other device moves them (`data-tog-g`, `data-edit-g`). Go by id. Make it happen first.
 - **The app does not say when the PC stops keeping its copy.** Seen 2026-12-26: off for six hours, and only the line in Library and backup would have shown it. A notice after, say, three days without a copy: he would see it, a proposal.
 - **Import replaces all foods and goals without asking first.** Read in the code, 2026-12-25: a wrong pick (an old export) takes the place of what is there, with no way back in the app. A question first, or Undo: he would see it, a proposal.
 - **The foods that still fit are scattered down the page.** Seen 2026-12-25 with three foods eaten: 6 of 33 fit, over three and a half screens. A sort "Fits first" would gather them, but must not move cards under his finger after each tap: a proposal.
@@ -52,6 +53,13 @@ Candidate free-time work, one line each.
 ## Done and dead ends
 
 Newest first: date, item, what came of it.
+
+- **2026-12-27, Check, bugs: the day shared by phone and PC.** Read through, and two faults made to happen on the version before (`pc-copy/check.py`, new cases), both mended.
+  (1) A save the phone had given up on (slow line, app closed right after a tap) could still reach the PC after the phone had sent it anew under another name: that food then counted twice. It goes again under the same name now, and the PC takes one.
+  (2) A browser without room for the common copy stopped sharing and said "Not saved", though all was saved. The window remembers that copy now and shares on; only after closing the app does the larger number count, for that one round.
+  Proof: seed 21 was 5 wrong before; seeds 21 to 24 are clean, with 36 or so late saves in each of the two runs looked at, and a device whose clock was a month ahead. `names-check`, `body-sim`, `solver-check` OK; `press-check` seeds 211 and 212,
+  `plan-check` seed 31, `days-check` seeds 71 and 72 clean, after `days-check` 72 stopped on itself (it had put away every food; it keeps three now). `CACHE_VERSION` v72.
+  Not seen: his phone sending. Nothing had come to the PC since the copy of Dec 25 when this was written. Read, not tried: a goal deleted on one device while Goals is open on the other (Menu).
 
 - **2026-12-27, the shared day released (to-do c1a4, first step).** The PC crashed at 18:41, before the go below could commit; its files were whole. The restart had started the copy server on the new code, which refuses what the old app sends (400),
   so until this push the phone's copy was not taken. Read through and tested anew, app unchanged: `names-check`, `body-sim`, `solver-check` OK, `press-check` seeds 201 and 202, `plan-check` seed 21 clean.

@@ -409,8 +409,9 @@ edit instead of dropping it. A slider stops at every .05, so it counts only once
   - The server takes a save only on top of the newest `rev`; else the app gets the other's copy and `joinDocs(base, mine, theirs)` puts both
     together. `base`, the last common copy, is in `lk('sync')`. One side changed: taken. Both: field by field, the later change; servings and
     exercise **add up**, so the base must be right or food counts twice. That is why a save on its way is kept (`sent`) and the server names the
-    last one it took of each device (`acks`): an app closed right after a tap never hears the answer. No room for the base: none is kept
-    (`keepSync`), and without one the larger number counts.
+    last one it took of each device (`acks`): an app closed right after a tap never hears the answer. One not answered may still land later, so it goes
+    again unchanged, under the same `id`; a new `id` for it would count its food twice. No room for the base: the window remembers it (`_sync`) and leaves a name in
+    `lk('sync')`, so another window's save makes it void; read it through `syncKept()`. Without a base the larger number counts.
   - Copies are compared as seen from the same day (`asOf`), the later of the two. What a device works out by itself at a new day (`SETTLED`, frozen
     calories, scores) is no change (`changedSince`), so a PC left on cannot end the day of a phone still on yesterday's; End the day does.
     A new field that is worked out and not entered belongs in that list, or idle devices send for nothing.

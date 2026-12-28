@@ -274,7 +274,7 @@ def main():
                 pg.evaluate("([id, cal]) => { S.temp.push({id, name: 'Soup', cal, category: S.categories[0].id, extras: {}}); dayChanged(); ACT.add(id); }", [f, books.cal[f]])
                 add(books.plate, {f: 1})
                 did('a temporary food')
-            elif r < .95:                                        # put away: gone from today, not from the days before
+            elif r < .95 and len(ids) > 3:  # put away: gone from today, not from the days before
                 f = rng.choice(ids)
                 pg.evaluate("id => { archiveFood(id); dayChanged(); }", f)
                 books.plate.pop(f, None)

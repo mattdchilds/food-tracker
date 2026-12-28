@@ -42,13 +42,59 @@ SETTLE = """async () => { for (let i = 0; i < 2; i++) { _pcFailed = 0; await sen
 ALL = """() => { const {at, ...d} = shareDoc(), order = o => Array.isArray(o) ? o.map(order) : o && typeof o === 'object'
   ? Object.fromEntries(Object.keys(o).sort().map(k => [k, order(o[k])])) : o; return order(JSON.parse(JSON.stringify(d))); }"""
 wrong = 0
-met = {'taken': 0, 'another was first': 0, 'unheard': 0}
+met = {'taken': 0, 'another was first': 0, 'unheard': 0, 'late': 0}
 
 
 def same(what, is_, should=True):
     global wrong
     wrong += is_ != should
     print(('ok     ' if is_ == should else 'WRONG  ') + what + ('' if is_ == should else '\n       is     %.300s\n       should %.300s' % (is_, should)))
+
+
+def slow_and_full(phone, back):
+    """A save that lands only after the phone gave up on it, and a browser without room for the common copy."""
+    net, tap = {'is': 'on'}, "id => { forceAddServing(id); }"
+    p, q = phone(net), back('two that share a day', None)
+    p.on('dialog', lambda d: d.accept())
+    p.evaluate('() => setPcCopy(true)')
+    ate = "() => ['c1', 'c2', 'c3'].map(servingsOf)"
+    was = p.evaluate(ate)
+    net['is'] = 'late'
+    p.evaluate(tap, 'c1')
+    p.evaluate(SETTLE)
+    net['is'] = 'on'
+    for pg in (p, q, p):
+        pg.evaluate(SETTLE)
+    same('a save that arrives late: that food counts once', [p.evaluate(ate), q.evaluate(ate)], [[was[0] + 1, was[1], was[2]]] * 2)
+
+    p.evaluate("""() => { const put = n => { try { localStorage.setItem('other-app', 'x'.repeat(n)); return true; } catch { return false; } };
+      let has = 0; for (let step = 4 << 20; step > 100; step >>= 1) if (put(has + step)) has += step;
+      put(has - JSON.stringify(shareDoc()).length / 2); }""")
+    p.evaluate(tap, 'c2')
+    q.evaluate(tap, 'c3')
+    for pg in (p, q, p, q):
+        pg.evaluate(SETTLE)
+    want = [was[0] + 1, was[1] + 1, was[2] + 1]
+    same('no room for the common copy: it shares all the same', [p.evaluate(ate), q.evaluate(ate)], [want] * 2)
+    p.evaluate("() => render()")
+    same('  and does not say that nothing is saved', 'Not saved' in p.evaluate("() => document.getElementById('notices').textContent"), False)
+    p.evaluate("() => removeServing('c2')")
+    for pg in (p, q):
+        pg.evaluate(SETTLE)
+    p.reload()
+    p.evaluate(tap, 'c3')
+    for pg in (p, q):
+        pg.evaluate(SETTLE)
+    want = [was[0] + 1, was[1], was[2] + 2]
+    same('  taken off, closed, opened, tapped', [p.evaluate(ate), q.evaluate(ate)], [want] * 2)
+
+    p.evaluate("() => { localStorage.removeItem('other-app'); daysOn(30); rolloverIfNeeded(); forceAddServing('c1'); }")
+    p.evaluate(SETTLE)                                            # refused: its clock is a month ahead
+    p.evaluate("() => { daysOn(0); rolloverIfNeeded(); forceAddServing('c2'); }")
+    for pg in (p, q):
+        pg.evaluate(SETTLE)
+    same('a clock put right again: it shares', [q.evaluate("() => servingsOf('c2')"), q.evaluate(ate)], [p.evaluate("() => servingsOf('c2')"), p.evaluate(ate)])
+    same('  and nothing is left waiting', 'Newer changes' in p.evaluate('() => pcCopyLine()'), False)
 
 
 def together(phone, up, down, data):
@@ -108,7 +154,7 @@ def together(phone, up, down, data):
             for k, other in enumerate(dev):
                 other.evaluate("n => { daysOn(n); }", days)
         elif do < .92:
-            nets[i]['is'] = rnd.choice(['on', 'on', 'off', 'deaf'])
+            nets[i]['is'] = rnd.choice(['on', 'on', 'off', 'deaf', 'late'])
         elif do < .95:
             pg.evaluate("() => { sendPcCopy(); }")                # closed in the middle of it
             pg.reload()
@@ -176,18 +222,22 @@ def main():
             srv.shutdown()
             srv.server_close()
 
+        def post(body, method='POST'):
+            ask = urllib.request.Request('http://127.0.0.1:%d/copy' % port, body, {'Origin': serve.ORIGIN}, method=method)
+            try:
+                with urllib.request.urlopen(ask, timeout=10) as a:
+                    return a.status, a.read()
+            except urllib.error.HTTPError as e:
+                return e.code, e.read()
+
         def hand(r):
             q = r.request
             if q.url == PAGE:
                 return r.fulfill(body=html, content_type='text/html; charset=utf-8')
             if ':8445/copy' not in q.url:
                 return r.abort()
-            ask = urllib.request.Request('http://127.0.0.1:%d/copy' % port, q.post_data_buffer, {'Origin': serve.ORIGIN}, method=q.method)
             try:
-                with urllib.request.urlopen(ask, timeout=10) as a:
-                    code, body = a.status, a.read()
-            except urllib.error.HTTPError as e:
-                code, body = e.code, e.read()
+                code, body = post(q.post_data_buffer, q.method)
             except OSError:
                 return r.abort()
             if q.method == 'POST' and code == 200:
@@ -197,7 +247,8 @@ def main():
         browser = p.chromium.launch()
 
         def phone(net=None):
-            """net: {'is': 'on', 'off' or 'deaf'}; deaf: what is sent arrives, the answer does not"""
+            """net: {'is': 'on', 'off', 'deaf' or 'late'}; deaf: what is sent arrives, the answer does not;
+            late: neither, until the next save that gets through, just before it"""
             c = browser.new_context(viewport={'width': 412, 'height': 840}, service_workers='block')
             c.add_init_script('window.Worker = class { postMessage() {} terminate() {} };')      # no planner
             c.add_init_script('{ const every = setInterval; window.setInterval = (f, ms) => ms === 15000 ? 0 : every(f, ms); }')  # it looks when the check says so
@@ -217,6 +268,13 @@ def main():
                             r.abort()
                         abort = staticmethod(r.abort)
                     return hand(Lost)
+                if net and ':8445/copy' in r.request.url and r.request.method == 'POST':
+                    if mode == 'late':
+                        net.setdefault('held', []).append(r.request.post_data_buffer)
+                        return r.abort()
+                    for body in net.pop('held', []):
+                        met['late'] += 1
+                        post(body)
                 hand(r)
             c.route('**/*', through)
             pg = c.new_page()
@@ -242,7 +300,7 @@ def main():
         def back(what, foods=12):
             pg = phone()
             said = pg.evaluate('() => setPcCopy(true)')
-            same(what, [said[:12], pg.evaluate('() => S.custom.length')], ['Brought back', foods])
+            same(what, [said[:12], pg.evaluate('() => S.custom.length')], ['Brought back', foods or a.evaluate('() => S.custom.length')])
             return pg
 
         def cal(n):
@@ -310,6 +368,7 @@ def main():
         serve.os.replace = real
         same('cut off in the middle of a save: no copy in place', os.path.exists(kept), False)
         back('  and still a wiped phone gets its foods back')
+        slow_and_full(phone, back)
         together(phone, up, down, data)
         print('%d wrong' % wrong)
         sys.stdout.flush()

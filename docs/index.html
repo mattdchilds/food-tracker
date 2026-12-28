@@ -1147,12 +1147,14 @@ async function writeLibraryFile(){
 // {rev, doc, sent}; `sent` is a save on its way. An app that is closed never hears
 // whether it arrived: the PC names the last save it took of each device (`acks`), and
 // that copy is then the common one. Without it that food would be counted twice.
+// One without an answer may also still be on its way, so it is sent again as it was,
+// under its own name: whichever of the two arrives first, the PC takes only that one.
 const PC_COPY_URL='https://desktop.tail595cdb.ts.net:8445/copy';
 let _pcTimer=null, _pcBusy=false, _pcAgain=false, _pcFailed=0;
 function pcCopyOn(){ return LS.get(lk('pcCopy'),false)===true; }
 async function pcFetch(opts, ms, query=''){
   const r=await fetch(PC_COPY_URL+query,{...opts, signal:AbortSignal.timeout(ms)}), j=await r.json();
-  if(!j.ok) throw new Error(j.error||'refused');
+  if(!j.ok) throw Object.assign(new Error(j.error||'refused'),{status:r.status});
   if(j.lib){ if(!isLibrary(j.lib)) throw new Error(NOT_A_LIBRARY); onlyNumbers(j.lib); }
   return j;
 }
@@ -1182,16 +1184,18 @@ function shareDoc(){ return {...libraryData(), day:{...dayState(), date:S.dayDat
 function upToDate(){ if(rolloverIfNeeded()) render(); if(_unsaved.size) throw new Error('not saved'); return shareDoc(); }
 async function syncPc(){
   for(let turn=0; turn<5; turn++){
-    let mine=upToDate(), kept=LS.get(lk('sync'),null), got;
-    if(kept&&!kept.sent&&changedSince(kept.doc,mine)){
+    let mine=upToDate(), kept=syncKept(), got;
+    if(kept&&(kept.sent||changedSince(kept.doc,mine))){
       let me=LS.get(lk('syncId'),''); if(!me) LS.set(lk('syncId'), me=Date.now()+'-'+Math.random());
-      const id=Date.now()+'-'+Math.random(), body=JSON.stringify({rev:kept.rev, by:me, id, lib:mine});
-      if(!LS.set(lk('sync'),{...kept, sent:{id,doc:mine}})) return;
+      const {rev,doc}=kept, sent=kept.sent||{id:Date.now()+'-'+Math.random(), doc:mine};
+      if(!kept.sent&&!keepSync(rev,doc,sent)) return;
+      const body=JSON.stringify({rev, by:me, id:sent.id, lib:sent.doc});
       // keepalive lets it finish after the app is closed; browsers cap that at 64 KB
-      got=await pcFetch({method:'POST', headers:{'Content-Type':'application/json'}, body, keepalive:new Blob([body]).size<60000}, 15000);
+      try{ got=await pcFetch({method:'POST', headers:{'Content-Type':'application/json'}, body, keepalive:new Blob([body]).size<60000}, 15000); }
+      catch(e){ if(e.status===400) keepSync(rev,doc); throw e; } // never taken, however often it goes: the next one is made anew
     } else got=await pcFetch({}, 15000, kept?'?have='+kept.rev:'');
     if(!pcCopyOn()) return;
-    mine=upToDate(); kept=LS.get(lk('sync'),null);
+    mine=upToDate(); kept=syncKept();
     LS.set(lk('pcCopyAt'), got.saved);
     const sent=kept?.sent, arrived=sent&&(got.taken||got.acks?.[LS.get(lk('syncId'),'')]===sent.id), base=arrived?sent.doc:kept?.doc;
     if(got.taken||(kept&&got.rev===kept.rev)){
@@ -1203,7 +1207,18 @@ async function syncPc(){
     else takeDoc(joinDocs(base, mine, got.lib), mine, got);
   }
 }
-function keepSync(rev, doc){ if(!LS.set(lk('sync'),{rev,doc})){ LS.del(lk('sync')); _unsaved.delete(lk('sync')); } }
+// No room for it in the browser: this window remembers it and leaves only its name there, because
+// once another window has shared something since, what this one remembers is the common copy no more
+let _sync=null;
+function syncKept(){ const k=LS.get(lk('sync'),null); return !k?.name ? k : _sync?.name===k.name ? _sync : null; }
+function keepSync(rev, doc, sent){
+  _sync=null;
+  if(LS.set(lk('sync'),{rev,doc,sent})) return true;
+  LS.del(lk('sync'));
+  const name=Date.now()+'-'+Math.random(), ok=LS.set(lk('sync'),{name});
+  if(ok) _sync={name,rev,doc,sent};
+  _unsaved.delete(lk('sync')); return ok;
+}
 
 function same(a,b){
   if(a===b) return true;
@@ -1327,7 +1342,7 @@ async function setPcCopy(on){
       : 'The PC did not answer, so this is still off. Is it on, is Tailscale on here, and has setup been run on the PC?';
   }
   const at=()=>new Date(got.saved).toLocaleString([],{dateStyle:'medium',timeStyle:'short'});
-  const take=got.lib&&!LS.get(lk('sync'),null), own=haveLocalLibrary();
+  const take=got.lib&&!syncKept(), own=haveLocalLibrary();
   if(take&&own&&!confirm(`Your PC has your foods and days, last saved ${at()}. Use those here? They replace what is in this browser.`)) return 'Still off. Nothing here changed.';
   if(take){
     // An empty browser may have a weigh-in or a day of its own by now: those are added
@@ -1340,7 +1355,7 @@ async function setPcCopy(on){
   return take ? `Brought back the copy from ${at()}.` : '';
 }
 function pcCopyLine(){
-  const at=LS.get(lk('pcCopyAt'),0), kept=LS.get(lk('sync'),null);
+  const at=LS.get(lk('pcCopyAt'),0), kept=syncKept();
   if(!pcCopyOn()) return 'Foods, goals, weigh-ins and days, over Tailscale.';
   return (at ? `Last shared ${new Date(at).toLocaleString([],{dateStyle:'medium',timeStyle:'short'})}.` : 'Nothing shared yet.')
     + (kept&&!changedSince(kept.doc,shareDoc()) ? '' : ' Newer changes go as soon as the PC answers.');
