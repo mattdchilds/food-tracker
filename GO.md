@@ -33,6 +33,8 @@ What waits on your eyes or a decision. Delete an entry once answered.
 
 Candidate free-time work, one line each.
 
+- **A tap is lost when the app is closed for good right after it.** Read in the code, 2026-12-27: while the planner checks (a moment, longer for the day's first food) the tap is only in memory (`_waiting`). Put away and opened again is fine; swiped away or stopped by the phone is not. It would have to be saved with the day, and not shared as eaten.
+
 - **A last tap may reach the PC only later, once the data grows.** Measured 2026-12-27: with a made-up year of weigh-ins and days a save is 55 KB. Above 60 (`syncPc`, `keepalive`) the browser may drop one still on its way when the app closes, and it goes at the next opening.
   Nothing is lost. Sending only what changed, or the past days in fewer letters, would keep it small; the server has to follow. Not before he is near it (31 KB on 2026-12-25, before the past days were in it).
 - **The assistant may change a food whose name only contains what it said.** Read in the code, 2026-12-27: asked for "Coffee" with only "Iced coffee" in the list, `aiFindFood` takes that one, and the chat says "Updated 1 food" without its name. The name in that line: he would see it, a proposal.
@@ -62,6 +64,14 @@ Candidate free-time work, one line each.
 ## Done and dead ends
 
 Newest first: date, item, what came of it.
+
+- **2026-12-27, free time: phone and PC on one day with the planner at work on both; and a tap that got lost when the day ended, mended.** Sharing was only ever tried at random without the planner. New: `python tools/pc-copy/both-check.py SEED`, a phone and a wide window
+  that tap, loosen, skip, change foods and goals, stop planning, end days, lose answers and close. They agree: the same cards, +N and steps, always the fewest, every tap once, no save at rest (seeds 1 to 3, 11 to 13, 21 to 23, 31, 32).
+  **Mended, a fault:** a food tapped while the planner was still checking waits in a list, and a day that ended meanwhile (End the day from the menu, or a phone locked right after the tap and opened the next morning) threw that list away: on no day, without a word. It counts on the day it was tapped now.
+  Not what a dialog still asks about, nor a food deleted, put away or skipped since. Unasked, so a food that did not fit can be on that day: it was tapped, and the day is over.
+  Proof: real presses on the version before, a planner slowed to 0.7 s: two foods tapped, none on any day; now both. The same with the day ended on the other device, in `pc-copy/check.py`.
+  Two checks were wrong: `press-check` expected such taps to be lost (seeds 281 and 282 met two); `days-check` seed 131, the same on the version before, judged a past day by today's calories of its foods, not by those frozen.
+  `names-check`, `body-sim`, `solver-check` OK; `press-check` 281 and 282, `plan-check` 91, `days-check` 131 and 132, `ai-check` 9 and 10, `pc-copy/check.py` 71 and 72 clean. `CACHE_VERSION` v78. Not seen on his phone.
 
 - **2026-12-27, Check, stranger: the main page, the food form, loosening, To buy, Skip tracking, Weight** (first time here; made-up foods and days, 412 x 840). Three who knew nothing: one Claude said what it saw, another Claude and Codex did the same five errands (a dish and a soup eaten, a burrito tonight, the last Huel, a day not tracked, a weigh-in). Both did all five.
   **Mended, a fault: 18 could become 180.** A new food's boxes held a real 0; a tap in the left 14 pixels put the cursor before it, 18 typed there was saved as 180, elsewhere as "018". The 0 stands behind the field now, as at Calories; the same for a new activity's calories and a goal's "New foods start at".

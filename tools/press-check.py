@@ -73,6 +73,7 @@ window.__step = async (rnd) => {
   const over = document.getElementById('overlay'), open = !over.classList.contains('h');
   const before = __state(), day = S.dayDate, ate = __kcal(), asked = __asked, at = document.activeElement, old = __hist(day);
   const title0 = open ? document.querySelector('#mbox h2')?.textContent.slice(0, 22) || '?' : 'main page';
+  const due = _waiting.reduce((n, id) => { const f = getFoodById(id); return n + (f && !f.archived && !isExcluded(id) && id !== _asking ? f.cal : 0); }, 0);   // tapped, the planner still at it: counts if the day ends now
   const early = []; let said, press = false, dom = document.body.innerHTML;
   if (rnd() < (open ? .02 : .04)) {                                      // time goes by, also with a dialog open
     const h = pick([5, 24, 24, 24, 72]); localStorage.setItem('__off', +(localStorage.getItem('__off') || 0) + h * 36e5);
@@ -106,7 +107,7 @@ window.__step = async (rnd) => {
   await wait(); await wait(); await wait();
   const out = [...early, ...__faults()];
   const kept = __hist(day) + (S.dayDate < day ? __kcal() : 0);          // ended early twice: the next real day is an earlier date, and takes the food along
-  if (S.dayDate !== day && ate + old > 0 && Math.abs(kept - ate - old) > 1e-6) out.push(`day ${day}: ${ate} eaten (${old} before) but the week holds ${kept}`);
+  if (S.dayDate !== day && ate + due + old > 0 && Math.abs(kept - ate - due - old) > 1e-6) out.push(`day ${day}: ${ate} eaten, ${due} tapped (${old} before) but the week holds ${kept}`);
   if (press && !/^(Ask the assistant: (New chat|Send)|Weight: (Log|Save))$/.test(said) && asked === __asked && at === document.activeElement && before === __state() && dom === document.body.innerHTML) out.push('press does nothing: ' + said);
   return {said, out, where: title0 + (said.endsWith(send && ', ' + send.innerText || '\0') ? ' (sent)' : '')};
 };

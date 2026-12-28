@@ -1204,7 +1204,11 @@ async function syncPc(){
     }
     // Nothing there, a copy from before they were shared, or an older one after a crash: this one goes over it
     else if(!got.lib||!got.rev||(kept&&got.rev<kept.rev)) keepSync(got.rev, null);
-    else takeDoc(joinDocs(base, mine, got.lib), mine, got);
+    else{
+      let doc=joinDocs(base, mine, got.lib);
+      if(doc.day.date!==S.dayDate&&_waiting.length){ countWaiting(); saveState(); doc=joinDocs(base, mine=upToDate(), got.lib); } // the day ended on the other device
+      takeDoc(doc, mine, got);
+    }
   }
 }
 // No room for it in the browser: this window remembers it and leaves only its name there, because
@@ -1438,11 +1442,11 @@ function rolloverIfNeeded(){
   if(!S.dayDate) return false;
   const behind=isBehind();
   if(!behind && S.dayDate===todayStr()) return false;
-  if(!behind) saveDayState();     // old day, under its own key
+  if(!behind){ countWaiting(); saveDayState(); }     // old day, under its own key
   cancelIncFeas(); cancelFewest();
   S.incFeas=null; _settled=null;
   if(behind){ loadState(); document.getElementById('sort-sel').value=S.sort||'name'; }
-  else { _waiting=[]; loadDayState(); _histDay=null; ensureHistory(); }   // folds the finished day into HIST
+  else { loadDayState(); _histDay=null; ensureHistory(); }   // folds the finished day into HIST
   document.getElementById('ex-input').value=S.exCals||'';
   applyAutoGoal();                  // after the fold: yesterday's calories feed today's goal
   startIncFeasCompute();
@@ -3111,6 +3115,12 @@ function nextTap(){
   if(!_waiting.length||_computing||_incComputing||dialogOpen()) return;
   if(_fewest&&S.incFeas?.canFinish===false) return; // settleSteps() is at it, and renders when done
   tapFood(_waiting.shift());
+}
+// The day is over before the planner could say: what was tapped counts on the day it was tapped.
+// Not what a dialog still asks about.
+function countWaiting(){
+  for(const id of _waiting) if(id!==_asking&&!isExcluded(id)&&allFoods().some(f=>f.id===id&&!f.archived)) S.servings[id]=servingsOf(id)+1;
+  _waiting=[];
 }
 function addServing(id){
   // Until the exact answer is in, a card goes by the rough estimate, which lets in too much: the

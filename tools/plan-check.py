@@ -241,4 +241,5 @@ def main():
         os._exit(1 if found else 0)      # closing the browser can take 15 s
 
 
-main()
+if __name__ == '__main__':
+    main()

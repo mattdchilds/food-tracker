@@ -97,6 +97,25 @@ def slow_and_full(phone, back):
     same('  and nothing is left waiting', 'Newer changes' in p.evaluate('() => pcCopyLine()'), False)
 
 
+def still_waiting(phone):
+    """A food tapped while the planner is still at it (here it never answers), and then the day ends: it counts on that day."""
+    p, q = phone(), phone()
+    for pg in (p, q):
+        pg.on('dialog', lambda d: d.accept())
+        pg.evaluate('() => setPcCopy(true)')
+    for pg in (p, q, p, q):
+        pg.evaluate(SETTLE)
+    ate = "d => HIST[d]?.servings.c1 || 0"
+    for how, end in (('here', p), ('on the other device', q)):
+        day, was = p.evaluate("() => { const was = servingsOf('c1') + (HIST[S.dayDate]?.servings.c1 || 0); tapFood('c1'); return [S.dayDate, was]; }")
+        same('a tap that waits for the planner', p.evaluate("() => _waiting"), ['c1'])
+        end.evaluate("() => endDayNow()")
+        for pg in (q, p, q):
+            pg.evaluate(SETTLE)
+        same('  the day ended %s: it counts on that day, and not on the next' % how,
+             [[pg.evaluate(ate, day), pg.evaluate("() => [servingsOf('c1'), _waiting.length]")] for pg in (p, q)], [[was + 1, [0, 0]]] * 2)
+
+
 def together(phone, up, down, data):
     """Three devices, each with a book of its own taps by date and food; now and then one is out of reach, unheard, closed, or a day on."""
     seed = int(sys.argv[1]) if len(sys.argv) > 1 else 1
@@ -369,6 +388,7 @@ def main():
         same('cut off in the middle of a save: no copy in place', os.path.exists(kept), False)
         back('  and still a wiped phone gets its foods back')
         slow_and_full(phone, back)
+        still_waiting(phone)
         together(phone, up, down, data)
         print('%d wrong' % wrong)
         sys.stdout.flush()

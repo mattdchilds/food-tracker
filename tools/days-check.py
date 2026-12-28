@@ -146,7 +146,7 @@ def main():
                 if d in iso:
                     h = iso[d]
                     same(f'a past day', [str(d), h['plate'], h['ex'], h['steps'], h['kcal']], [str(d), r['plate'], r['ex'], r['steps'], round(books.kcal(r['plate']))])
-                    if books.kcal(r['plate']) < 700 and h['pct'] >= .9:
+                    if books.log.get(d, {}).get('r', 0) < 700 and h['pct'] >= .9:
                         fault('a day hardly logged counts for the week', f'{d}: {h}')
             same('the calories for the weight estimate', {d: {k: v for k, v in r.items() if k != 'g'} for d, r in s['log'].items()}, {str(d): r for d, r in sorted(books.log.items())})
             same('the weigh-ins', s['weights'], len(books.weighed))

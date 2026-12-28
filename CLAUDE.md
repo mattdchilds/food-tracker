@@ -156,6 +156,7 @@ a phone has none. A dialog can stay open for days (the phone is put away with it
 `refreshDialog()` draws again or closes what speaks of today, and what a dialog saves it looks up in `S` then (by id, never by its place in a list), never in what it held when it opened. `settleSteps()` waits while a dialog is open, so `closeModal()` ends with a `render()`.
 A tap made while the exact check or the plans of an empty day are worked out (the first food too: the rough estimate lets in too much) is kept in `_waiting`, named in the banner, and taken as a fresh tap when the check is done (`nextTap`);
 Cancel in the loosen dialog (`_asking`) drops that food's other waiting taps, and a food deleted or archived meanwhile is passed over.
+A day that ends (midnight, End the day, here or on the other device) while a tap still waits counts it on that day, unasked (`countWaiting`).
 
 **To buy** (to-do e88a) is a second kind of put away, beside Archive: `f.archived` is `'shop'` (`toBuy(f)`), `true` for archived, so whatever
 hides an archived food hides it too. "Need to buy" in the food sheet puts it there; the button beside Eaten today, there only when the list
@@ -432,7 +433,9 @@ edit instead of dropping it. A slider stops at every .05, so it counts only once
   A copy that is gone or damaged (a hard crash of the PC) is answered with the newest older one that can be read (`Store.newest`).
   `python tools/pc-copy/check.py SEED` (20 s) wipes a phone and brings it back, then lets three devices tap, go offline, lose answers, close
   and change days at random against books of its own, with `serve.py` itself in a folder of its own: run it with two seeds
-  after a change to the server, `libraryData`, `applyLibrary`, the day's fields, the day boundary or anything in this part. The planner is not in it.
+  after a change to the server, `libraryData`, `applyLibrary`, the day's fields, the day boundary or anything in this part. The planner is not in it:
+  `python tools/pc-copy/both-check.py SEED` (45 s) has it, two devices eating one day at random: the same steps, the fewest, the same cards, every tap once.
+  Run that after a change to waiting taps, `settleSteps` or what a day holds.
   `tools/pc-copy/setup.cmd` is the one-time switch-on (Startup shortcut plus
   `tailscale serve`), and the user runs it himself.
 - Day state is ephemeral by design: `servings`, `exCals`, `excluded`,
