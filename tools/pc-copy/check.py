@@ -435,6 +435,18 @@ def main():
         slow_and_full(phone, back)
         still_waiting(phone)
         closed_waiting(phone)
+
+        with open(kept, encoding='utf-8') as f:
+            was = {k: v for k, v in json.load(f).items() if k not in ('rev', 'acks', 'day', 'at')}
+        with open(kept, 'w', encoding='utf-8') as f:
+            json.dump(was, f)
+        e = phone()
+        e.evaluate(FILL)
+        e.evaluate("() => { logWeight(todayStr(), 171); saveState(); LS.set(lk('pcCopy'), true); }")
+        e.reload()
+        arrives('switched on before there was sharing, the copy from then too: the phone goes on, and over it', e)
+        with open(os.path.join(data, 'asked.json'), encoding='utf-8') as f:
+            same('the PC notes who asked and what came of it', {'PC: GET, answered', 'PC: POST, saved'} <= set(json.load(f)))
         together(phone, up, down, data)
         print('%d wrong' % wrong)
         sys.stdout.flush()

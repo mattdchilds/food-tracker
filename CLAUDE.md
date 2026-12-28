@@ -441,6 +441,8 @@ edit instead of dropping it. A slider stops at every .05, so it counts only once
     A copy with `rev` 0 is from before sharing; the phone's goes over it. While shared, a linked file is written, not read.
   Older copies are kept under `tools/pc-copy/data/days/` (gitignored). The server answers only the
   Pages origin and, over Tailscale, only the user's own login: keep both checks.
+  **No new copy for days?** `data/asked.json` says when a phone or a PC last asked and what came of it (every device not on Android counts as PC). No line of the phone's: it never
+  got here. The line in Library and backup says when Chrome is what blocks it (`pcBlocked`).
   `tailscale status` can take over 30 s on a full PC, so no request waits for it: `data/tailnet.json` keeps its last
   answer over a restart (`Owner`).
   An address of it opened in a browser gets a page of words with no data (he opened the

@@ -1385,14 +1385,20 @@ function takeDoc(doc, mine, got){
   keepSync(got.rev, got.lib);
 }
 // The switch. Returns the line to show under it.
+// Chrome lets a page reach the PC only when he said yes to it, and can take that back by itself. The
+// permission has had two names; a browser without it knows neither
+async function pcBlocked(){
+  for(const name of ['local-network','local-network-access']) try{ return (await navigator.permissions.query({name})).state==='denied'; }catch(e){}
+  return false;
+}
+const PC_ALLOW=`In Chrome open Settings, Site settings, All sites, ${location.hostname}, allow local network access`;
 async function setPcCopy(on){
   if(!on){ LS.set(lk('pcCopy'),false); return ''; }
   let got;
   try{ got=await pcFetch({}, 60000); }   // long: a permission prompt may be waiting on the user
   catch(e){
-    let perm; try{ perm=(await navigator.permissions.query({name:'local-network-access'})).state; }catch(_){}   // a browser without it: no such name
-    return perm==='denied'
-      ? `Chrome is blocking this app from devices on your network, so this is still off. In Chrome open Settings, Site settings, All sites, ${location.hostname}, allow local network access, then tick this again.`
+    return await pcBlocked()
+      ? `Chrome is blocking this app from devices on your network, so this is still off. ${PC_ALLOW}, then tick this again.`
       : 'The PC did not answer, so this is still off. Is it on, is Tailscale on here, and has setup been run on the PC?';
   }
   const at=()=>new Date(got.saved).toLocaleString([],{dateStyle:'medium',timeStyle:'short'});
@@ -1408,11 +1414,11 @@ async function setPcCopy(on){
   await sendPcCopy();
   return take ? `Brought back the copy from ${at()}.` : '';
 }
-function pcCopyLine(){
+function pcCopyLine(blocked){
   const at=LS.get(lk('pcCopyAt'),0), kept=syncKept();
   if(!pcCopyOn()) return 'Foods, goals, weigh-ins and days, over Tailscale.';
   return (at ? `Last shared ${new Date(at).toLocaleString([],{dateStyle:'medium',timeStyle:'short'})}.` : 'Nothing shared yet.')
-    + (kept&&!changedSince(kept.doc,shareDoc()) ? '' : ' Newer changes go as soon as the PC answers.');
+    + (blocked ? ` Chrome is blocking the PC now. ${PC_ALLOW}.` : kept&&!changedSince(kept.doc,shareDoc()) ? '' : ' Newer changes go as soon as the PC answers.');
 }
 
 function exportLibraryJSON(){
@@ -3708,6 +3714,7 @@ function openLibraryModal(){
     <h3>Archived (${archived.length})</h3>${archRows||'<p class="say">None.</p>'}
     <div class="mactions"><button type="button" class="btn btn-cancel">Close</button></div>`);
 
+  if(pcCopyOn()) pcBlocked().then(no=>{ const note=document.getElementById('pc-copy-note'); if(no&&note) note.textContent=pcCopyLine(true); });
   document.getElementById('lbtn-open2')?.addEventListener('click',async()=>{await pickLibFile();openLibraryModal();});
   document.getElementById('lbtn-new2')?.addEventListener('click',async()=>{await newLibFile();openLibraryModal();});
   document.getElementById('lbtn-unlink2')?.addEventListener('click',async()=>{await unlinkLibFile();openLibraryModal();});

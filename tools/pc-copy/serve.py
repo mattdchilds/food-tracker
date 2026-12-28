@@ -19,6 +19,8 @@ one that never heard the answer can tell. Both are kept in the file, beside the 
 
 data/ (gitignored: this repo is public) holds the newest copy and, under days/, up to KEEP older ones: the last of
 each earlier day, and any that the next save would have replaced with fewer foods and weigh-ins. tailnet.json: see Owner.
+asked.json: when a phone or a PC last asked for the copy, by what came of it. No new copy, and no line of the phone's either:
+it never got here (Tailscale off, Chrome blocks it, the app not opened).
 
 Who gets data: only pages from the app's own address, and through `tailscale serve` only Matthew's own login
 (it names the caller in Tailscale-User-Login; the header cannot be sent from outside through it).
@@ -156,6 +158,31 @@ class Store:
         return rev
 
 
+class Asked:
+    def __init__(self, folder):
+        self.path = os.path.join(folder, 'asked.json')
+        self.last = {}                          # when each line was last written: a device in view asks every 15 s
+        try:
+            with open(self.path, encoding='utf-8') as f:
+                self.lines = dict(json.load(f))
+        except (OSError, ValueError, TypeError):
+            self.lines = {}
+
+    def note(self, agent, what):
+        line = '%s: %s' % ('phone' if 'Android' in agent else 'PC', what)
+        with MU:
+            if line in self.last and time.time() - self.last[line] < 600:
+                return
+            self.last[line] = time.time()
+            self.lines[line] = datetime.datetime.now().strftime('%Y-%m-%d %H:%M')
+            try:
+                os.makedirs(os.path.dirname(self.path), exist_ok=True)
+                with open(self.path, 'w', encoding='utf-8') as f:
+                    json.dump(self.lines, f, indent=1, ensure_ascii=False)
+            except OSError:                     # only a note: the answer goes out all the same
+                pass
+
+
 class Handler(BaseHTTPRequestHandler):
     timeout = 30
 
@@ -176,6 +203,9 @@ class Handler(BaseHTTPRequestHandler):
         return None
 
     def send(self, code, obj=None, page=None):
+        if urlparse(self.path).path == '/copy' and not page:
+            why = (obj or {}).get('error') or ('saved' if (obj or {}).get('taken') else 'answered')
+            self.server.asked.note(self.headers.get('User-Agent') or '', '%s, %s' % (self.command, why))
         body = b'' if obj is None else json.dumps(obj).encode('utf-8')
         if page:
             body = page.encode('utf-8')
@@ -263,7 +293,7 @@ class Server(ThreadingHTTPServer):
 
 def make(port, folder, origin=ORIGIN):
     srv = Server(('127.0.0.1', port), Handler)
-    srv.store, srv.origin, srv.owner = Store(folder), origin, Owner(folder)
+    srv.store, srv.origin, srv.owner, srv.asked = Store(folder), origin, Owner(folder), Asked(folder)
     srv.owner.ask()
     return srv
 

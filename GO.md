@@ -7,6 +7,7 @@ Written by `/go` sessions (`.claude/skills/go/SKILL.md`). Matthew's own queue is
 What waits on your eyes or a decision. Delete an entry once answered.
 
 - **Turn on sharing in the PC's browser** (you approved it; the browser asks you, so no go can press it). First open Meal Planner on your phone once, so it sends your newest day: the PC's last copy is from Dec 25.
+  Still that date under "Same on phone and PC" on the phone after a minute with Tailscale on? The line there says so if Chrome blocks it, and what to press.
   Then on the PC: Meal Planner, menu, Library and backup, "Same on phone and PC". Say yes if Chrome asks about your network, and yes to using the foods there. One minute.
 
 ## Projects
@@ -17,6 +18,8 @@ None now.
 
 Candidate free-time work, one line each.
 
+- **Still no copy from the phone since Dec 25: look who asked.** From 2026-12-28, 02:15 on `tools/pc-copy/data/asked.json` has a line for each device and outcome. No line of the phone after he has used the app with Tailscale on: it is stopped on the phone (Chrome's permission, most likely). A refusal: that is the fault to mend.
+- **Nine months without a weigh-in and the weight estimate forgets.** Simulated 2026-12-28 over 800 days: fine with a weigh-in at least every 90 days (within some 50 cal and 2 lb). After the last one falls out of the 365 days (`bodyFilter`, `BODY.KEEP`), it is off by up to 22 lb, then gone, and Weight asks for a first weigh-in. Begin the window at the tenth last weigh-in when that is older, and prune `body.days` by the same date. Cannot happen before autumn 2027.
 - **A last tap may reach the PC only later, once the data grows.** Measured 2026-12-27: with a made-up year of weigh-ins and days a save is 55 KB. Above 60 (`syncPc`, `keepalive`) the browser may drop one still on its way when the app closes, and it goes at the next opening.
   Nothing is lost. Sending only what changed, or the past days in fewer letters, would keep it small; the server has to follow. Not before he is near it (31 KB on 2026-12-25, before the past days were in it).
 - **The assistant may change a food whose name only contains what it said.** Read in the code, 2026-12-27: asked for "Coffee" with only "Iced coffee" in the list, `aiFindFood` takes that one, and the chat says "Updated 1 food" without its name. The name in that line: he would see it, a proposal.
@@ -46,6 +49,13 @@ Candidate free-time work, one line each.
 ## Done and dead ends
 
 Newest first: date, item, what came of it.
+
+- **2026-12-28, free time: why has no copy reached the PC since Dec 25? Not the PC, nor the app; and what stops it can be seen now.** Three days without a copy while the PC was mostly on, and the last one came some hours before the page got its list of allowed addresses, so that was the first suspect. It is not that:
+  the live page, in a hidden Chrome on this PC, reads the copy through Tailscale once the permission is given. Nor the new sharing: his copy of Dec 25 on a server of its own, a made-up phone with the old switch on and three days since then, first the app of Dec 25, then today's: the new one took over and saved at the first opening.
+  An app of before Dec 27 still open is refused until it is opened anew. What is left is on the phone: Meal Planner not opened with Tailscale on, or Chrome blocking it. Not known which.
+  **Mended:** with the switch on and Chrome blocking, the line in Library and backup blamed the PC ("as soon as the PC answers"); now it says Chrome blocks it and where to allow it. The server notes who asked and what came of it (`asked.json`, no data in it), so the next look does not have to guess.
+  Proof: hidden Chrome with the permission refused and given, both lines read, looked at in 412 px. `pc-copy/check.py` has the old switch and the notes as new cases, seed 191 clean; `names-check` (it took a pattern for a function, mended), `body-sim`, `solver-check` OK;
+  `press-check` 351 and 352 `--wide`, `plan-check` 141, `days-check` 191, `ai-check` 19, `both-check` 91 clean. `CACHE_VERSION` v87. Not seen on his phone.
 
 - **2026-12-28, bug: right after an update the app could open old once more** (the Menu's first item). Made to happen in a hidden Chrome with a server that lets pages be kept ten minutes, as GitHub does:
   opened, new version put out, opened again within the ten minutes. The new offline copy was filled with the old page, and the second opening and one without network both still showed the old version.
