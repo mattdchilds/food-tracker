@@ -956,22 +956,19 @@ function offerLibFile(){
 function askLibPermission(handle, action){
   if(_reauthMuted){ hideLibBanner(); return; }
   drawLibBanner(`🔒 Re-authorize library file to ${action==='save'?'keep your backup up to date':'load your saved food data'}.`,
-    [['Re-authorize',()=>reauthLibFile(handle,action)],['Not now',()=>{ _reauthMuted=true; hideLibBanner(); }],['Unlink File',unlinkLibFile]],
+    [['Re-authorize',()=>reauthLibFile(handle)],['Not now',()=>{ _reauthMuted=true; hideLibBanner(); }],['Unlink File',unlinkLibFile]],
     '<small style="flex-basis:100%;font-weight:400;opacity:.8">Your foods are safe in this browser either way — the file is a backup. '+
     'Tip: pick &ldquo;Allow on every visit&rdquo; in the browser prompt and this will never ask again.</small>');
 }
 
 // Re-grant readwrite on a lapsed handle. Must be called from a user gesture.
-// action:'load' = the file is the only copy (pull it in); 'save' = memory is
-// newer than the file (push it out).
-async function reauthLibFile(handle, action){
+async function reauthLibFile(handle){
   try{
     const perm=await handle.requestPermission({mode:'readwrite'});
     if(perm!=='granted') return false;
     _libFileHandle=handle; _lapsedHandle=null; _reauthMuted=false;
     hideLibBanner();
-    if(action==='save') await writeLibraryFile();
-    else{ await loadLibraryFromFile(); dayChanged(); }
+    await writeLibraryFile();
     return true;
   }catch(e){ return false; }
 }
@@ -987,7 +984,7 @@ async function initLibFile(){
     const handle=await IDB.get('libFileHandle');
     if(handle){
       const perm=await handle.queryPermission({mode:'readwrite'});
-      if(perm==='granted'){_libFileHandle=handle;await loadLibraryFromFile();return;}
+      if(perm==='granted'){_libFileHandle=handle;await writeLibraryFile();return;}
       // Permission lapsed. Never auto-prompt (the old first-click reauth fired a
       // surprise browser dialog every session) — and don't nag on launch either.
       // localStorage is the source of truth; if it already holds the library the
@@ -1015,6 +1012,7 @@ async function pickLibFile(){
     applyLibrary(got.data);
     LS.set(lk('lib_dismissed'),false);
     saveState(); render();
+    await keepFile(got);
     hideLibBanner();
     await writeLibraryFile();   // last: it puts up the banner when Chrome has only let us read
   }catch(e){if(e.name!=='AbortError')console.error(e);}
@@ -1026,6 +1024,7 @@ async function newLibFile(){
     const handle=await window.showSaveFilePicker({types:[{description:'Food Library',accept:{'application/json':['.json']}}],suggestedName:'food-library.json'});
     _libFileHandle=handle; _lapsedHandle=null; _reauthMuted=false;
     await IDB.set('libFileHandle',handle);
+    await keepFile(await readLibFile(handle));   // he chose to replace what is in it
     await writeLibraryFile();
     hideLibBanner();
     LS.set(lk('lib_dismissed'),false);
@@ -1034,7 +1033,7 @@ async function newLibFile(){
 
 async function unlinkLibFile(){
   _libFileHandle=null; _lapsedHandle=null; _reauthMuted=false;
-  try{await IDB.del('libFileHandle');}catch(e){}
+  try{ await IDB.del('libFileHandle'); await keepFile(null); }catch(e){}
   LS.set(lk('lib_dismissed'),false);
   offerLibFile();
 }
@@ -1054,37 +1053,40 @@ function isLibrary(d){
 }
 const NOT_A_LIBRARY='Could not read that file — is it a food-library.json export?';
 
-// {data, at: when the file was last written}: data is null when no library can be read from it.
-// null when there is no file, or nothing in it
+// {data, text, at: when the file was last written}: data is null when no library can be read from it.
+// null when there is no file, or it is out of reach
 async function readLibFile(handle){
   let file, text, data=null;
   try{ file=await handle.getFile(); text=await file.text(); }catch{ return null; }
-  if(!text.trim()) return null;
   try{ data=JSON.parse(text); }catch{}
-  return {data:isLibrary(data)?data:null, at:file.lastModified};
+  return {data:isLibrary(data)?data:null, text, at:file.lastModified};
 }
 
-// `fileAt` is the file's time when it and this browser last held the same. Still
-// that time at launch: nobody else wrote it, so what is here is as new or newer
-// (an edit made just before the app closed) and goes out. Any other time: another
-// browser wrote it, and it comes in.
-async function loadLibraryFromFile(){
-  if(!_libFileHandle) return;
-  const got=await readLibFile(_libFileHandle);
-  if(!got) return;
-  rolloverIfNeeded();
-  // Shared with the PC, the newer copy comes from there
-  if(haveLocalLibrary()&&(pcCopyOn()||got.at===LS.get(lk('fileAt'),null))){ saveLibraryToFile(); return; }
-  if(!got.data){   // somebody's edit went wrong: writing over it would lose the rest of it too
-    _libFileHandle=null;
-    drawLibBanner('⚠️ Your library file is damaged. It is left as it is, and not used.',[['OK',hideLibBanner]],' ');
-    return;
-  }
-  applyLibrary(got.data);
-  saveState(); keepFileAt(got.at);
+// The file as it and this browser last both held it. Another text in it now: another browser wrote it, and
+// against this copy it is plain who changed what. While a save fails here only this window knows it (_file):
+// the next launch then sees the file as changed, and takes in what the browser could not keep.
+let _file=null;
+async function keepFile(got){
+  _file=got&&{text:got.text, at:got.at};
+  if(!_unsaved.size) try{ await IDB.set('libFileBase',_file); }catch(e){}
 }
-// With a save that failed here, the file is the better copy: no time, so it is read at the next launch
-function keepFileAt(at){ if(_unsaved.size) LS.del(lk('fileAt')); else LS.set(lk('fileAt'),at); }
+async function keptFile(got){
+  let kept=null;
+  try{ kept=await IDB.get('libFileBase'); }catch(e){}
+  if((_file?.at||0)>(kept?.at||0)) return _file;   // else another window may have written it since
+  return kept || (got?.at===LS.get(lk('fileAt'),null) ? got : null);   // up to v92 only the file's time was kept
+}
+// What another browser wrote into the file, put together with what is here
+function takeFile(got, kept, whole){
+  const read=text=>{ const d=JSON.parse(text); onlyNumbers(d); return d; };
+  let doc=read(got.text);
+  if(!whole){
+    const mine=shareDoc();
+    for(const k in mine) doc[k]??=mine[k];   // an older file may lack a list
+    doc=joinDocs(kept&&read(kept.text), mine, doc, mine.at>got.at);
+  }
+  applyLibrary(doc); saveState(); render(); refreshDialog();
+}
 
 // What the guidelines hang each of the user's added goals on (his ask, to-do
 // e0eb): fiber 14 g and saturated fat 11 g (a tenth of the calories) per 1,000
@@ -1171,8 +1173,12 @@ window.addEventListener('storage',ev=>{
   if(ev.key!==lk('mark')||document.visibilityState!=='visible') return;
   clearTimeout(_behindTimer); _behindTimer=setTimeout(()=>{ if(rolloverIfNeeded()) render(); },100);
 });
-async function writeLibraryFile(){
+// At launch, after a change, and when the permission is back. One at a time: a second one would take the first for another browser
+function writeLibraryFile(){
   clearTimeout(_libSaveTimer); _libSaveTimer=null;
+  return navigator.locks.request('meals-file', syncLibraryFile);
+}
+async function syncLibraryFile(){
   const file=_libFileHandle;
   if(!file){
     // A linked-but-lapsed file plus an actual change to write: this, not launch,
@@ -1189,10 +1195,22 @@ async function writeLibraryFile(){
       _lapsedHandle=file; _libFileHandle=null;
       askLibPermission(_lapsedHandle,'save');return;
     }
-    const w=await file.createWritable();
-    await w.write(JSON.stringify(libraryData(),null,2));
+    const got=await readLibFile(file), kept=await keptFile(got);
+    if(rolloverIfNeeded()) render();
+    const bare=!haveLocalLibrary()&&!_file;   // nothing here yet: the file is the only copy. With _file he took the last food off himself
+    if(!got&&bare) return;   // out of reach for now, and there is nothing here to put there
+    if(got?.text.trim()&&(bare||got.text!==kept?.text&&!pcCopyOn())){   // shared with the PC, the newer copy comes from there
+      if(!got.data){   // somebody's edit went wrong: writing over it would lose the rest of it too
+        _libFileHandle=null;
+        drawLibBanner('⚠️ Your library file is damaged. It is left as it is, and not used.',[['OK',hideLibBanner]],' ');
+        return;
+      }
+      takeFile(got, kept, bare);
+    }
+    const w=await file.createWritable(), text=JSON.stringify(libraryData(),null,2);
+    await w.write(text);
     await w.close();
-    keepFileAt((await file.getFile()).lastModified); _fileFailed=false;
+    await keepFile({text, at:(await file.getFile()).lastModified}); _fileFailed=false;
   }catch(e){ _fileFailed=true; console.error('Library save failed:',e); }
 }
 
@@ -3740,8 +3758,7 @@ function openLibraryModal(){
   document.getElementById('lbtn-new2')?.addEventListener('click',async()=>{await newLibFile();openLibraryModal();});
   document.getElementById('lbtn-unlink2')?.addEventListener('click',async()=>{await unlinkLibFile();openLibraryModal();});
   document.getElementById('lbtn-reauth2')?.addEventListener('click',async()=>{
-    // Memory is the newer copy unless this browser has nothing of its own
-    await reauthLibFile(_lapsedHandle, haveLocalLibrary()?'save':'load');
+    await reauthLibFile(_lapsedHandle);
     openLibraryModal();
   });
   document.getElementById('lbtn-export')?.addEventListener('click',exportLibraryJSON);

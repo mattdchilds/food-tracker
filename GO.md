@@ -22,7 +22,6 @@ Candidate free-time work, one line each.
 - **White words on the blue buttons are a little faint.** Measured 2026-12-28: a contrast of 3.2, and 4.5 is what small text wants (Save, Log, Send). A darker blue behind them: he would see it, a proposal.
 - **The assistant's Setup explains itself at too great length.** Seen 2026-12-28: five lines, with names out of the code (web_search). Two short sentences would do: a proposal.
 - **The list of orders above the foods is small for a finger.** Measured 2026-12-28: 32 pixels high, and just under it a miss adds a food. Taller, it moves the first cards down: a proposal.
-- **Re-authorizing the library file overwrites what another browser wrote there.** Read in the code, 2026-12-28: `reauthLibFile` with `'save'` does not look at `fileAt`, as a launch does. Only with two browsers on one file and no sharing; `joinDocs` could put both together.
 - **Still no copy from the phone since Dec 25: look who asked.** From 2026-12-28, 02:03 on `tools/pc-copy/data/asked.json` has a line for each device and outcome. No line of the phone after he has used the app with Tailscale on: it is stopped on the phone (Chrome's permission, most likely). A refusal: that is the fault to mend.
 - **After more than a year without a weigh-in, the next one starts the weight estimate over.** By the rule, 2026-12-28: the year counts back from the last weigh-in, so a new one after such a gap stands alone and the burn is the formula's again. Cannot happen before 2028.
 - **A last tap may reach the PC only later, once the data grows.** Measured 2026-12-27: with a made-up year of weigh-ins and days a save is 55 KB. Above 60 (`syncPc`, `keepalive`) the browser may drop one still on its way when the app closes, and it goes at the next opening.
@@ -55,6 +54,13 @@ Candidate free-time work, one line each.
 ## Done and dead ends
 
 Newest first: date, item, what came of it. Older than these: **In short**, below.
+
+- **2026-12-28, free time, bug: two browsers on one library file lost each other's foods** (off the Menu, where it was only about re-authorizing). Every save wrote over the file without a look at it:
+  a food added in another browser was gone, one deleted there came back. Now each save reads the file first and, when another browser wrote it, joins the two with the sharing's `joinDocs`, against the last text both held (kept in IndexedDB).
+  A file damaged while the app is open is left alone too, as at launch. Launch, save and re-authorize are one road now.
+  Proof: `file-check` asks 32 things instead of 18. Of the first nine new ones and one old, v92 got ten wrong (some follow from others); now all 32 are right. One of them caught this fix itself: with the browser's storage wiped, it would have emptied the file.
+  `names-check`, `body-sim`, `solver-check` OK; `press-check` 411 and 412 `--wide`, `plan-check` 201, `days-check` 251, `ai-check` 26, `pc-copy/check.py` 251, `both-check` 141 clean. `CACHE_VERSION` v93.
+  Not covered: a file on his disk with two real browsers (the other one was a stand-in that writes the file). Weigh-ins and past days are still not joined through the file: that is what sharing is for.
 
 - **2026-12-28, Check, design: the screens never looked at** (forms, Goals, Library, groups, activities, the assistant's Setup, Compare). Each opened at 412, 360 and 1600 px, with a long name, with nothing in it, and seven of them as low as with the keyboard up.
   In good order: nothing cut off or sticking out, no field under the buttons. **One fault: a tap just under the ⋯ of a food card ate the food**, as the ⋯ took a finger over 29 px only. Some 90 other buttons were 32 to 40 high.

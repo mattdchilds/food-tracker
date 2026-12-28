@@ -109,18 +109,36 @@ def main():
         f.set_files(out)
         g.wait_for_timeout(500)
         check('eaten in another window, then Import', g.evaluate(stored), '{"c1":2}')
-        for how in ('loadLibraryFromFile()', 'pickLibFile()'):
+        for how in ('writeLibraryFile()', 'pickLibFile()'):
             c = browser()
             g = window(c)
             g.evaluate("async () => { __add('c1', 'Apple'); await newLibFile(); }")
             w = window(c)
             w.wait_for_timeout(1200)     # past its own first save
-            g.evaluate("""how => { __hide(); LS.del(lk('fileAt')); const real = readLibFile;
+            g.evaluate("""how => { __hide(); const real = readLibFile;
               window.readLibFile = async h => { const x = await real(h); await new Promise(r => setTimeout(r, 500)); return x; };
-              window.__p = how === 'pickLibFile()' ? pickLibFile() : loadLibraryFromFile(); }""", how)
+              window.__p = how === 'pickLibFile()' ? pickLibFile() : writeLibraryFile(); }""", how)
             w.evaluate("() => { serveOne('c1'); serveOne('c1'); dayChanged(); }")
             g.evaluate('() => window.__p')
             check('eaten in another window during ' + how, g.evaluate(stored), '{"c1":2}')
+
+        # A link from v92, which kept only the file's time: a food deleted without permission stays deleted. An empty file is filled
+        g = window(browser())
+        g.evaluate("async () => { __add('c1', 'Apple'); __add('c2', 'Bread'); await newLibFile(); await __until(() => !_libSaveTimer); await writeLibraryFile(); }")
+        g.evaluate("async () => { LS.set(lk('fileAt'), (await (await __file()).getFile()).lastModified); await IDB.del('libFileBase'); localStorage.setItem('__perm', 'prompt'); }")
+        g.reload()
+        g.evaluate("async () => { await __until(() => _lapsedHandle); S.custom.pop(); dayChanged(); await reauthLibFile(_lapsedHandle); }")
+        file_is(g, 'linked by v92, deleted since', 'Apple')
+        g.evaluate("async () => { await __write(''); __add('c3', 'Corn'); }")
+        file_is(g, 'an empty file is filled', 'Apple,Corn')
+        # The file is the only copy left
+        g.evaluate("async () => { await __until(() => !_libSaveTimer); await writeLibraryFile(); localStorage.clear(); localStorage.setItem('__perm', 'prompt'); }")
+        g.reload()
+        g.evaluate("async () => { await __until(() => _lapsedHandle); await reauthLibFile(_lapsedHandle); }")
+        check('an empty browser gets the file', here(g), 'Apple,Corn')
+        file_is(g, 'and the file still has it', 'Apple,Corn')
+        g.evaluate("() => { S.custom = []; dayChanged(); }")
+        file_is(g, 'the last food deleted here', '')
 
         # The linked file: written, gone, back, written by somebody else, without permission, damaged
         g = window(browser())
@@ -143,12 +161,44 @@ def main():
         file_is(g, 'no permission: the file stays', 'Other')
         g.evaluate("() => { openLibraryModal(); document.getElementById('lbtn-reauth2').click(); }")
         file_is(g, 'permission again', 'Other,Egg')
+
+        # Another browser writes the same file: neither one's changes are lost, nor does a deleted food come back
+        other = "async ([add, gone]) => { const d = JSON.parse(await __read()); d.custom = d.custom.filter(f => f.name !== gone); if (add) d.custom.push({id: add, name: add, cal: 100}); await __write(JSON.stringify(d)); }"
+        drop = "n => { S.custom = S.custom.filter(f => f.name !== n); dayChanged(); }"
+        g.evaluate(other, ['Pear', 'Other'])
+        g.evaluate("__add('c7', 'Fish')")
+        file_is(g, 'both added while open, one deleted there', 'Egg,Pear,Fish')
+        check('and here too', here(g), 'Egg,Pear,Fish')
+        g.evaluate(other, ['Rice', 'Pear'])
+        g.evaluate(drop, 'Fish')
+        file_is(g, 'one deleted on each side', 'Egg,Rice')
+        g.evaluate("async () => __write((await __read()) + ' ')")
+        g.evaluate(drop, 'Rice')
+        file_is(g, 'the file only touched, one deleted here', 'Egg')
+        g.evaluate("async () => { S.custom.push({id: 'c8', name: 'Ham', cal: 200}); saveState(); clearTimeout(_libSaveTimer); }")   # closed before the file had it
+        g.evaluate(other, ['Soup', ''])
+        g.reload()
+        file_is(g, 'closed too early, and the other wrote', 'Egg,Soup,Ham')
+        g.evaluate("localStorage.setItem('__perm', 'prompt')")
+        g.reload()
+        g.evaluate("async () => { await __until(() => _lapsedHandle); __add('c9', 'Kiwi'); }")
+        g.evaluate(drop, 'Ham')
+        g.evaluate(other, ['Lime', 'Soup'])
+        g.evaluate("() => { openLibraryModal(); document.getElementById('lbtn-reauth2').click(); }")
+        file_is(g, 'permission again, and the other wrote', 'Egg,Lime,Kiwi')
+        check('and here too, by permission', here(g), 'Egg,Lime,Kiwi')
+        g.evaluate("async () => { await __until(() => !_libSaveTimer); await __write('{half'); __add('c10', 'Milk'); }")
+        g.wait_for_timeout(1500)
+        file_is(g, 'damaged while open: left alone', '{half')
+        g.evaluate("newLibFile()")
+        file_is(g, 'a new file goes over what was there', 'Egg,Lime,Kiwi,Milk')
+
         g.evaluate("__write('{oops')")
         g.reload()
         g.evaluate("async () => { await __until(() => /damaged/.test(document.getElementById('lib-banner').innerText)); __add('c6', 'Fig'); }")
         g.wait_for_timeout(1200)
         file_is(g, 'a damaged file is left alone', '{oops')
-        check('and the foods are here', here(g), 'Other,Egg,Fig')
+        check('and the foods are here', here(g), 'Egg,Lime,Kiwi,Milk,Fig')
         print('%d things checked, %d wrong' % (count[0], len(wrong)))
         for x in wrong:
             print('* ' + x)
