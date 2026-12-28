@@ -1,0 +1,160 @@
+"""Export, Import and the linked library file, in a hidden browser: a real download and file chooser, and for the
+linked file a real file handle in the browser's own storage (only the picker and the permission are stand-ins).
+
+    python tools/file-check.py [--page docs/index.html]
+"""
+import argparse
+import json
+import os
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+URL = 'https://meals.test/'      # no such place: the page is handed over below, nothing leaves the PC
+INIT = r"""
+(() => {
+  window.__alerts = []; window.alert = t => __alerts.push(t);
+  FileSystemFileHandle.prototype.queryPermission = async () => localStorage.getItem('__perm') || 'granted';
+  FileSystemFileHandle.prototype.requestPermission = async () => { localStorage.removeItem('__perm'); return 'granted'; };
+  const root = () => navigator.storage.getDirectory();
+  window.__file = async () => (await (await root()).getDirectoryHandle('dir', {create: true})).getFileHandle('lib.json', {create: true});
+  window.showOpenFilePicker = async () => [await __file()]; window.showSaveFilePicker = __file;
+  window.__write = async t => { const w = await (await __file()).createWritable(); await w.write(t); await w.close(); };
+  window.__read = async () => { try { return await (await (await (await (await root()).getDirectoryHandle('dir')).getFileHandle('lib.json')).getFile()).text(); } catch { return ''; } };
+  window.__gone = async () => (await root()).removeEntry('dir', {recursive: true});
+  window.__names = t => { try { return JSON.parse(t).custom.map(f => f.name).join(); } catch { return t; } };
+  window.__until = async ok => { const end = performance.now() + 8000; while (!await ok()) { if (performance.now() > end) return false; await new Promise(r => setTimeout(r, 50)); } return true; };
+  window.__add = (id, name) => { S.custom.push({id, name, cal: 300, maxServings: 3, extras: {pro: 20, health: .6, sugar: 3}}); dayChanged(); };
+  window.__says = () => { openLibraryModal(); const t = document.querySelector('#mbox .say').innerText; closeModal(); return t; };
+  window.__hide = () => Object.defineProperty(document, 'visibilityState', {get: () => 'hidden', configurable: true});
+})();
+"""
+
+
+def main():
+    a = argparse.ArgumentParser()
+    a.add_argument('--page', default=os.path.join(HERE, '..', 'docs', 'index.html'))
+    a = a.parse_args()
+    sys.stdout.reconfigure(encoding='utf-8')
+    html = open(a.page, encoding='utf-8').read()
+    from playwright.sync_api import sync_playwright
+    wrong, count = [], [0]
+
+    def check(what, got, want=True):
+        count[0] += 1
+        if got != want:
+            wrong.append('%s: %r, not %r' % (what, got, want))
+
+    folder = tempfile.TemporaryDirectory()
+    tmp = folder.name
+    with sync_playwright() as p:
+        b = p.chromium.launch(channel='chromium')
+
+        def browser():
+            c = b.new_context(viewport={'width': 412, 'height': 840}, service_workers='block')
+            c.route('**/*', lambda r: r.fulfill(body=html, content_type='text/html; charset=utf-8') if r.request.url == URL else r.abort())
+            c.add_init_script(INIT)
+            return c
+
+        def window(c):
+            g = c.new_page()
+            g.on('pageerror', lambda e: wrong.append('error: ' + str(e)[:200]))
+            g.goto(URL)
+            return g
+
+        def file_is(g, what, names):
+            g.evaluate('n => __until(async () => __names(await __read()) === n)', names)
+            check(what, g.evaluate('async () => __names(await __read())'), names)
+
+        def here(g):
+            return g.evaluate('__names(JSON.stringify(libraryData()))')
+
+        def choose(g, path=None):
+            g.evaluate('openLibraryModal()')
+            with g.expect_file_chooser() as f:
+                g.click('#lbtn-import')
+            if path:
+                f.value.set_files(path)
+            return f.value
+
+        stored = "JSON.stringify(LS.get(dayKeyFor(todayStr()), {}).servings || {})"
+
+        # Export, and Import in an empty browser
+        out, bad = os.path.join(tmp, 'out.json'), os.path.join(tmp, 'bad.json')
+        g = window(browser())
+        g.evaluate("() => { __add('c1', 'Apple é <b>'); __add('c2', 'Bread'); openLibraryModal(); }")
+        with g.expect_download() as d:
+            g.click('#lbtn-export')
+        d.value.save_as(out)
+        lib = json.load(open(out, encoding='utf-8'))
+        check('the export is what is here', g.evaluate('t => JSON.stringify(t) === JSON.stringify(libraryData())', lib))
+        two = browser()
+        g = window(two)
+        choose(g, out)
+        g.evaluate('__until(() => S.custom.length)')
+        check('imported', g.evaluate('t => Object.keys(t).filter(k => JSON.stringify(t[k]) !== JSON.stringify(libraryData()[k])).join()', lib), '')
+        for text in ('', 'hello', '[1]', '{"custom":[{"id":"c9","cal":1}]}'):
+            with open(bad, 'w', encoding='utf-8') as f:
+                f.write(text)
+            g.evaluate('() => { __alerts.length = 0; }')
+            choose(g, bad)
+            g.evaluate('__until(() => __alerts.length)')
+            check('refused: ' + text, (g.evaluate('__alerts.length'), here(g)), (1, 'Apple é <b>,Bread'))
+
+        # Another window saves while the file is being chosen, or read
+        w = window(two)
+        g.evaluate('__hide()')
+        f = choose(g)
+        w.evaluate("() => { serveOne('c1'); serveOne('c1'); dayChanged(); }")
+        f.set_files(out)
+        g.wait_for_timeout(500)
+        check('eaten in another window, then Import', g.evaluate(stored), '{"c1":2}')
+        for how in ('loadLibraryFromFile()', 'pickLibFile()'):
+            c = browser()
+            g = window(c)
+            g.evaluate("async () => { __add('c1', 'Apple'); await newLibFile(); }")
+            w = window(c)
+            w.wait_for_timeout(1200)     # past its own first save
+            g.evaluate("""how => { __hide(); LS.del(lk('fileAt')); const real = readLibFile;
+              window.readLibFile = async h => { const x = await real(h); await new Promise(r => setTimeout(r, 500)); return x; };
+              window.__p = how === 'pickLibFile()' ? pickLibFile() : loadLibraryFromFile(); }""", how)
+            w.evaluate("() => { serveOne('c1'); serveOne('c1'); dayChanged(); }")
+            g.evaluate('() => window.__p')
+            check('eaten in another window during ' + how, g.evaluate(stored), '{"c1":2}')
+
+        # The linked file: written, gone, back, written by somebody else, without permission, damaged
+        g = window(browser())
+        g.evaluate("async () => { __add('c1', 'Apple'); await newLibFile(); __add('c2', 'Bread'); }")
+        file_is(g, 'a change goes to the file', 'Apple,Bread')
+        g.evaluate("async () => { await __gone(); __add('c3', 'Corn'); await __until(() => /cannot be saved/.test(__says())); }")
+        check('the folder is gone, and it says so', 'cannot be saved' in g.evaluate('__says()'))
+        g.evaluate("async () => { await __file(); __add('c4', 'Date'); }")
+        file_is(g, 'the folder is back', 'Apple,Bread,Corn,Date')
+        g.evaluate("__until(() => /also saved/.test(__says()))")
+        check('and it says so', 'also saved' in g.evaluate('__says()'))
+        g.evaluate("async () => { const d = JSON.parse(await __read()); d.custom = [{id: 'o1', name: 'Other', cal: 100}]; await __write(JSON.stringify(d)); }")
+        g.reload()
+        g.evaluate("__until(() => S.custom.length === 1)")
+        check('written by somebody else, it comes in', here(g), 'Other')
+        g.evaluate("localStorage.setItem('__perm', 'prompt')")
+        g.reload()
+        g.evaluate("async () => { await __until(() => _lapsedHandle); __add('c5', 'Egg'); }")
+        g.wait_for_timeout(1200)
+        file_is(g, 'no permission: the file stays', 'Other')
+        g.evaluate("() => { openLibraryModal(); document.getElementById('lbtn-reauth2').click(); }")
+        file_is(g, 'permission again', 'Other,Egg')
+        g.evaluate("__write('{oops')")
+        g.reload()
+        g.evaluate("async () => { await __until(() => /damaged/.test(document.getElementById('lib-banner').innerText)); __add('c6', 'Fig'); }")
+        g.wait_for_timeout(1200)
+        file_is(g, 'a damaged file is left alone', '{oops')
+        check('and the foods are here', here(g), 'Other,Egg,Fig')
+        print('%d things checked, %d wrong' % (count[0], len(wrong)))
+        for x in wrong:
+            print('* ' + x)
+        sys.stdout.flush()
+        folder.cleanup()
+        os._exit(1 if wrong else 0)      # closing the browser can take 15 s
+
+
+main()

@@ -904,6 +904,7 @@ const IDB = {
 let _libFileHandle = null;
 let _lapsedHandle  = null;   // linked file whose permission needs re-granting
 let _reauthMuted   = false;  // "Not now" — don't re-raise the banner this session
+let _fileFailed    = false;  // the last write to the linked file did not get there (its folder gone, a full disk)
 const HAS_FSA = typeof window !== 'undefined' && !!window.showOpenFilePicker;
 
 // localStorage is the source of truth, so what actually protects the user's data
@@ -995,6 +996,7 @@ async function pickLibFile(){
     const [handle]=await window.showOpenFilePicker({types:[{description:'Food Library',accept:{'application/json':['.json']}}]});
     const got=await readLibFile(handle);
     if(!got?.data){ alert(NOT_A_LIBRARY); return; }   // a linked file is written over: never one that holds something else
+    rolloverIfNeeded();   // here, at launch and in Import: another window may have saved, or the day ended, while the file was read
     _libFileHandle=handle; _lapsedHandle=null; _reauthMuted=false;
     await IDB.set('libFileHandle',handle);
     applyLibrary(got.data);
@@ -1057,6 +1059,7 @@ async function loadLibraryFromFile(){
   if(!_libFileHandle) return;
   const got=await readLibFile(_libFileHandle);
   if(!got) return;
+  rolloverIfNeeded();
   // Shared with the PC, the newer copy comes from there
   if(haveLocalLibrary()&&(pcCopyOn()||got.at===LS.get(lk('fileAt'),null))){ saveLibraryToFile(); return; }
   if(!got.data){   // somebody's edit went wrong: writing over it would lose the rest of it too
@@ -1176,8 +1179,8 @@ async function writeLibraryFile(){
     const w=await file.createWritable();
     await w.write(JSON.stringify(libraryData(),null,2));
     await w.close();
-    keepFileAt((await file.getFile()).lastModified);
-  }catch(e){console.error('Library save failed:',e);}
+    keepFileAt((await file.getFile()).lastModified); _fileFailed=false;
+  }catch(e){ _fileFailed=true; console.error('Library save failed:',e); }
 }
 
 // ── Shared with the PC ───────────────────────
@@ -1435,6 +1438,7 @@ function importLibraryJSON(){
     try{
       const data=JSON.parse(await file.text());
       if(!isLibrary(data)) throw new Error('bad format');
+      rolloverIfNeeded();
       applyLibrary(data);
       dayChanged(); openLibraryModal();
     }catch(e){ alert(NOT_A_LIBRARY); }
@@ -3699,7 +3703,7 @@ function openLibraryModal(){
   const says=[
     _persisted===true ? 'This browser keeps your foods for good.'
       : _persisted===false ? 'This browser may clear the app’s data when space runs low; installed on the home screen, it does not.' : '',
-    _libFileHandle ? 'Every change is also saved to your library file.'
+    _libFileHandle ? _fileFailed ? '<span class="c-warn">Your library file cannot be saved.</span> Your foods are safe here.' : 'Every change is also saved to your library file.'
       : _lapsedHandle ? 'Your library file needs your permission again. Your foods are safe here; only the file is behind.'
       : pcCopyOn() ? ''
       : HAS_FSA ? '<span class="c-warn">No library file and no copy on the PC: your foods are in this browser only.</span>'

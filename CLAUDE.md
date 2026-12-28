@@ -203,7 +203,7 @@ A slate is `servings`, `exCals`, `excluded`, `trackingMode`, `skipDay`, `relaxSt
 - **localStorage is the data** (`mpv7_` prefix via `lk()`): library, `day_…`, `hist`, `body`, `precomp`. IndexedDB (`mpv7-lib`) holds only the file handle.
   `initPersistentStorage()` asks the browser to keep it (`_persisted`): that, not the linked file, keeps it safe.
 - **Two windows share it**, and `saveState()` writes everything a window holds. Each change of a key in `MARKED` leaves a new `mark`, and a window that meets a mark it does not know
-  (`isBehind`) loads first: `rolloverIfNeeded()`. A new key that holds data belongs in `MARKED`; write through `LS.set`. What comes back late (a worker, the assistant) must not
+  (`isBehind`) loads first: `rolloverIfNeeded()`. A new key that holds data belongs in `MARKED`; write through `LS.set`. What comes back late (a worker, the assistant, a file) must not
   `saveState()` before `isBehind()` or `rolloverIfNeeded()` was asked: it would put the old copy over the new.
 - **A save can fail** (all his Pages apps share 5 MB): `LS.set` returns false after dropping the cached plans, and `_unsaved` puts "Not saved" in the notices. Delete an old copy only after `LS.set` of the new said true.
 - **A library with one bad entry is refused whole** (`isLibrary()`), before anything changes: once saved, such an entry leaves the app empty at every launch. A field the screens
@@ -211,7 +211,7 @@ A slate is `servings`, `exCals`, `excluded`, `trackingMode`, `skipDay`, `relaxSt
 - `body` and the past days (`HIST`, the "Start the week over" date) ride in the library file and the export. `applyLibrary` takes a file's `body` only without weigh-ins here, its past days only without
   foods or past days here, and a day the browser has itself stays. Today's plate is only in the PC's copy.
 - **The linked `food-library.json`** is a mirror, written at every `saveState()` without waiting. At launch it is read only when somebody else wrote it: `lk('fileAt')` is the file's time when both last
-  held the same. No time is kept while a save fails. `pickLibFile` refuses to link one `isLibrary()` does not know.
+  held the same. No time is kept while a save fails; a write that fails shows in Library (`_fileFailed`). `pickLibFile` refuses one `isLibrary()` does not know.
 - **Don't nag about a lapsed file permission**, nor ask at launch. It parks the handle in `_lapsedHandle`, silent unless `haveLocalLibrary()` is false; the banner comes only when a write finds the
   permission gone, with "Not now" (`_reauthMuted`). `reauthLibFile(handle, action)` is the one way back.
 
@@ -246,7 +246,7 @@ library without archived foods, and what was eaten.
 
 ## Testing
 
-Run what the change touches, the ones with a SEED with two seeds. The hidden-Chrome ones use his foods from the PC copy where they need them.
+Run what the change touches, the ones with a SEED with two seeds. Some use his foods from the PC copy.
 
 | check | time | run it after a change to |
 |---|---|---|
@@ -257,6 +257,7 @@ Run what the change touches, the ones with a SEED with two seeds. The hidden-Chr
 | `python tools/plan-check.py SEED` | 35 s | tapping, loosening, `settleSteps`, `goalInfo`, the food page, the worker: eats days by the cards and holds card and page to what they promise |
 | `python tools/days-check.py SEED` | 40 s | the day boundary, `HIST`, the week, `syncBodyDays`, `applyAutoGoal`, the backup: lives through months, without the planner |
 | `python tools/ai-check.py SEED` | 15 s | the assistant, against a stand-in as strict as OpenAI's server |
+| `python tools/file-check.py` | 15 s | Export, Import, the linked file: the real download and file chooser, a second window saving meanwhile |
 | `python tools/pc-copy/check.py SEED` | 20 s | the server, `libraryData`, `applyLibrary`, the day's fields, the day boundary, sharing: three devices at random, without the planner |
 | `python tools/pc-copy/both-check.py SEED` | 45 s | waiting taps, `settleSteps`, what a day holds: two devices on one day, with the planner |
 

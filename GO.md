@@ -19,6 +19,7 @@ None now.
 
 Candidate free-time work, one line each.
 
+- **Re-authorizing the library file overwrites what another browser wrote there.** Read in the code, 2026-12-28: `reauthLibFile` with `'save'` does not look at `fileAt`, as a launch does. Only with two browsers on one file and no sharing; `joinDocs` could put both together.
 - **Still no copy from the phone since Dec 25: look who asked.** From 2026-12-28, 02:03 on `tools/pc-copy/data/asked.json` has a line for each device and outcome. No line of the phone after he has used the app with Tailscale on: it is stopped on the phone (Chrome's permission, most likely). A refusal: that is the fault to mend.
 - **After more than a year without a weigh-in, the next one starts the weight estimate over.** By the rule, 2026-12-28: the year counts back from the last weigh-in, so a new one after such a gap stands alone and the burn is the formula's again. Cannot happen before 2028.
 - **A last tap may reach the PC only later, once the data grows.** Measured 2026-12-27: with a made-up year of weigh-ins and days a save is 55 KB. Above 60 (`syncPc`, `keepalive`) the browser may drop one still on its way when the app closes, and it goes at the next opening.
@@ -51,6 +52,13 @@ Candidate free-time work, one line each.
 ## Done and dead ends
 
 Newest first: date, item, what came of it. Older than these: **In short**, below.
+
+- **2026-12-28, Check, bugs: the library file, Export and Import** (no check had ever pressed them). Two faults, both older than this go, both made to happen on v90 and right on v91:
+  (1) **An import could wipe what another window had just saved.** With this window out of view while a file was chosen or read, food eaten in the other one was gone (2 servings, then none). The same when a linked file was opened, or read at launch. All three load first now.
+  (2) **A library file that could not be written said nothing:** its folder gone, Library went on with "Every change is also saved to your library file". Now it says that the file cannot be saved, and goes back by itself once a save gets through.
+  Held: the export is what is here and comes back the same in an empty browser; an empty, wrong or half file is refused; a damaged linked file is left alone; one written elsewhere comes in.
+  New: `tools/file-check.py`, 15 s, 18 things, all right. The rest: `names-check`, `body-sim`, `solver-check` OK; `press-check` 391 and 392 `--wide`, `plan-check` 181, `days-check` 231, `ai-check` 24, `pc-copy/check.py` 231, `both-check` 121 clean. `CACHE_VERSION` v91.
+  Not covered: the real file picker and a file on his disk (the file was a real one, in the browser's own storage).
 
 - **2026-12-28, free time, bug: a food the assistant gave more than 10 servings a day could not be edited any more** (nor one over 5,000 calories, nor one with a number below 0). Edit food refused to save anything of it, its name too, until that number was changed.
   Found by filling in every form as a hand would. Now the form allows what the food already has, and the assistant can no longer store a number below 0.
@@ -111,7 +119,7 @@ What the entries before those say that still counts. The whole story: `git show 
 - His phone: nothing here was seen or measured on it. Nor his phone sharing its day with the PC (the one-way copy before it did arrive, last on 12-25), nor the real assistant (always a stand-in) and what a web page it reads could talk it into (at worst wrong numbers on his foods).
 - His other apps on the same web address can read what this one keeps in the browser, the AI key too.
 - Design: the forms, Goals, Library, the assistant. Strangers: Goals, groups, the assistant, the library.
-- `press-check` leaves out files and export; `days-check` the linked file; `plan-check` the variety goals. The linked file was tried with a stand-in for the file picker, never on his disk.
+- `plan-check` leaves out the variety goals. The linked file was tried with a stand-in for the file picker, never on his disk.
 - A library three times his (99 foods): did not finish on a full PC, not measured.
 - Whether a day of his was ever counted twice before v85 (two windows at midnight): his past days are only on his phone.
 
