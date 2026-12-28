@@ -19,6 +19,9 @@ None now.
 
 Candidate free-time work, one line each.
 
+- **White words on the blue buttons are a little faint.** Measured 2026-12-28: a contrast of 3.2, and 4.5 is what small text wants (Save, Log, Send). A darker blue behind them: he would see it, a proposal.
+- **The assistant's Setup explains itself at too great length.** Seen 2026-12-28: five lines, with names out of the code (web_search). Two short sentences would do: a proposal.
+- **The list of orders above the foods is small for a finger.** Measured 2026-12-28: 32 pixels high, and just under it a miss adds a food. Taller, it moves the first cards down: a proposal.
 - **Re-authorizing the library file overwrites what another browser wrote there.** Read in the code, 2026-12-28: `reauthLibFile` with `'save'` does not look at `fileAt`, as a launch does. Only with two browsers on one file and no sharing; `joinDocs` could put both together.
 - **Still no copy from the phone since Dec 25: look who asked.** From 2026-12-28, 02:03 on `tools/pc-copy/data/asked.json` has a line for each device and outcome. No line of the phone after he has used the app with Tailscale on: it is stopped on the phone (Chrome's permission, most likely). A refusal: that is the fault to mend.
 - **After more than a year without a weigh-in, the next one starts the weight estimate over.** By the rule, 2026-12-28: the year counts back from the last weigh-in, so a new one after such a gap stands alone and the burn is the formula's again. Cannot happen before 2028.
@@ -52,6 +55,13 @@ Candidate free-time work, one line each.
 ## Done and dead ends
 
 Newest first: date, item, what came of it. Older than these: **In short**, below.
+
+- **2026-12-28, Check, design: the screens never looked at** (forms, Goals, Library, groups, activities, the assistant's Setup, Compare). Each opened at 412, 360 and 1600 px, with a long name, with nothing in it, and seven of them as low as with the keyboard up.
+  In good order: nothing cut off or sticking out, no field under the buttons. **One fault: a tap just under the ⋯ of a food card ate the food**, as the ⋯ took a finger over 29 px only. Some 90 other buttons were 32 to 40 high.
+  Now all but the list of orders take a press over 44 px, on a touch screen only, and look the same. A quick second press beside a small button counts as one at the same place. The last labels of 11 px in the dialogs are 12.
+  Proof: real touches in a hidden phone-size Chrome, 5 px under the ⋯: v91 ate the food, v92 opens its page, pressed twice too. Pictures of 16 screens, old and new: 13 the same to the pixel, 3 differ by the larger labels.
+  All eleven checks once, clean: `press-check` 401 and 402 `--wide`, `plan-check` 191, `days-check` 241, `ai-check` 25, `pc-copy/check.py` 241, `both-check` 131. `CACHE_VERSION` v92.
+  Not covered: his phone (Chrome there helps a finger that just misses, so it may have gone wrong less often), and the look of a long chat: my made-up one was drawn without its words.
 
 - **2026-12-28, Check, bugs: the library file, Export and Import** (no check had ever pressed them). Two faults, both older than this go, both made to happen on v90 and right on v91:
   (1) **An import could wipe what another window had just saved.** With this window out of view while a file was chosen or read, food eaten in the other one was gone (2 servings, then none). The same when a linked file was opened, or read at launch. All three load first now.
@@ -113,12 +123,12 @@ What the entries before those say that still counts. The whole story: `git show 
 - The sleep snack is 200, counts on yesterday and is a loss, never taken back (ba96). A day can be skipped, afterwards too (8ce8, 483e). Pace is a number he types, 0 to 2 lb a week (4d7a). The first automatic target looked good to him (ad09).
 - Temporary foods go in one tap (5ca8); To buy stands beside Archive (e88a); health of .20 and under is red (9acd). To-dos are on the Go page, not in this app (3d67).
 
-**Last checks of each kind:** bugs, security 12-28; speed, stranger 12-27; design 12-25; simplify 12-24 (planner), 12-25 (dialogs, assistant, saving), 12-28 (Weight, the styles): all of the app once.
+**Last checks of each kind:** bugs, security 12-28; speed, stranger 12-27; design 12-25 (daily screens), 12-28 (the rest); simplify 12-24 (planner), 12-25 (dialogs, assistant, saving), 12-28 (Weight, the styles): all of the app once.
 
 **Never looked at, or not tried**
 - His phone: nothing here was seen or measured on it. Nor his phone sharing its day with the PC (the one-way copy before it did arrive, last on 12-25), nor the real assistant (always a stand-in) and what a web page it reads could talk it into (at worst wrong numbers on his foods).
 - His other apps on the same web address can read what this one keeps in the browser, the AI key too.
-- Design: the forms, Goals, Library, the assistant. Strangers: Goals, groups, the assistant, the library.
+- Design: a long chat with the assistant. Strangers: Goals, groups, the assistant, the library.
 - `plan-check` leaves out the variety goals. The linked file was tried with a stand-in for the file picker, never on his disk.
 - A library three times his (99 foods): did not finish on a full PC, not measured.
 - Whether a day of his was ever counted twice before v85 (two windows at midnight): his past days are only on his phone.

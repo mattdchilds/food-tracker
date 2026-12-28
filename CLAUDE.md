@@ -1,7 +1,7 @@
 # Meal Planner: project notes
 
-Every session reads this file whole: it holds what the next one would break without knowing it. How a change came about is in git and `GO.md`.
-Make a line here shorter for each you add; no dates, proofs or stories.
+Every session reads this file whole: it holds what the next one would break without knowing it. The rest is in git and `GO.md`.
+Make a line here shorter for each you add; no dates or stories.
 
 ## Working agreements
 
@@ -135,7 +135,7 @@ card is replaced between press and release. `#top` is filled anew on purpose: ke
 
 `goalInfo(g, st)` is a goal against the day, in numbers, words and tone: use it wherever a goal is shown. A miss too small for the digits (.548 of .55) shows as the
 last number that is still a miss. A button names its action in `data-act`, looked up in `ACT` by one listener; a card is `data-food`.
-**Nothing may live in a hover text alone:** a phone has none.
+**Nothing may live in a hover text alone:** a phone has none. A button drawn under 44 px goes in the `pointer:coarse` list, which widens its press unseen.
 
 **Dialogs** go through `openModal`, which keeps the scroll place when the same title is drawn again: a list redraws itself by opening itself. Parts: `fg()` (the label
 holds its control), `.row`, `.picks`, a checkbox is a switch, `.mactions` last, always in view, with what saves or closes. Delete sits in the Edit of a thing, not in the
