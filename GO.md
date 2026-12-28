@@ -53,7 +53,7 @@ Newest first: date, item, what came of it.
   The shared copy does not hold the AI key. The PC's copy still refuses another site, a made-up host name and a call passed on without his login, and is tailnet only. No key, address or weigh-in in what was committed since.
   Mended, damage rather than a way in: (1) a food whose tags were text and not a list left the app empty at every launch (with a variety goal on); such a copy or file is refused whole now, as is a shared copy without its foods, goals or plate.
   (2) Half an emoji in one name (a text cut off in the middle of it) broke every save to the PC, for good and without a word: the PC writes it now.
-  Proof: 8 of the 572 failed before, 0 after; his own library and older copies still pass. `pc-copy/check.py` holds both now: 171 clean, `both-check` 71, `press-check` 331 and 332 `--wide`, `plan-check` 121, `days-check` 171, `ai-check` 17, `names-check`, `body-sim`, `solver-check` clean. `CACHE_VERSION` v84.
+  Proof: 10 of the 572 failed before, 0 after; his own library and older copies still pass. `pc-copy/check.py` holds both now: 171 clean, `both-check` 71, `press-check` 331 and 332 `--wide`, `plan-check` 121, `days-check` 171, `ai-check` 17, `names-check`, `body-sim`, `solver-check` clean. `CACHE_VERSION` v84. The PC copy program runs the new code (the first restart left it off for two minutes, the second brought it up).
   Not looked at: the real assistant, and his other apps on the same web address, whose pages can read what this one keeps in the browser.
 
 - **2026-12-28, Check, bugs: the wide look on the PC and the six changes of the day before.** Read through, three faults made to happen with a real mouse on v82, all mended.
