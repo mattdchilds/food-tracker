@@ -108,7 +108,7 @@ window.__step = async (rnd) => {
     const set = v => { e.value = v; e.dispatchEvent(new Event('input', {bubbles: true})); e.dispatchEvent(new Event('change', {bubbles: true})); said = `${title}${label} = ${v}`; };
     if (e.matches('select')) set(pick([...e.options]).value);
     else if (e.matches('input') && e.type !== 'checkbox') set(
-      e.type === 'number' ? pick(['', '0', '1', '2', '7.5', '180', '250', '600', '-5', '99999', String(+e.value * 1.1), e.value])
+      e.type === 'number' ? pick(['', '0', '1', '2', '7.5', '180', '250', '600', '-5', '99999', String(+(+e.value * 1.1).toPrecision(4)), e.value])
       : e.type === 'range' ? pick(['0', '.35', '.6', '1']) : e.type === 'date' ? pick(['', addDays(todayStr(), -3), addDays(todayStr(), -1), todayStr(), addDays(todayStr(), 2)])
       : pick(['', '  ', 'Chili', 'A "b" <i>c</i> & \'d\'', 'Peanut butter, crunchy, no added sugar, from the big jar', 'Zoete', e.value]));
     else { press = e.type !== 'checkbox' && !e.matches('[data-bar][aria-pressed=true]') && !(e.type === 'submit' && e.form && !e.form.checkValidity()); said = title + (e.matches('.fc') ? 'card ' : '') + label;

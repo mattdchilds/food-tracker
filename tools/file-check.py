@@ -14,6 +14,7 @@ URL = 'https://meals.test/'      # no such place: the page is handed over below,
 INIT = r"""
 (() => {
   window.__alerts = []; window.alert = t => __alerts.push(t);
+  window.__asked = []; window.__yes = true; window.confirm = t => { __asked.push(t); return __yes; };
   FileSystemFileHandle.prototype.queryPermission = async () => localStorage.getItem('__perm') || 'granted';
   FileSystemFileHandle.prototype.requestPermission = async () => { localStorage.removeItem('__perm'); return 'granted'; };
   const root = () => navigator.storage.getDirectory();
@@ -100,6 +101,20 @@ def main():
             choose(g, bad)
             g.evaluate('__until(() => __alerts.length)')
             check('refused: ' + text, (g.evaluate('__alerts.length'), here(g)), (1, 'Apple é <b>,Bread'))
+
+        # Import asks before it goes over foods that are here, and not in an empty browser
+        lone = os.path.join(tmp, 'lone.json')
+        with open(lone, 'w', encoding='utf-8') as f:
+            json.dump({**lib, 'custom': [{'id': 'z1', 'name': 'Zucchini', 'cal': 20}]}, f)
+        check('nothing asked until now', g.evaluate('__asked.length'), 0)
+        for yes, names in ((False, 'Apple é <b>,Bread'), (True, 'Zucchini')):
+            g.evaluate('yes => { __yes = yes; __asked.length = 0; }', yes)
+            choose(g, lone)
+            g.evaluate('__until(() => __asked.length)')
+            g.wait_for_timeout(300)
+            check('Import over foods, answered %s' % yes, (g.evaluate('__asked.length'), here(g)), (1, names))
+        choose(g, out)
+        g.evaluate('__until(() => S.custom.length === 2)')
 
         # Another window saves while the file is being chosen, or read
         w = window(two)

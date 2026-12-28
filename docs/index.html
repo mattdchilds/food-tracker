@@ -1564,6 +1564,7 @@ function importLibraryJSON(){
     try{
       const data=JSON.parse(await file.text());
       if(!isLibrary(data)) throw new Error('bad format');
+      if(haveLocalLibrary()&&!confirm(`Replace all your foods and goals with this file’s, from ${new Date(file.lastModified).toLocaleDateString()}?`)) return;
       rolloverIfNeeded();
       applyLibrary(data);
       dayChanged(); openLibraryModal();
@@ -3123,6 +3124,7 @@ function perCalRanges(foods, goals){
 }
 // Only what stands out is coloured: a food that is good or bad at something for its calories
 function foodTone(f, g, ranges){
+  if(isGap(f,g)) return '';
   let s=.5;
   if(isAvg(g)){ if(g.threshold<=1) s=isCap(g)?1-getMetric(f,g):getMetric(f,g); } // another scale than 0 to 1: no colour
   else if(ranges[g.id]&&f.cal>0){
@@ -3133,7 +3135,9 @@ function foodTone(f, g, ranges){
   const [bad,warn]=isAvg(g)?[.2,.45]:[.08,.22];
   return s>=.8?'c-ok':s<=bad?'c-bad':s<=warn?'c-warn':'';
 }
-function foodVal(f, g){ return fmtBig(getMetric(f,g),g); }
+// A gap is a dash, not the 0 or the default it counts as
+function isGap(f, g){ return g.id!=='cal'&&g.type!=='count_min'&&!hasMetric(f,g); }
+function foodVal(f, g){ return isGap(f,g)?'–':fmtBig(getMetric(f,g),g); }
 
 function valsHtml(f, goals, ranges){
   return `<div class="a-vals">${goals.map(g=>`<span><small>${esc(shortName(g))}</small><b class="${foodTone(f,g,ranges)}">${foodVal(f,g)}</b></span>`).join('')}</div>`;
@@ -3197,7 +3201,7 @@ function sheetRows(f){
   const goals=goalsOn(), ranges=perCalRanges(allFoods(),goals), now=S.servings; S.servings={...now,[f.id]:servingsOf(f.id)+1};
   const st=computeStats(); S.servings=now;
   return '<div class="sh-row h"><span></span><span>One serving</span><span>Day with one more</span></div>'+goals.map(g=>{ const i=goalInfo(g,st), cal=g.type==='range';
-    return `<div class="sh-row"><span>${esc(g.name)}</span><b class="${cal?'':foodTone(f,g,ranges)}">${foodVal(f,g)}${g.unit&&!cal?' '+esc(g.unit):''}</b><span class="c-${i.tone}">${i.now} / ${i.aim}</span></div>`; }).join('');
+    return `<div class="sh-row"><span>${esc(g.name)}</span><b class="${cal?'':foodTone(f,g,ranges)}">${foodVal(f,g)}${g.unit&&!cal&&!isGap(f,g)?' '+esc(g.unit):''}</b><span class="c-${i.tone}">${i.now} / ${i.aim}</span></div>`; }).join('');
 }
 function openFoodSheet(id){
   const f=getFoodById(id); if(!f) return;
@@ -3521,6 +3525,7 @@ function dialogOpen(){ return !document.getElementById('overlay').classList.cont
 let _typed=false; // something in the open dialog was changed by hand
 let _byKey=false; // the last press was on the keyboard
 let _back=null;   // what a dialog opened by key gives the focus back to
+let _closer=null; // the phone's Back closes the open dialog, not the app
 function openModal(html, onSubmit){
   _typed=false;
   const box=document.getElementById('mbox'), over=document.getElementById('overlay');
@@ -3528,6 +3533,7 @@ function openModal(html, onSubmit){
   const title=()=>box.querySelector('h2')?.textContent, was=dialogOpen()?title():null, at=box.scrollTop;
   box.innerHTML=html;
   over.classList.remove('h');
+  if(!_closer&&window.CloseWatcher){ _closer=new CloseWatcher(); _closer.onclose=()=>{ _closer=null; closeModal(); }; }
   if(!was){ const on=document.activeElement; _back=_byKey?on:null; if(!box.contains(on)) on?.blur(); } // or Enter would press what is behind
   box.scrollTop=title()===was?at:0;
   if(onSubmit){
@@ -3544,6 +3550,7 @@ function changes(form){
 }
 // settleSteps() holds still while a dialog is open: the render lets it go on
 function closeModal(){
+  _closer?.destroy(); _closer=null;
   document.getElementById('overlay').classList.add('h');
   document.getElementById('app').inert=false;
   _back?.focus({preventScroll:true}); _back=null;
@@ -3752,9 +3759,9 @@ function foodFields(f){
     <h3>One serving has</h3>
     <div class="two">
       ${fg('Calories',`<input type="number" name="cal" value="${f.cal??''}" required min="0" max="${Math.max(5000,f.cal||0)}" placeholder="0" inputmode="numeric">`)}
-      ${goals.filter(g=>!slides(g)).map(g=>fg(`${esc(g.name)}${g.unit?` <small>${esc(g.unit)}</small>`:''}`,`<input type="number" name="ex_${esc(g.id)}" value="${val(g)||''}" min="0" step="any" placeholder="0" inputmode="decimal">`)).join('')}
+      ${goals.filter(g=>!slides(g)).map(g=>fg(`${esc(g.name)}${g.unit?` <small>${esc(g.unit)}</small>`:''}`,`<input type="number" name="ex_${esc(g.id)}" value="${val(g)||''}" min="0" step="any" placeholder="${f.id&&isGap(f,g)?'–':0}" inputmode="decimal">`)).join('')}
     </div>
-    ${goals.filter(slides).map(g=>fg(`${esc(g.name)} <output>${val(g).toFixed(2)}</output>`,`<input type="range" name="ex_${esc(g.id)}" value="${val(g)}" min="0" max="1" step="0.05">`)).join('')}
+    ${goals.filter(slides).map(g=>fg(`${esc(g.name)} <output>${f.id&&isGap(f,g)?'–':val(g).toFixed(2)}</output>`,`<input type="range" name="ex_${esc(g.id)}" value="${val(g)}" min="0" max="1" step="0.05">`)).join('')}
     ${aiVarietyOn()?fg('Variety tags <small>1 to 3 food families, with commas</small>',`<input type="text" name="vtags" value="${esc((f.vtags||[]).join(', '))}" placeholder="pizza (empty: a family of its own)">`):''}`;
 }
 // What the fields say, over what the food had
@@ -4060,7 +4067,7 @@ function endDayNow(){
 
 // ── Reset Day ─────────────────────────────────
 function resetDay(){
-  if(!confirm('Clear all eaten foods for today?')) return;
+  if(!confirm(`Clear today’s foods and exercise?${S.temp.length?' Temporary foods are deleted too.':''}`)) return;
   S.servings={}; S.exCals=0; S.temp=[]; S.excluded={}; S.trackingMode=S.skipDay=false; S.relaxSteps={}; keepWaiting([]);
   document.getElementById('ex-input').value='';
   dayChanged();
@@ -4283,7 +4290,7 @@ function aiExecTool(name,args){
 function aiUpdateFoods(args){
   const items=Array.isArray(args.updates)?args.updates:[];
   if(!items.length) return {ok:false,error:'updates array is empty'};
-  let updated=0; const missed=[], similar={};
+  const updated=[], missed=[], similar={};
   for(const it of items){
     const {f,near}=aiFindFood(it?.food);
     if(!f){ missed.push(it?.food||'(blank)'); if(near.length) similar[it.food]=near; continue; }
@@ -4303,7 +4310,7 @@ function aiUpdateFoods(args){
     const hasEx=Object.keys(ex).length>0;
     if(!Object.keys(upd).length&&!hasEx){ missed.push(f.name+' (no recognized fields)'); continue; }
     patchFood(f.id, o=>({...o,...upd,...(hasEx?{extras:{...o.extras,...ex}}:{})}));
-    updated++;
+    updated.push(f.name);
   }
   saveState(); render();
   return {ok:true,updated,missed,...(Object.keys(similar).length?{similar,
@@ -4398,12 +4405,12 @@ function renderChatLog(){
   const line=(cls,text)=>`<div class="chat-msg ${cls}">${text}</div>`;
   const did=r=>!r.ok ? line('sys',`⚠ ${esc(r.error||'tool failed')}`)
     : line('tool', r.searched!==undefined ? `🔍 Searched the web${r.searched?`: “${esc(r.searched)}”`:''}`
-      : r.updated!==undefined ? `✓ Updated ${r.updated} food${r.updated===1?'':'s'}${r.missed.length?` — skipped: ${esc(r.missed.join(', '))}`:''}`
+      : r.updated!==undefined ? `✓ Updated ${esc(r.updated.slice(0,4).join(' · '))||'no food'}${r.updated.length>4?` and ${r.updated.length-4} more`:''}${r.missed.length?` — skipped: ${esc(r.missed.join(', '))}`:''}`
       : `✓ Added "${esc(r.added)}" — ${r.cal} cal (${r.permanent?'saved to library':'temporary, today only'})`);
   const pics=m=>m.photos?.length?`<div class="chat-pics sent">${m.photos.map(p=>`<img class="chat-pic" src="${p.url}" alt="Your photo">`).join('')}</div>`:'';
   const KIND={user:'user',assistant:'ai',_sys:'sys'};
   el.innerHTML=(AI.msgs.length ? AI.msgs.map(m=>m.role==='tool'?did(m.result):pics(m)+(m.content?line(KIND[m.role],esc(m.content)):'')).join('')
-      : line('sys',`Ask me to add foods — e.g. "add a bowl of chili as a temp food" — and I'll estimate the values. For brand or restaurant items I can search the web for the real nutrition numbers — e.g. "look up a McDonald's Big Mac and add it". Or say "tag my library" to set variety tags on everything.`))
+      : line('sys',`Try “Look up a Big Mac and add it” or “${aiVarietyOn()?'Tag my library':'Fill in what is missing'}”.`))
     +(AI.busy ? '<div class="chat-msg ai" style="color:var(--muted)">…</div>' : '');
   el.scrollTop=el.scrollHeight;
   document.getElementById('chat-send').disabled=AI.busy||AI.opening>0;
@@ -4417,7 +4424,7 @@ function openAISettingsModal(){
     <form autocomplete="off">
       ${fg('OpenAI API key',`<input type="password" name="key" value="${esc(aiKey())}" placeholder="sk-..." autocomplete="off">`)}
       ${fg('Model',`<input type="text" name="model" value="${esc(aiModel())}">`)}
-      <p class="say">The key is stored only in this browser and sent directly from your device to api.openai.com. Get one at platform.openai.com → API keys. The assistant can search the web for nutrition facts; pick a model that supports the web_search tool (any gpt-6 model does; gpt-6-luna is the cheapest).</p>
+      <p class="say">The key stays in this browser and goes only to OpenAI: get one at platform.openai.com. Any gpt-6 model works, gpt-6-luna is the cheapest.</p>
       <div class="mactions"><button type="submit" class="btn pri">Save</button><button type="button" class="btn btn-cancel">Cancel</button></div>
     </form>`,
     form=>{

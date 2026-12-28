@@ -248,7 +248,7 @@ def main():
             if c['busy']:
                 fault('still busy')
                 break
-            empty = not c['lines'] or c['lines'][0].startswith('Ask me')
+            empty = not c['lines'] or c['lines'][0].startswith('Try “')
             if ended:
                 if not empty or c['field']:
                     fault('New chat did not end the one before')
