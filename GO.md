@@ -6,8 +6,8 @@ Written by `/go` sessions (`.claude/skills/go/SKILL.md`). Matthew's own queue is
 
 What waits on your eyes or a decision. Delete an entry once answered.
 
-- **The copy of your foods on the PC is switched off.** It has been off since the PC came back up on Friday at 22:58, and until it is on, what changes on your phone is on your phone only. Go page, Servers, Meal library copy, Start (10 seconds).
-  A go may not start a server that is off. The last copy is from Friday, 5:50 in the morning; your phone sends the rest by itself when you open the app.
+- **One switch on the PC, and your phone and PC show the same day.** In the PC's browser: Meal Planner, menu, Library and backup, "Same on phone and PC"; say yes if Chrome asks about your network, and yes to using the foods there.
+  Open the app on your phone once before that: it has the switch on already and sends your newest day first. One minute.
 
 - **Less to read, and the food you just tapped in view?** 1. The menu fits on one screen: only names, and what resets or ends something stands apart. Add a food and the assistant keep their buttons at the top.
   2. Exercise first under the top, the three explanations gone: what "Ate extra to sleep" does stands on its button. 3. Eaten today counts the foods and begins with the last one tapped, so a wrong tap is one press from gone;
@@ -19,11 +19,10 @@ What waits on your eyes or a decision. Delete an entry once answered.
 "Make a desktop version of app (I'd use thru home app)" (2026-12-26)
 **Fixed:** one app, one file: the phone keeps its one column (his choice, 4f30), the wide look is for wide windows only. Opened from Home, in the same tab.
 **Steps**
-- The same day on phone and PC: today, the "To buy" marks and food changes on one show on the other. Today a browser on the PC has its own day and foods, so a desktop version alone would plan from an empty plate. Over the PC's own server
-  (`tools/pc-copy`), which now only takes a copy; decide first what wins when both changed. Proof: two hidden browsers against `serve.py`, taps on both, one of them away for a while. It works for him only while that server is on (For Matthew).
 - The look he picks, on a window from some 1,100 pixels. Waits: which of the three (asked 2026-12-27). Proof: 1600 x 900 and 1100 wide with his foods, `press-check` at that size too, the phone pixel for pixel as before.
 - Mouse and keys: Escape closes a dialog, typing finds a food. Proof: a hidden browser, by keys only.
 **Done**
+- 2026-12-27: the same day, foods, goals and weigh-ins on every device with "Same on phone and PC" on. Works once he has ticked it on the PC (For Matthew).
 - 2026-12-27: three pictures with his foods, `I:/go/data/shown/meals-desktop-20261227/` (`mock.py` there draws them over the real page: a start for the CSS).
 
 ## Menu
@@ -39,7 +38,6 @@ Candidate free-time work, one line each.
 - Proposal: a launch without the permission for the linked library file (PC) says so only in Library and backup, also when foods change after it. A banner at the first
   changed food or goal would tell him; it would also be one more nag, and nothing is lost meanwhile (the browser's copy wins).
 - Seen in the bug check of 2026-12-23: archiving a food eaten today takes it off today's plate, calories and all, without a word (Delete does too, but asks first). He would notice a change: a proposal.
-- **What he ate today is in no backup**: a phone wiped at noon loses that morning. The past days are in it since 2026-12-25; today's plate would go to the PC at every tap, so it was left out.
 - Proposal: Restore on a day that cannot finish on the plain goals loosens them again at once, as it should, so the button seems to do nothing. A word saying so, or no button then.
 - A chart or line in ⚖ Weight for calories logged per day against the target, from `body.days`: the data is already kept.
 - The estimator ignores today's food until the day finalizes; a weigh-in taken the morning after a big untracked day reads as scale noise. Fine so far, worth a second look once real data exists.
@@ -54,6 +52,19 @@ Candidate free-time work, one line each.
 ## Done and dead ends
 
 Newest first: date, item, what came of it.
+
+- **2026-12-27, the shared day released (to-do c1a4, first step).** The PC crashed at 18:41, before the go below could commit; its files were whole. The restart had started the copy server on the new code, which refuses what the old app sends (400),
+  so until this push the phone's copy was not taken. Read through and tested anew, app unchanged: `names-check`, `body-sim`, `solver-check` OK, `press-check` seeds 201 and 202, `plan-check` seed 21 clean.
+  Two checks were wrong, not the app. `pc-copy/check.py` seed 21: a device whose clock is two days ahead of the shared day stays there when another ends the day; the check wanted all on its date. Now it asks for the next day exactly; seeds 21, 23, 24 clean.
+  `days-check.py` seed 62 (the version before failed it too): a flight west after midnight brings yesterday's date back on a new, empty plate, and the target may settle anew for it, 10 calories here; the check went by the date alone. Seeds 61, 62, 63 clean.
+  The way over Tailscale answers the app's address with the copy and refuses another (403), tried from the PC itself. Not seen: his phone sending.
+
+- **2026-12-27, to-do c1a4, its first step: one day on phone and PC.** The switch "Keep a copy on my PC" is now "Same on phone and PC": what is eaten, loosened, bought, weighed or changed on one is on the other within 15 s, at once on opening it. Changed on both while
+  apart: put together, every tap counted once. Ending the day on one ends it on the other. How: `CLAUDE.md`, Shared with the PC. Today's plate is in the PC's copy with it.
+  Proof: `tools/pc-copy/check.py`, three hidden devices against `serve.py`, seeds 1 to 8, some 1,400 random steps with devices offline, answers lost (up to 86 a run), apps closed mid-save and days ended: the same on all, and equal to books kept beside them. With the planner on and a copy of
+  his foods, 412 x 840 beside 1600 x 900, from today's state (the phone switched on, the PC empty and first): plates put together, the same loosened steps, no save while nobody touches it. That run found that ending the day alone was not sent: mended, in the check now.
+  Honest limits: the same food tapped on both while apart counts twice, since nobody can tell it from two servings; one field changed on both keeps the later change. Not seen: the real way over Tailscale, the server is off.
+  `names-check`, `body-sim`, `solver-check` OK; `press-check` seeds 191 and 192, `days-check` seeds 51 and 52, `plan-check` seed 13 clean. `CACHE_VERSION` v71.
 
 - **2026-12-27, to-dos 483e and c1a4, and the Home button (0097, sent by Home's go: true, done).** Home button: a house before the calories, back to his front page in the same tab; unseen until Home has opened the app on that device.
   Proof: hidden Chromium with his foods, 412 x 840 and 1600 x 900: hidden for a stranger, there after coming from Home and after a reload, lands on Home, no line of the top wraps for it at 412.

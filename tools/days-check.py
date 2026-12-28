@@ -38,7 +38,7 @@ class Books:
     def __init__(self, now, cal):
         self.now, self.zone, self.cal = now, EAST, cal          # cal: food id -> calories
         self.shift, self.reset, self.past, self.log, self.weighed = None, '', {}, {}, set()
-        self.day = self.real()
+        self.day, self.slates = self.real(), 0                     # slates: how many days were put away
         self.clear()
 
     def clear(self):
@@ -64,6 +64,7 @@ class Books:
                 if self.skip or 's' in self.log[self.day]:
                     rec['skip'] = self.log[self.day]['s'] = 1
             self.clear()
+            self.slates += 1
         self.day = day                                           # an earlier date than it was: the plate comes along
         self.past = {d: r for d, r in self.past.items() if d >= day - timedelta(60)}
 
@@ -128,7 +129,7 @@ def main():
         ids = [i for i, c in books.cal.items() if c >= 80]
         pg.evaluate("() => { Object.assign(S.body, {on: true, heightIn: 70, age: 40}); logWeight(todayStr(), 180); applyAutoGoal(true); dayChanged(); }")
         books.weighed.add(books.day)
-        settled, before = None, None                             # (day, target, has he eaten) as last seen; (day, target) of the day before
+        settled, before = None, None                             # (day, target, has he eaten, slates) as last seen; (day, target) of the day before
 
         def check(pg):
             nonlocal settled, before
@@ -156,14 +157,15 @@ def main():
                 same('the average of the week', round(s['avg'], 6), round(sum(n for _, n in week) / max(1, len(week)), 6))
             same('days that were not put away', [k for k in s['keys'] if k != str(books.day)], [])
             if settled:
-                day, was, ate = settled
-                if books.day == day and ate and s['target'] != was:
+                day, was, ate, slates = settled
+                # After a flight west over midnight the date is back, but on a new, empty plate
+                if books.day == day and books.slates == slates and ate and s['target'] != was:
                     fault('the calorie target moved after he had eaten', f'on {day}: {was} to {s["target"]}')
                 if books.day != day:
                     before = (day, was)                          # what the day before ended on: today may sit 20 a day from it
                 if before and abs(s['target'] - before[1]) > 20 * max(1, abs((books.day - before[0]).days)):
                     fault('the calorie target jumped', f'{before} to {books.day}: {s["target"]}')
-            settled = (books.day, s['target'], bool(books.plate))
+            settled = (books.day, s['target'], bool(books.plate), books.slates)
 
         def back(pg):
             """He opens the app, or looks at it again."""

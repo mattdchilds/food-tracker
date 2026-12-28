@@ -321,7 +321,7 @@ the solver just sees a different number.
 - Weigh-ins can't be recomputed, so `body` rides in the library file and the
   JSON export — but `applyLibrary` only adopts a file's copy when this browser
   has no weigh-ins. The past days (`HIST`, and the "Start the week over" date) ride along by the same rule: only a browser
-  without foods or without past days of its own takes them, and a day it has itself stays. Today's plate is in no backup. No personal numbers belong in the source: the repo is public.
+  without foods or without past days of its own takes them, and a day it has itself stays. Today's plate is only in the PC's copy. No personal numbers belong in the source: the repo is public.
 
 ## Day boundary
 
@@ -402,15 +402,22 @@ edit instead of dropping it. A slider stops at every .05, so it counts only once
   when a write finds the permission gone (not after a launch without it: `saveLibraryToFile` stops first), carries a "Not now"
   (`_reauthMuted`, session-scoped), and the status plus a Re-authorize button
   live in Library. `reauthLibFile(handle, action)` is the one re-grant path.
-- **Copy on the PC** (Library → "Keep a copy on my PC", off until ticked;
-  asked for by the user, to-do d3b3). `sendPcCopy()` posts `libraryData()`, the
-  same object as a library file or an export, to `tools/pc-copy/serve.py` on the
-  PC through `tailscale serve` on https port 8445: 3 s after a change, on leaving
-  or returning to the app, and at launch, and only when it differs from what the
-  PC is known to hold. It is silent when the PC is away. Ticking the box on a
-  browser with no library of its own (`haveLocalLibrary()`) brings the PC's copy
-  back; on any other, that browser's data wins and the server keeps older copies
-  under `tools/pc-copy/data/days/` (gitignored). The server answers only the
+- **Shared with the PC** (Library → "Same on phone and PC", off until ticked; to-dos d3b3 and c1a4). Every browser with the switch
+  on holds the same foods, goals, weigh-ins, past days and day; the sort, the bar's question and the AI key stay each one's own.
+  `shareDoc()` (`libraryData()` plus the day) goes to `tools/pc-copy/serve.py` through `tailscale serve` on https port 8445: 1 s after a
+  change, on leaving or returning, at launch; in view it looks every 15 s. Silent when the PC is away. The PC's file is the backup too.
+  - The server takes a save only on top of the newest `rev`; else the app gets the other's copy and `joinDocs(base, mine, theirs)` puts both
+    together. `base`, the last common copy, is in `lk('sync')`. One side changed: taken. Both: field by field, the later change; servings and
+    exercise **add up**, so the base must be right or food counts twice. That is why a save on its way is kept (`sent`) and the server names the
+    last one it took of each device (`acks`): an app closed right after a tap never hears the answer. No room for the base: none is kept
+    (`keepSync`), and without one the larger number counts.
+  - Copies are compared as seen from the same day (`asOf`), the later of the two. What a device works out by itself at a new day (`SETTLED`, frozen
+    calories, scores) is no change (`changedSince`), so a PC left on cannot end the day of a phone still on yesterday's; End the day does.
+    A new field that is worked out and not entered belongs in that list, or idle devices send for nothing.
+  - `takeDoc()` saves the outcome as another window would, and `rolloverIfNeeded()` loads it: dialogs, workers and waiting taps need nothing of their own.
+  - Ticked in a browser without a library (`haveLocalLibrary()`): the PC's copy comes in. With one: it asks, and yes replaces what is there.
+    A copy with `rev` 0 is from before sharing; the phone's goes over it. While shared, a linked file is written, not read.
+  Older copies are kept under `tools/pc-copy/data/days/` (gitignored). The server answers only the
   Pages origin and, over Tailscale, only the user's own login: keep both checks.
   `tailscale status` can take over 30 s on a full PC, so no request waits for it: `data/tailnet.json` keeps its last
   answer over a restart (`Owner`).
@@ -419,8 +426,9 @@ edit instead of dropping it. A slider stops at every .05, so it counts only once
   its old code until Windows restarts it. Chrome asks before the app may reach the PC;
   once refused it fails like a PC that is off, so `setPcCopy()` looks the permission up.
   A copy that is gone or damaged (a hard crash of the PC) is answered with the newest older one that can be read (`Store.newest`).
-  `python tools/pc-copy/check.py` (11 s) wipes a phone and brings it back, against `serve.py` itself in a folder of its own:
-  run it after a change to the server, `libraryData`, `applyLibrary` or `setPcCopy`.
+  `python tools/pc-copy/check.py SEED` (20 s) wipes a phone and brings it back, then lets three devices tap, go offline, lose answers, close
+  and change days at random against books of its own, with `serve.py` itself in a folder of its own: run it with two seeds
+  after a change to the server, `libraryData`, `applyLibrary`, the day's fields, the day boundary or anything in this part. The planner is not in it.
   `tools/pc-copy/setup.cmd` is the one-time switch-on (Startup shortcut plus
   `tailscale serve`), and the user runs it himself.
 - Day state is ephemeral by design: `servings`, `exCals`, `excluded`,

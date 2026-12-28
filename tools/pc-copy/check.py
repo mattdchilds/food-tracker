@@ -1,12 +1,14 @@
-"""Does the copy on the PC hold what the phone holds, and does a wiped phone get all of it back?
+"""Does the copy on the PC hold what the phone holds, does a wiped phone get all of it back, and do three devices that
+share it end up with the same day, with every tap of each in it once?
 
-    python tools/pc-copy/check.py
+    python tools/pc-copy/check.py [SEED [ROUNDS]]
 
 The app in a hidden browser against serve.py itself, on a port and in a folder of its own: his copy and his server are not touched,
 nothing leaves the PC. Not in it: Tailscale, and Chrome's question about devices on the network. Made-up foods only.
 """
 import json
 import os
+import random
 import sys
 import tempfile
 import threading
@@ -31,14 +33,128 @@ FILL = """() => {
   applyAutoGoal(true); dayChanged(); }"""
 LIB = '() => JSON.parse(JSON.stringify(libraryData()))'
 WEEK = "() => [weekRelaxDays(), weekRelaxAvg(), S.goals.find(g => g.id === 'cal').goal]"
-SEND = 'async () => { _pcSent = null; await sendPcCopy(); }'
+SEND = "async () => { patchFood('c2', f => ({...f, cal: f.cal + 1})); saveState(); await sendPcCopy(); }"
+# A clock that can be put forward: the day changes while an app is open, or closed
+CLOCK = """{ const D = Date; let add = +(localStorage.getItem('test-days') || 0);
+  window.daysOn = n => { add = n; localStorage.setItem('test-days', n); };
+  window.Date = class extends D { constructor(...a) { if (a.length) super(...a); else super(D.now() + add * 864e5); } static now() { return D.now() + add * 864e5; } }; }"""
+SETTLE = """async () => { for (let i = 0; i < 2; i++) { _pcFailed = 0; await sendPcCopy(); while (_pcBusy) await new Promise(r => setTimeout(r, 20)); } }"""
+ALL = """() => { const {at, ...d} = shareDoc(), order = o => Array.isArray(o) ? o.map(order) : o && typeof o === 'object'
+  ? Object.fromEntries(Object.keys(o).sort().map(k => [k, order(o[k])])) : o; return order(JSON.parse(JSON.stringify(d))); }"""
 wrong = 0
+met = {'taken': 0, 'another was first': 0, 'unheard': 0}
 
 
 def same(what, is_, should=True):
     global wrong
     wrong += is_ != should
     print(('ok     ' if is_ == should else 'WRONG  ') + what + ('' if is_ == should else '\n       is     %.300s\n       should %.300s' % (is_, should)))
+
+
+def together(phone, up, down, data):
+    """Three devices, each with a book of its own taps by date and food; now and then one is out of reach, unheard, closed, or a day on."""
+    seed = int(sys.argv[1]) if len(sys.argv) > 1 else 1
+    rnd = random.Random(seed)
+    for n in os.listdir(data):
+        if n.endswith('.json'):
+            os.remove(os.path.join(data, n))
+    for n in os.listdir(os.path.join(data, 'days')):
+        os.remove(os.path.join(data, 'days', n))
+    nets = [{'is': 'on'} for _ in range(3)]
+    dev = [phone(n) for n in nets]
+    for pg in dev:
+        pg.on('dialog', lambda q: q.accept())
+    dev[0].evaluate(FILL)
+    for pg in dev:
+        pg.evaluate('() => setPcCopy(true)')
+    start = dev[0].evaluate(ALL)
+    same('three devices begin the same', [pg.evaluate(ALL) == start for pg in dev], [True] * 3)
+    book = {d: dict(r['servings']) for d, r in start['hist'].items()}
+    weights, names, buy, ex, new = {w['d']: [w['lb']] for w in start['body']['weights']}, {}, set(), {}, []
+    foods, days = ['c%d' % i for i in range(1, 13) if i not in (4, 5)], 0
+    for turn in range(int(sys.argv[2]) if len(sys.argv) > 2 else 160):
+        i = rnd.randrange(3)
+        pg, do = dev[i], rnd.random()
+        if do < .5:
+            f = rnd.choice(foods)
+            on = pg.evaluate("id => { rolloverIfNeeded(); forceAddServing(id); return S.dayDate; }", f)
+            book.setdefault(on, {})[f] = book.get(on, {}).get(f, 0) + 1
+        elif do < .6:                                             # each takes off only its own foods: two that take off the same serving are one
+            f = rnd.choice(foods[i::3])
+            on, had = pg.evaluate("id => { rolloverIfNeeded(); const n = servingsOf(id); removeServing(id); return [S.dayDate, n]; }", f)
+            if had:
+                book[on][f] -= 1
+        elif do < .65:
+            f = rnd.choice(foods)
+            names[f, i] = turn
+            pg.evaluate("([id, k, v]) => { rolloverIfNeeded(); patchFood(id, f => ({...f, extras: {...f.extras, [k]: v}})); dayChanged(); }", [f, ['protein', 'health', 'sugar'][i], turn])
+        elif do < .68 and i == 0:
+            on = pg.evaluate("n => { rolloverIfNeeded(); S.exCals = n; dayChanged(); return S.dayDate; }", turn + 1)
+            ex[on] = turn + 1
+        elif do < .71:
+            d, lb = pg.evaluate("n => { rolloverIfNeeded(); const d = addDays(todayStr(), -n); logWeight(d, 170 + n / 10); dayChanged(); return [d, 170 + n / 10]; }", 30 + turn)
+            weights.setdefault(d, []).append(lb)                  # two of one date, apart: either will do
+        elif do < .74:
+            pg.evaluate("n => { rolloverIfNeeded(); S.custom.push({id: 'new' + n, name: 'New ' + n, cal: 50, extras: {}}); dayChanged(); }", turn)
+            new.append('new%d' % turn)
+        elif do < .77:
+            pg.evaluate("() => { rolloverIfNeeded(); patchFood('c%d', f => ({...f, archived: 'shop'})); dayChanged(); }" % (6 + i))
+            buy.add('c%d' % (6 + i))
+        elif do < .79 and days < 5:
+            pg.evaluate("() => endDayNow()")
+            days += 1
+        elif do < .82 and days < 5:
+            days += 1
+            for k, other in enumerate(dev):
+                other.evaluate("n => { daysOn(n); }", days)
+        elif do < .92:
+            nets[i]['is'] = rnd.choice(['on', 'on', 'off', 'deaf'])
+        elif do < .95:
+            pg.evaluate("() => { sendPcCopy(); }")                # closed in the middle of it
+            pg.reload()
+        else:
+            for other in dev:
+                other.evaluate("() => { _pcFailed = 0; sendPcCopy(); }")
+        if rnd.random() < .4:
+            pg.evaluate(SETTLE)
+    for n in nets:
+        n['is'] = 'on'
+    for _ in range(3):
+        for pg in dev:
+            pg.evaluate(SETTLE)
+    end = [pg.evaluate(ALL) for pg in dev]
+    for k in end[0]:
+        for i in (1, 2):
+            same('seed %d, %d: the same on all: %s' % (seed, i, k), end[i].get(k), end[0][k])
+    print('       saves', met)
+    e = end[0]
+    ate = {d: r['servings'] for d, r in list(e['hist'].items()) + [(e['day']['date'], e['day'])]}
+    def tidy(b):
+        return {d: {f: n for f, n in sorted(r.items()) if n} for d, r in sorted(b.items()) if any(r.values())}
+    same('every tap of the three is there, once, on its day', tidy(ate), tidy(book))
+    got_ex = {d: r['exCals'] for d, r in list(e['hist'].items()) + [(e['day']['date'], e['day'])]}
+    same('the exercise too', {d: got_ex.get(d) for d in ex}, ex)
+    got = {w['d']: w['lb'] for w in e['body']['weights']}
+    same('and the weigh-ins', {d: (got.get(d), weights.get(d)) for d in {**got, **weights} if got.get(d) not in weights.get(d, [])}, {})
+    mine = {f['id']: f for f in e['custom']}
+    same('what each changed of one food', {k: mine[k[0]]['extras'].get(['protein', 'health', 'sugar'][k[1]]) for k in names}, names)
+    same('and the new foods', [f for f in new if f not in mine], [])
+    same('what is to buy', {f for f in mine if mine[f].get('archived') == 'shop'} - {'c5'}, buy)
+    same('every past day is scored', [d for d, r in e['hist'].items() if r.get('completionPct') is None or 'relaxSteps' in r], [])
+    same('its calories frozen as eaten', dev[0].evaluate("() => Object.keys(HIST).filter(d => S.body.days[d]?.r === undefined)"), [])
+
+    day = "() => S.dayDate"
+    dev[0].evaluate("n => { daysOn(n); rolloverIfNeeded(); render(); }", days + 1)
+    for pg in dev:
+        pg.evaluate(SETTLE)
+    was = e['day']['date']
+    ahead = dev[0].evaluate(day)
+    same('midnight on one alone does not end the day of the others', [pg.evaluate(day) for pg in dev[1:]], [was] * 2)
+    dev[1].evaluate("() => endDayNow()")
+    for pg in dev:
+        pg.evaluate(SETTLE)
+    ended = dev[1].evaluate("d => addDays(d, 1)", was)           # the clock of the first can be further on than that: it stays there
+    same('but End the day does', [pg.evaluate(day) for pg in dev], [max(ahead, ended), ended, ended])
 
 
 def main():
@@ -74,14 +190,35 @@ def main():
                 code, body = e.code, e.read()
             except OSError:
                 return r.abort()
+            if q.method == 'POST' and code == 200:
+                met['taken' if b'"taken"' in body else 'another was first'] += 1
             r.fulfill(status=code, body=body, headers={'Content-Type': 'application/json', 'Access-Control-Allow-Origin': serve.ORIGIN})
 
         browser = p.chromium.launch()
 
-        def phone():
+        def phone(net=None):
+            """net: {'is': 'on', 'off' or 'deaf'}; deaf: what is sent arrives, the answer does not"""
             c = browser.new_context(viewport={'width': 412, 'height': 840}, service_workers='block')
             c.add_init_script('window.Worker = class { postMessage() {} terminate() {} };')      # no planner
-            c.route('**/*', hand)
+            c.add_init_script('{ const every = setInterval; window.setInterval = (f, ms) => ms === 15000 ? 0 : every(f, ms); }')  # it looks when the check says so
+            c.add_init_script(CLOCK)
+
+            def through(r):
+                mode = net['is'] if net and ':8445/copy' in r.request.url else 'on'
+                if mode == 'off':
+                    return r.abort()
+                if mode == 'deaf':
+                    class Lost:
+                        request = r.request
+
+                        @staticmethod
+                        def fulfill(**k):
+                            met['unheard'] += 1
+                            r.abort()
+                        abort = staticmethod(r.abort)
+                    return hand(Lost)
+                hand(r)
+            c.route('**/*', through)
             pg = c.new_page()
             pg.on('pageerror', lambda e: same('no error on the page: %s' % e, False))
             pg.goto(PAGE)
@@ -90,7 +227,8 @@ def main():
         def on_pc():
             try:
                 with open(kept, encoding='utf-8') as f:
-                    return json.load(f)
+                    d = json.load(f)
+                return {k: v for k, v in d.items() if k not in ('rev', 'acks', 'day', 'at')}
             except (OSError, ValueError):
                 return {}
 
@@ -144,10 +282,14 @@ def main():
         same('weighed on the wiped phone first: that one is added', len(c.evaluate(LIB)['body']['weights']), len(want['body']['weights']) + 1)
         d = phone()
         d.evaluate("() => { S.custom.push({id: 'n', name: 'Typed first', cal: 100, extras: {}}); dayChanged(); }")
+        said = d.evaluate('() => setPcCopy(true)')                # the question is answered with no
+        same('a food typed on it first: it asks, and no leaves both as they are',
+             [said[:9], d.evaluate('() => [S.custom.length, pcCopyOn()]'), len(on_pc()['custom'])], ['Still off', [1, False], 12])
+        d.on('dialog', lambda q: q.accept())
         d.evaluate('() => setPcCopy(true)')
-        aside = [n for n in os.listdir(days)]
-        same('a food typed on it first: the PC keeps the full copy aside', [len(on_pc()['custom']), len(aside)], [1, 1])
+        same('  and yes brings the foods, goals and days of the others', d.evaluate(ALL), a.evaluate(SETTLE) or a.evaluate(ALL))
 
+        os.utime(kept, (time.time() - 90000,) * 2)               # yesterday's, so the next save puts it aside
         a.evaluate(SEND)
         with open(kept, 'wb') as f:
             f.write(b'\0' * 2000)                                # what a hard crash of the PC can leave
@@ -168,6 +310,7 @@ def main():
         serve.os.replace = real
         same('cut off in the middle of a save: no copy in place', os.path.exists(kept), False)
         back('  and still a wiped phone gets its foods back')
+        together(phone, up, down, data)
         print('%d wrong' % wrong)
         sys.stdout.flush()
         down()

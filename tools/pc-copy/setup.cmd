@@ -9,7 +9,7 @@ tailscale serve --bg --https=8445 http://127.0.0.1:8781
 if errorlevel 1 goto bad
 "%SystemRoot%\System32\curl.exe" -s -f --retry 10 --retry-delay 1 --retry-connrefused http://127.0.0.1:8781/status >nul || goto bad
 echo.
-echo Ready. Now on the phone: Library, and tick "Keep a copy on my PC".
+echo Ready. Now in the app: Library and backup, "Same on phone and PC".
 pause
 exit /b 0
 :bad

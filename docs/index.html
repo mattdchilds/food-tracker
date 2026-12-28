@@ -984,9 +984,9 @@ async function unlinkLibFile(){
 // and the app opens empty. So a file that has one is refused whole, before anything here is touched.
 function isLibrary(d){
   const thing=o=>!!o&&typeof o==='object'&&!Array.isArray(o), word=v=>typeof v==='string'&&!!v.trim();
-  const list=(l,ok)=>l==null||Array.isArray(l)&&l.every(o=>thing(o)&&word(o.id)&&ok(o)), cal=o=>o.cal!=null&&+o.cal>=0;
+  const list=(l,ok)=>l==null||Array.isArray(l)&&l.every(o=>thing(o)&&word(o.id)&&ok(o)), cal=o=>o.cal!=null&&+o.cal>=0, food=f=>word(f.name)&&cal(f);
   return thing(d) && !!(d.goals||d.custom||d.overrides)
-    && list(d.custom, f=>word(f.name)&&cal(f)) && list(d.categories, c=>word(c.name)) && list(d.exercisePresets, p=>word(p.name)&&cal(p))
+    && list(d.custom, food) && (d.day==null||DATE_RE.test(d.day.date)&&list(d.day.temp, food)) && list(d.categories, c=>word(c.name)) && list(d.exercisePresets, p=>word(p.name)&&cal(p))
     && list(d.goals, ()=>true) && mergeGoals(d.goals||[]).every(g=>word(g.name)&&(TYPE_LABELS[g.type]||isVarietyGoal(g)))
     && (d.overrides==null||thing(d.overrides)&&Object.values(d.overrides).every(o=>thing(o)&&(!('name' in o)||word(o.name))&&(!('cal' in o)||cal(o))));
 }
@@ -1010,7 +1010,8 @@ async function loadLibraryFromFile(){
   if(!_libFileHandle) return;
   const got=await readLibFile(_libFileHandle);
   if(!got) return;
-  if(haveLocalLibrary()&&got.at===LS.get(lk('fileAt'),null)){ saveLibraryToFile(); return; }
+  // Shared with the PC, the newer copy comes from there
+  if(haveLocalLibrary()&&(pcCopyOn()||got.at===LS.get(lk('fileAt'),null))){ saveLibraryToFile(); return; }
   if(!got.data){   // somebody's edit went wrong: writing over it would lose the rest of it too
     _libFileHandle=null;
     drawLibBanner('⚠️ Your library file is damaged. It is left as it is, and not used.',[['OK',hideLibBanner]],' ');
@@ -1046,7 +1047,7 @@ const NUMBERS=new Set(['cal','maxServings','goal','range','threshold','rate','de
 function onlyNumbers(o, all){
   for(const [k,v] of Object.entries(o)){
     if(all||NUMBERS.has(k)){ if(typeof v==='string'||v&&typeof v==='object') o[k]=+v||0; }
-    else if(v&&typeof v==='object') onlyNumbers(v, k==='extras'||k==='servings');
+    else if(v&&typeof v==='object') onlyNumbers(v, k==='extras'||k==='servings'||k==='relaxSteps');
   }
 }
 
@@ -1098,7 +1099,7 @@ document.addEventListener('visibilitychange',()=>{
 });
 // A PWA parked in the background for days resumes with stale in-memory state;
 // check the calendar on every path back to the foreground, plus once a minute.
-window.addEventListener('focus',()=>{ if(rolloverIfNeeded()) render(); });
+window.addEventListener('focus',()=>{ if(rolloverIfNeeded()) render(); sendPcCopy(); });
 window.addEventListener('pageshow',()=>{ if(rolloverIfNeeded()) render(); });
 setInterval(()=>{ if(rolloverIfNeeded()) render(); }, 60000);
 // Another window saved while this one is in view too. The wait lets it finish: a save is several writes.
@@ -1132,37 +1133,187 @@ async function writeLibraryFile(){
   }catch(e){console.error('Library save failed:',e);}
 }
 
-// ── Copy on the PC ───────────────────────────
-// A phone can't link a library file, so its weigh-ins would live in this
-// browser's storage alone. Switched on in Library (off until then), every
-// change also goes to tools/pc-copy/serve.py on the user's PC over Tailscale,
-// and a phone with no library of its own gets it back from there. Best effort
-// and silent: a save the PC missed is sent again at the next change, the next
-// return to the app or the next launch. The first request must come from the
-// switch, because Chrome may ask to allow local network access.
+// ── Shared with the PC ───────────────────────
+// Switched on in Library (off until then), this browser and every other one of the
+// user's with the switch on hold the same foods, goals, weigh-ins, past days and day.
+// tools/pc-copy/serve.py on the PC keeps the shared copy, over Tailscale; it is the
+// backup too, and a phone with no library gets it back from there. Best effort and
+// silent: what the PC missed goes at the next change, return to the app, launch or
+// look (every 15 s in view). The first request must come from the switch, because
+// Chrome may ask to allow local network access.
+//   The PC takes a save only on top of the copy it was made from (`rev`). If another
+// device was first, its copy comes back and joinDocs() puts both together: against
+// `doc`, the copy both began with, it is plain who changed what. lk('sync') holds
+// {rev, doc, sent}; `sent` is a save on its way. An app that is closed never hears
+// whether it arrived: the PC names the last save it took of each device (`acks`), and
+// that copy is then the common one. Without it that food would be counted twice.
 const PC_COPY_URL='https://desktop.tail595cdb.ts.net:8445/copy';
-let _pcTimer=null, _pcSent=null;   // _pcSent: the JSON the PC is known to hold
+let _pcTimer=null, _pcBusy=false, _pcAgain=false, _pcFailed=0;
 function pcCopyOn(){ return LS.get(lk('pcCopy'),false)===true; }
-async function pcFetch(opts, ms){
-  const r=await fetch(PC_COPY_URL,{...opts, signal:AbortSignal.timeout(ms)}), j=await r.json();
+async function pcFetch(opts, ms, query=''){
+  const r=await fetch(PC_COPY_URL+query,{...opts, signal:AbortSignal.timeout(ms)}), j=await r.json();
   if(!j.ok) throw new Error(j.error||'refused');
+  if(j.lib){ if(!isLibrary(j.lib)) throw new Error(NOT_A_LIBRARY); onlyNumbers(j.lib); }
   return j;
 }
 function schedulePcCopy(){
   if(!pcCopyOn()) return;
   clearTimeout(_pcTimer);
-  _pcTimer=setTimeout(sendPcCopy,3000);
+  _pcTimer=setTimeout(sendPcCopy,1000);
 }
+setInterval(()=>{ if(document.visibilityState==='visible'&&Date.now()-_pcFailed>60000) sendPcCopy(); },15000);
 async function sendPcCopy(){
   clearTimeout(_pcTimer);
   if(!pcCopyOn()) return;
-  const json=JSON.stringify(libraryData());
-  if(json===_pcSent) return;
-  // keepalive lets it finish after the app is closed; browsers cap that at 64 KB
+  if(_pcBusy){ _pcAgain=true; return; }
+  _pcBusy=true; _pcAgain=false;
   try{
-    const j=await pcFetch({method:'POST', headers:{'Content-Type':'application/json'}, body:json, keepalive:new Blob([json]).size<60000}, 15000);
-    _pcSent=json; LS.set(lk('pcCopyAt'), j.saved);
-  }catch(e){}
+    // One window at a time: they share lk('sync')
+    if(navigator.locks) await navigator.locks.request('meals-pc',{ifAvailable:true},lock=>{ if(lock) return syncPc(); _pcAgain=true; });
+    else await syncPc();
+    _pcFailed=0;
+  }catch(e){ _pcFailed=Date.now(); _pcAgain=false; }
+  _pcBusy=false;
+  if(_pcAgain) schedulePcCopy();
+}
+// at: when something last changed here, for the case both changed the same thing
+function shareDoc(){ return {...libraryData(), day:{...dayState(), date:S.dayDate}, at:parseInt(LS.get(lk('mark'),''))||0}; }
+// This window as it is saved now. Not while a save fails here: half of it is no copy to share
+function upToDate(){ if(rolloverIfNeeded()) render(); if(_unsaved.size) throw new Error('not saved'); return shareDoc(); }
+async function syncPc(){
+  for(let turn=0; turn<5; turn++){
+    let mine=upToDate(), kept=LS.get(lk('sync'),null), got;
+    if(kept&&!kept.sent&&changedSince(kept.doc,mine)){
+      let me=LS.get(lk('syncId'),''); if(!me) LS.set(lk('syncId'), me=Date.now()+'-'+Math.random());
+      const id=Date.now()+'-'+Math.random(), body=JSON.stringify({rev:kept.rev, by:me, id, lib:mine});
+      if(!LS.set(lk('sync'),{...kept, sent:{id,doc:mine}})) return;
+      // keepalive lets it finish after the app is closed; browsers cap that at 64 KB
+      got=await pcFetch({method:'POST', headers:{'Content-Type':'application/json'}, body, keepalive:new Blob([body]).size<60000}, 15000);
+    } else got=await pcFetch({}, 15000, kept?'?have='+kept.rev:'');
+    if(!pcCopyOn()) return;
+    mine=upToDate(); kept=LS.get(lk('sync'),null);
+    LS.set(lk('pcCopyAt'), got.saved);
+    const sent=kept?.sent, arrived=sent&&(got.taken||got.acks?.[LS.get(lk('syncId'),'')]===sent.id), base=arrived?sent.doc:kept?.doc;
+    if(got.taken||(kept&&got.rev===kept.rev)){
+      keepSync(got.rev, base);
+      if(!changedSince(base,mine)) return;
+    }
+    // Nothing there, a copy from before they were shared, or an older one after a crash: this one goes over it
+    else if(!got.lib||!got.rev||(kept&&got.rev<kept.rev)) keepSync(got.rev, null);
+    else takeDoc(joinDocs(base, mine, got.lib), mine, got);
+  }
+}
+function keepSync(rev, doc){ if(!LS.set(lk('sync'),{rev,doc})){ LS.del(lk('sync')); _unsaved.delete(lk('sync')); } }
+
+function same(a,b){
+  if(a===b) return true;
+  if(!a||!b||typeof a!=='object'||typeof b!=='object'||Array.isArray(a)!==Array.isArray(b)) return false;
+  return [...new Set([...Object.keys(a),...Object.keys(b)])].every(k=>same(a[k],b[k]));
+}
+// b: what both began with, m: here, t: the other. What one of them changed is taken; changed
+// on both, field by field, and for one field the later change counts (mineLast)
+function pick(b,m,t,mineLast){ return same(m,b)?t : same(t,b)||mineLast ? m : t; }
+function join(b,m,t,mineLast){
+  if(same(m,t)||same(t,b)) return m;
+  if(same(m,b)) return t;
+  if(m===undefined||t===undefined) return m===undefined?t:m; // gone on one, changed on the other: it stays
+  const thing=o=>!!o&&typeof o==='object'&&!Array.isArray(o), key=o=>o.id||o.d, list=l=>Array.isArray(l)&&l.every(o=>thing(o)&&key(o));
+  if(thing(m)&&thing(t)){
+    const from=thing(b)?b:{}, all=[...new Set([...Object.keys(t),...Object.keys(m)])];
+    return Object.fromEntries(all.map(k=>[k,join(from[k],m[k],t[k],mineLast)]).filter(([,v])=>v!==undefined));
+  }
+  if(!list(m)||!list(t)) return mineLast?m:t;
+  const [B,M,T]=[list(b)?b:[],m,t].map(l=>new Map(l.map(o=>[key(o),o])));
+  const order=l=>[...l.keys()].filter(k=>B.has(k)&&M.has(k)&&T.has(k)).join('\n');
+  const all=new Set(order(M)!==order(B)?[...M.keys(),...T.keys()]:[...T.keys(),...M.keys()]);
+  return [...all].map(k=>join(B.get(k),M.get(k),T.get(k),mineLast)).filter(Boolean);
+}
+// The target and weight a device settles for the day by itself: they go together
+const SETTLED=['goal','goalDate','band','wt','wtDate'];
+// A copy seen from the given day: a day that is over by then is among the past ones, as finalizeHistory() does it
+function asOf(doc, today){
+  const hist=normHist(doc.hist), day=doc.day||{}, over=day.date<today;
+  if(over) hist[day.date]={...pastDay(hist[day.date],day,doc.body?.days?.[day.date]?.s), relaxSteps:day.relaxSteps};
+  for(const d of Object.keys(hist)) if(d<addDays(today,-HIST_KEEP)) delete hist[d];
+  return {...doc, hist, body:normBody(doc.body),
+    day:{servings:{},exCals:0,excluded:{},trackingMode:false,skipDay:false,relaxSteps:{},temp:[], ...(over?{}:day), date:today}};
+}
+// Did anybody do something here since that copy? What each device works out by itself at a new day does
+// not count: a PC left on would else end the day of a phone that is still on yesterday's. "End the day" does.
+function changedSince(base, doc){
+  if(!base||doc.day.date>base.day?.date&&todayStr()>localDateStr(new Date())) return true;
+  const today=[base.day?.date||'',doc.day.date].sort()[1], some=o=>Object.keys(o||{}).length>0;
+  const did=d=>{
+    const {hist,day,body,goals,at,...rest}=asOf(d,today), {calGoal,relaxScore,relaxSteps,...slate}=day, b={...body};
+    for(const k of SETTLED) delete b[k];
+    b.days=Object.fromEntries(Object.entries(b.days).filter(([,r])=>r.x||r.s).map(([k,r])=>[k,{x:r.x,s:r.s}]));
+    return {...rest, body:b, slate, steps:some(day.servings)||some(day.excluded)?relaxSteps:null,
+      goals:goals.map(g=>g.id==='cal'&&body.on?{...g,goal:0}:g),
+      past:Object.fromEntries(Object.entries(hist).filter(([,r])=>some(r.servings)||r.exCals||r.skip||r.temp.length).map(([k,r])=>[k,ate(r)]))};
+  };
+  return !same(did(base),did(doc));
+}
+function ate(r){ return {servings:r.servings||{}, temp:r.temp||[], exCals:r.exCals||0, skip:!!r.skip}; }
+// Two devices on one day: every tap counts, so what each added since b is added up. With no
+// common copy (hasBase) nobody knows which taps are the same ones: the larger number.
+function joinDay(b,m,t,mineLast,hasBase){
+  const sum=(x,y,from)=>hasBase?Math.max(0,x+y-from):Math.max(x,y), servings={};
+  for(const id in {...m.servings,...t.servings}){
+    const n=sum(m.servings[id]||0, t.servings[id]||0, b?.servings?.[id]||0);
+    if(n) servings[id]=n;
+  }
+  const mx=m.exCals||0, tx=t.exCals||0;
+  const day={...join(b,m,t,mineLast), servings, exCals:mx===tx?mx:sum(mx,tx,b?.exCals||0), relaxSteps:pick(b?.relaxSteps,m.relaxSteps,t.relaxSteps,mineLast)};
+  day.completionPct=[t,m].find(x=>same(ate(x),ate(day)))?.completionPct; // none: takeDoc() works it out
+  return day;
+}
+// Two copies in one, on the later of their two days. base null: they never shared one, and what is here goes first.
+function joinDocs(base, mine, theirs, mineLast=!base||(mine.at||0)>(theirs.at||0)){
+  const today=[mine.day.date, theirs.day?.date||''].sort()[1];
+  const b=base?asOf(base,today):undefined, m=asOf(mine,today), t=asOf(theirs,today);
+  const rest=d=>{ if(!d) return; const {hist,day,at,...o}=d; return o; };
+  const out=join(rest(b),rest(m),rest(t),mineLast), hist={};
+  for(const d in {...t.hist,...m.hist}){
+    const x=m.hist[d], y=t.hist[d];
+    hist[d]=x&&y&&base ? joinDay(b.hist[d],x,y,mineLast,true) : x||y;
+  }
+  const day=joinDay(b?.day,m.day,t.day,mineLast,!!base);
+  delete day.completionPct;
+  const foods=new Set([...BASE_FOODS,...out.custom,...day.temp].map(f=>f.id));
+  for(const o of [day.servings,day.excluded]) for(const id in o) if(!foods.has(id)) delete o[id];
+  day.relaxSteps=Object.fromEntries(Object.entries(day.relaxSteps||{}).filter(([id])=>out.goals.some(g=>g.id===id&&g.enabled!==false)));
+  const body=normBody(out.body), settled=o=>o&&SETTLED.map(k=>o.body[k]);
+  const was=settled(b), here=settled(m), own=!same(here,was)&&(same(settled(t),was)||m.body.goalDate>t.body.goalDate); // both changed, for the same day: the shared one
+  for(const k of SETTLED) body[k]=(own?m:t).body[k];
+  // The calories frozen for a past day belong to what was eaten: another plate than either had is frozen again
+  for(const d in hist){
+    const {r,e,g,...o}=body.days[d]||{};
+    const has=[t,m].find(x=>x.hist[d]&&x.body.days[d]?.r!==undefined&&same(ate(x.hist[d]),ate(hist[d])))?.body.days[d];
+    if(has) Object.assign(o,{r:has.r,e:has.e,g:has.g});
+    if(Object.keys(o).length) body.days[d]=o; else delete body.days[d];
+  }
+  const weekReset=[m.weekReset||'',t.weekReset||''].sort()[1];
+  return {...out, goals:out.goals.map(g=>g.id==='cal'&&body.on&&body.goal?{...g,goal:body.goal}:g), body, hist, day, weekReset};
+}
+// Saved as if another window had done it: this one then loads it the way it always does (rolloverIfNeeded)
+function takeDoc(doc, mine, got){
+  const {date,...day}=doc.day;
+  if(date!==S.dayDate||!same(doc,{...asOf(mine,date),at:undefined})){
+    if(date>todayStr()) LS.set(lk('dayShift'),{from:localDateStr(new Date()), to:date}); // the day was ended on the other device
+    if(date!==S.dayDate){ LS.del(dayKeyFor(S.dayDate)); _waiting=[]; }
+    for(const [k,v] of Object.entries({goals:doc.goals, overrides:doc.overrides||{}, custom:doc.custom, exPresets:doc.exercisePresets, categories:doc.categories, body:doc.body, hist:doc.hist})) LS.set(lk(k),v);
+    if(doc.weekReset) LS.set(lk('week_reset'),doc.weekReset);
+    LS.set(dayKeyFor(date),day);
+    if(_unsaved.size){ LS.del(lk('sync')); throw new Error('not saved'); }
+    _mark=null; rolloverIfNeeded();
+    let open=false;
+    for(const r of Object.values(HIST)) if(r.relaxSteps||r.completionPct===undefined){
+      r.completionPct??=completionPctFor(r); delete r.relaxSteps; open=true;
+    }
+    if(open){ LS.set(lk('hist'),HIST); _trailCache=null; }
+    render(); saveLibraryToFile();
+  }
+  keepSync(got.rev, got.lib);
 }
 // The switch. Returns the line to show under it.
 async function setPcCopy(on){
@@ -1175,22 +1326,24 @@ async function setPcCopy(on){
       ? `Chrome is blocking this app from devices on your network, so this is still off. In Chrome open Settings, Site settings, All sites, ${location.hostname}, allow local network access, then tick this again.`
       : 'The PC did not answer, so this is still off. Is it on, is Tailscale on here, and has setup been run on the PC?';
   }
-  LS.set(lk('pcCopy'),true); _pcSent=null;
-  const restore=got.lib&&!haveLocalLibrary();
-  if(restore){
-    const mine=S.body.weights; S.body.weights=[];   // the PC's weigh-ins, plus any logged here since
-    applyLibrary(got.lib);
-    for(const m of mine) logWeight(m.d,m.lb);
-    dayChanged();
+  const at=()=>new Date(got.saved).toLocaleString([],{dateStyle:'medium',timeStyle:'short'});
+  const take=got.lib&&!LS.get(lk('sync'),null), own=haveLocalLibrary();
+  if(take&&own&&!confirm(`Your PC has your foods and days, last saved ${at()}. Use those here? They replace what is in this browser.`)) return 'Still off. Nothing here changed.';
+  if(take){
+    // An empty browser may have a weigh-in or a day of its own by now: those are added
+    const mine=upToDate(), {hist,day,body:{weights,days}}=mine;
+    const doc=joinDocs(null, own?{day:{date:day.date}}:{hist,day,body:{weights,days}}, got.lib, false);
+    try{ takeDoc(doc, mine, got); }catch(e){ return 'No room in this browser, so this is still off.'; }
   }
+  LS.set(lk('pcCopy'),true); _pcFailed=0;
   await sendPcCopy();
-  return restore ? `Brought back the copy from ${new Date(got.saved).toLocaleString([],{dateStyle:'medium',timeStyle:'short'})}.` : '';
+  return take ? `Brought back the copy from ${at()}.` : '';
 }
 function pcCopyLine(){
-  const at=LS.get(lk('pcCopyAt'),0);
-  if(!pcCopyOn()) return 'Foods, goals, weigh-ins and past days, sent over Tailscale at each change.';
-  return (at ? `Last copied ${new Date(at).toLocaleString([],{dateStyle:'medium',timeStyle:'short'})}.` : 'Nothing copied yet.')
-    + (_pcSent===JSON.stringify(libraryData()) ? '' : ' Newer changes go as soon as the PC answers.');
+  const at=LS.get(lk('pcCopyAt'),0), kept=LS.get(lk('sync'),null);
+  if(!pcCopyOn()) return 'Foods, goals, weigh-ins and days, over Tailscale.';
+  return (at ? `Last shared ${new Date(at).toLocaleString([],{dateStyle:'medium',timeStyle:'short'})}.` : 'Nothing shared yet.')
+    + (kept&&!changedSince(kept.doc,shareDoc()) ? '' : ' Newer changes go as soon as the PC answers.');
 }
 
 function exportLibraryJSON(){
@@ -1300,7 +1453,10 @@ function saveState(){
 // The day, or a goal or food it is judged by, changed: saved, asked of the workers anew, drawn
 function dayChanged(){ saveState(); cancelPrecomp(); startIncFeasCompute(); render(); }
 function saveDayState(){
-  LS.set(dayKeyFor(S.dayDate||todayStr()), {servings:S.servings, exCals:S.exCals, calGoal:S.goals.find(g=>g.id==='cal')?.goal, excluded:S.excluded, trackingMode:S.trackingMode, skipDay:S.skipDay, relaxSteps:S.relaxSteps||{}, relaxScore:totalSteps(S.relaxSteps), temp:S.temp||[]});
+  LS.set(dayKeyFor(S.dayDate||todayStr()), dayState());
+}
+function dayState(){
+  return {servings:S.servings, exCals:S.exCals, calGoal:S.goals.find(g=>g.id==='cal')?.goal, excluded:S.excluded, trackingMode:S.trackingMode, skipDay:S.skipDay, relaxSteps:S.relaxSteps||{}, relaxScore:totalSteps(S.relaxSteps), temp:S.temp||[]};
 }
 
 // ═══════════════════════════════════════════════
@@ -1486,9 +1642,22 @@ function ensureHistory(){
   finalizeHistory();
 }
 
-// Turn every past mpv7_day_* key into a finalized record. A date can come by
+// What a day's slate adds to that date's record. A date can come by
 // twice (the day ended early twice, a flight west over midnight): what was eaten
-// under it the second time is added to the first.
+// under it the second time is added to the first. s: skipped in the weight log
+function pastDay(was, day, s){
+  const servings = {...(day.servings||{})};
+  if(was) for(const [id,n] of Object.entries(was.servings||{})) servings[id] = (servings[id]||0)+n;
+  return {
+    servings,
+    temp: [...(was?.temp||[]), ...(Array.isArray(day.temp) ? day.temp : [])],
+    exCals: (day.exCals||0) + (was?.exCals||0),
+    calGoal: day.calGoal || was?.calGoal || 0,
+    ...(day.skipDay||was?.skip||s ? {skip:true} : {}),
+    relaxScore: Math.max(was?.relaxScore||0, day.relaxSteps ? totalSteps(day.relaxSteps) : (day.relaxScore||0)), // older keys stored a high-water mark
+  };
+}
+// Turn every past mpv7_day_* key into a finalized record.
 // completionPct is frozen at finalization; raw servings/temp are kept so
 // weekly budgets can re-price the day against the current library.
 function finalizeHistory(){
@@ -1506,17 +1675,8 @@ function finalizeHistory(){
     const day = LS.get(k, null), was = HIST[date];
     folded.push(k);
     if(!day || typeof day !== 'object') continue;
-    const servings = {...(day.servings||{})};
-    if(was) for(const [id,n] of Object.entries(was.servings||{})) servings[id] = (servings[id]||0)+n;
-    const rec = {
-      servings,
-      temp: [...(was?.temp||[]), ...(Array.isArray(day.temp) ? day.temp : [])],
-      exCals: (day.exCals||0) + (was?.exCals||0),
-      calGoal: day.calGoal || was?.calGoal || 0,
-      ...(day.skipDay||was?.skip||S.body?.days[date]?.s ? {skip:true} : {}),
-    };
+    const rec = pastDay(was, day, S.body?.days[date]?.s);
     next[date] = {...rec,
-      relaxScore: Math.max(was?.relaxScore||0, day.relaxSteps ? totalSteps(day.relaxSteps) : (day.relaxScore||0)), // older keys stored a high-water mark
       completionPct: completionPctFor({...rec, relaxSteps: day.relaxSteps}),
     };
     if(was && S.body?.days[date]) delete S.body.days[date].r; // syncBodyDays freezes it again
@@ -3338,7 +3498,7 @@ function openLibraryModal(){
     : file('lbtn-open2','Open library file')+file('lbtn-new2','New library file');
 
   openModal(`<h2>Library and backup</h2>
-    <label class="row"><span>Keep a copy on my PC<small id="pc-copy-note">${esc(pcCopyLine())}</small></span><input type="checkbox" id="pc-copy"${pcCopyOn()?' checked':''}></label>
+    <label class="row"><span>Same on phone and PC<small id="pc-copy-note">${esc(pcCopyLine())}</small></span><input type="checkbox" id="pc-copy"${pcCopyOn()?' checked':''}></label>
     <div class="picks">${fsaBtns}${file('lbtn-export','Export')}${file('lbtn-import','Import')}</div>
     <p class="say">${says.filter(Boolean).join(' ')}</p>
     <h3>Foods (${active.length})</h3>${activeRows||'<p class="say">None.</p>'}

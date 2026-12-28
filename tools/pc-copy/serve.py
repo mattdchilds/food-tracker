@@ -1,14 +1,19 @@
-"""Keep a copy of the phone's meal library and weigh-ins on this PC (:8781).
+"""Keep the copy of the meal planner that the phone and the PC's browser share (:8781).
 
     python tools/pc-copy/serve.py                                  127.0.0.1:8781
     tailscale serve --bg --https=8445 http://127.0.0.1:8781        the phone's way in
     setup.cmd                                                      both, now and at every start of Windows
 
-The app (docs/index.html, "Copy on the PC") posts what 📚 Library → Export would write, and asks for it back
-on a phone that has no library of its own.
+The app (docs/index.html, "Shared with the PC") posts what an export holds and the day, on top of the copy it last had.
+Another device was first: nothing is written, the app gets that copy, puts the two together and posts again.
 
-    GET  /copy      {ok, saved, lib}     the newest copy that can be read; lib is null when there is none yet
-    POST /copy      the library          {ok, saved}
+    GET  /copy              {ok, saved, rev, acks, lib}     the newest copy that can be read; lib is null when there is none yet
+    GET  /copy?have=REV     the same, without lib when REV is still the newest
+    POST /copy              {rev, by, id, lib}: the copy it was made from, the device, a name for this save
+                            {ok, taken: true, saved, rev}, or what GET gives when rev is not the newest any more
+rev: a number that only grows, 0 for a copy from before they were shared. acks: the last save taken of each device, so
+one that never heard the answer can tell. Both are kept in the file, beside the library.
+
     GET  /status    {ok, app, saved}     no data in it
     any address opened in a browser      a page that says when it last copied and what to do on the phone, no data in it
 
@@ -35,13 +40,15 @@ PAGE = """<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewp
 <title>Meal library copy</title>
 <style>:root{color-scheme:light dark}body{font:17px/1.5 system-ui;max-width:32em;margin:2em auto;padding:0 1em}</style>
 <h1>The PC side works</h1><p>%s</p><p>Nothing needs doing on this page.</p></html>"""
-TO_DO = """Nothing has been sent to it yet. Open Meal Planner on your phone and tap 📚 Library (swipe the row of buttons at
-the top to find it), then tick <b>Keep a copy on my PC</b>. If Chrome asks about devices on your local network, allow it."""
+TO_DO = """Nothing has been sent to it yet. Open Meal Planner, then its menu, Library and backup, and turn on
+<b>Same on phone and PC</b>. If Chrome asks about devices on your local network, allow it."""
 POST_MAX = 4 << 20
 KEEP = 60
+DEVICES = 30                                    # of so many the last save is remembered
+AHEAD = 7                                       # days: a device whose clock is that wrong would end everybody's day
 LOCAL = ('localhost', '127.0.0.1')
 PROXIED = ('X-Forwarded-For', 'X-Forwarded-Host', 'X-Forwarded-Proto', 'Tailscale-User-Login', 'Tailscale-User-Name')
-MU = threading.Lock()
+MU = threading.RLock()                          # held while the copy is read too: Windows replaces no file that is open
 
 
 class Owner:
@@ -108,23 +115,29 @@ class Store:
         return lib if isinstance(lib, dict) else None
 
     def newest(self):
-        """(the library, when it was saved): the copy, or the newest of the older ones when that is gone or damaged."""
+        """The copy, or the newest of the older ones when that is gone or damaged: {saved, rev, acks, lib}."""
         days = os.path.join(self.folder, 'days')
         older = [os.path.join(days, n) for n in os.listdir(days)] if os.path.isdir(days) else []
         for path in [self.path] + sorted(older, key=os.path.getmtime, reverse=True):
             lib = self.load(path)
             if lib:
-                return lib, int(os.path.getmtime(path) * 1000)
-        return None, None
+                return {'saved': int(os.path.getmtime(path) * 1000), 'rev': lib.pop('rev', 0), 'acks': lib.pop('acks', {}), 'lib': lib}
+        return {'saved': None, 'rev': 0, 'acks': {}, 'lib': None}
 
-    def write(self, lib):
-        text = json.dumps(lib, ensure_ascii=False, indent=1)
+    def write(self, lib, rev, by, name_of_save):
+        """The new rev, or None: another device saved since the copy `rev`."""
         with MU:
+            now = self.newest()
+            if rev != now['rev']:
+                return None
+            acks = {k: v for k, v in now['acks'].items() if k != by}
+            acks = dict(list(acks.items())[1 - DEVICES:] + [(by, name_of_save)])
+            rev = max(rev + 1, int(time.time() * 1000))             # past any copy that a crash of the PC has cost
             days = os.path.join(self.folder, 'days')
             os.makedirs(days, exist_ok=True)
             tmp = self.path + '.tmp'
             with open(tmp, 'w', encoding='utf-8') as f:
-                f.write(text)
+                json.dump({**lib, 'rev': rev, 'acks': acks}, f, ensure_ascii=False, indent=1)
                 f.flush()
                 os.fsync(f.fileno())
             old = self.load(self.path)          # a damaged one is not worth keeping
@@ -140,7 +153,7 @@ class Store:
                     for gone in sorted(os.listdir(days))[:-KEEP]:
                         os.remove(os.path.join(days, gone))
             os.replace(tmp, self.path)
-        return self.saved()
+        return rev
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -188,10 +201,10 @@ class Handler(BaseHTTPRequestHandler):
         self.send(403 if self.refuse() else 204)
 
     def do_GET(self):
-        why, path = self.refuse(), urlparse(self.path).path
+        why, path, query = self.refuse(), urlparse(self.path).path, urlparse(self.path).query
         if why == APP_ONLY and self.headers.get('Sec-Fetch-Mode') == 'navigate':      # the link that setup.cmd prints
             at = self.server.store.saved()
-            return self.send(200, page=PAGE % ('Your meal library was last copied %s.' % datetime.datetime.fromtimestamp(
+            return self.send(200, page=PAGE % ('Your meals were last saved here %s.' % datetime.datetime.fromtimestamp(
                 at / 1000).strftime('%b %d, %Y, %I:%M %p') if at else TO_DO))
         if why:
             return self.send(403, {'ok': False, 'error': why})
@@ -200,8 +213,11 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, {'ok': True, 'app': 'meals-pc-copy', 'saved': store.saved()})
         if path == '/copy':
             try:
-                lib, saved = store.newest()
-                return self.send(200, {'ok': True, 'saved': saved, 'lib': lib})
+                with MU:
+                    now = store.newest()
+                if query == 'have=%d' % now['rev']:
+                    del now['lib']
+                return self.send(200, {'ok': True, **now})
             except OSError:
                 return self.send(500, {'ok': False, 'error': 'The copy on the PC could not be read'})
         return self.send(404, {'ok': False, 'error': 'not found'})
@@ -218,13 +234,24 @@ class Handler(BaseHTTPRequestHandler):
         if urlparse(self.path).path != '/copy':
             return self.send(404, {'ok': False, 'error': 'not found'})
         try:
-            lib = json.loads(raw.decode('utf-8'))
-        except (ValueError, RecursionError):
-            lib = None
-        if not isinstance(lib, dict) or not isinstance(lib.get('goals'), list) or not isinstance(lib.get('custom'), list):
+            d = json.loads(raw.decode('utf-8'))
+            lib, rev, by, name = d['lib'], d['rev'], d['by'], d['id']
+            good = all(isinstance(lib[k], list) for k in ('goals', 'custom')) and type(rev) is int and type(by) is type(name) is str
+            ahead = datetime.date.fromisoformat(lib['day']['date']) - datetime.date.today()
+        except (ValueError, RecursionError, KeyError, TypeError):
+            good = False
+        if not good:
             return self.send(400, {'ok': False, 'error': 'That is not a meal library'})
+        if ahead.days > AHEAD:
+            return self.send(400, {'ok': False, 'error': 'The clock of that device is wrong'})
+        store = self.server.store
         try:
-            return self.send(200, {'ok': True, 'saved': self.server.store.write(lib)})
+            new = store.write(lib, rev, by[:60], name[:60])
+            if new:
+                return self.send(200, {'ok': True, 'taken': True, 'saved': store.saved(), 'rev': new})
+            with MU:
+                now = store.newest()
+            return self.send(200, {'ok': True, **now})
         except OSError as e:
             return self.send(500, {'ok': False, 'error': 'Not saved on the PC (%s)' % type(e).__name__})
 
