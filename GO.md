@@ -48,12 +48,19 @@ Candidate free-time work, one line each.
 
 - **Reset the day also deletes temporary foods, without saying so.** It asks "Clear all eaten foods for today?" and takes the temporary foods and the exercise along (read in the code). He would notice a change: a proposal.
 - Proposal: Save in Weight says nothing when it is done: the dialog stays open and, with nothing changed, looks exactly the same (2026-12-24, `press-check` seed 31). Close it like the other dialogs, or a mark on the button.
-- Seen 2026-12-24: `search()` and `pushSweep`'s `walk()` are the same tree, one with hard limits, one with a price; now that both start from `setUp()`, one could serve both (some 100 lines).
-  Only if the main check and the edges stay as quick: measure processor time first.
 
 ## Done and dead ends
 
 Newest first: date, item, what came of it. Older than these: **In short**, below.
+
+- **2026-12-28, free time, bug: with more foods the planner ran out of time.** Never measured until now: his 34 foods in use, then 68, 102 and 170, the new ones mixed from his own. At 68 the check after a tap ran into its 6 s
+  on 6 of 40 days, the coloured edges on 21, the +N on 6. Nearly every slow question had "yes" for an answer: the search tried plates in a fixed order and was long about finding one.
+  Now it mends the last plan it found (`mend`), and proves most a "no" by adding the limits up (`weigh`); what neither settles is searched as before. The two copies of the search are one (off the Menu).
+  In ms, nine days of ten within, old and new: check 26 to 7 with his list, 6,000 to 58 with twice; edges 120 to 45, 6,000 to 780; +N 48 to 26, 20,000 to 350. With 102 foods the check stays under 0.4 s and the edges come in 1 to 4 s.
+  With twice his foods `plan-check` 223 gets through 10 days in its half minute, the old one 3.
+  Proof: `solver-check` against every plate, 1,500 days, and a long list as a new case (v94 fails 4 of its 10 days). Old and new on 88 days with his list, the variety goals and twice his list: 2,207 answers, all the same.
+  All eleven checks once, clean: `press-check` 431 and 432 `--wide`, `plan-check` 221 and with twice his foods 222, `days-check` 271, `ai-check` 28, `pc-copy/check.py` 271, `both-check` 161, `file-check`, `names-check`, `body-sim`. `CACHE_VERSION` v95.
+  Not covered: his phone, slower than the PC, and 170 foods (made, not run). Tried and no better: tables of the calories left for each goal in the check, eight mixes instead of four, weighing in 200 rounds.
 
 - **2026-12-28, Check, bugs: Compare while only tracking, and a food put away on one device but eaten on the other.** Found by reading the code on the page's side, both made to happen on v93:
   (1) **Compare foods said "No food fits right now"** while only tracking (or on a skipped day) with the calories full, though every card can be tapped then. Now it compares all that is not skipped.
@@ -112,14 +119,9 @@ Newest first: date, item, what came of it. Older than these: **In short**, below
   Proof: hidden Chrome with the permission refused and given, both lines read, looked at in 412 px. `pc-copy/check.py` has the old switch and the notes as new cases, seed 191 clean; `names-check` (it took a pattern for a function, mended), `body-sim`, `solver-check` OK;
   `press-check` 351 and 352 `--wide`, `plan-check` 141, `days-check` 191, `ai-check` 19, `both-check` 91 clean. `CACHE_VERSION` v87. Not seen on his phone.
 
-- **2026-12-28, bug: right after an update the app could open old once more** (the Menu's first item). Made to happen in a hidden Chrome with a server that lets pages be kept ten minutes, as GitHub does:
-  opened, new version put out, opened again within the ten minutes. The new offline copy was filled with the old page, and the second opening and one without network both still showed the old version.
-  Now `sw.js` asks for its files past the browser's own cache (`cache:'reload'`): the same steps give the new version at the second opening and without network. `names-check` OK; `index.html` is unchanged, so the other checks were not run.
-  Left as it is: the first opening within ten minutes of the last one still shows the page the browser holds, and fetches the update meanwhile. Asking GitHub each time would make every quick return wait for the network. `CACHE_VERSION` v86. Not seen on his phone.
-
 ## In short
 
-What the entries before those say that still counts. The whole story: `git show 073bc19:GO.md`. The quick second press and the day counted twice (v85): `git show ed0d279:GO.md`. How things work is in `CLAUDE.md`.
+What the entries before those say that still counts. The whole story: `git show 073bc19:GO.md`. The quick second press and the day counted twice (v85): `git show ed0d279:GO.md`; old once more after an update (v86): `git show b390124:GO.md`. How things work is in `CLAUDE.md`.
 
 **What Matthew settled**
 - The look: one page (4f30); cards and table on the PC "as different screens" (c1a4); the shorter menu, exercise first, last tapped first, "Add to today" (15a5, c36d).
@@ -127,14 +129,13 @@ What the entries before those say that still counts. The whole story: `git show 
 - The sleep snack is 200, counts on yesterday and is a loss, never taken back (ba96). A day can be skipped, afterwards too (8ce8, 483e). Pace is a number he types, 0 to 2 lb a week (4d7a). The first automatic target looked good to him (ad09).
 - Temporary foods go in one tap (5ca8); To buy stands beside Archive (e88a); health of .20 and under is red (9acd). To-dos are on the Go page, not in this app (3d67).
 
-**Last checks of each kind:** bugs, security 12-28; speed, stranger 12-27; design 12-25 (daily screens), 12-28 (the rest); simplify 12-24 (planner), 12-25 (dialogs, assistant, saving), 12-28 (Weight, the styles): all of the app once.
+**Last checks of each kind:** bugs, security 12-28; speed 12-27, 12-28 (the planner with more foods); stranger 12-27; design 12-25 (daily screens), 12-28 (the rest); simplify 12-24 (planner), 12-25 (dialogs, assistant, saving), 12-28 (Weight, the styles): all of the app once.
 
 **Never looked at, or not tried**
 - His phone: nothing here was seen or measured on it. Nor his phone sharing its day with the PC (the one-way copy before it did arrive, last on 12-25), nor the real assistant (always a stand-in) and what a web page it reads could talk it into (at worst wrong numbers on his foods).
 - His other apps on the same web address can read what this one keeps in the browser, the AI key too.
 - Design: a long chat with the assistant. Strangers: Goals, groups, the assistant, the library.
 - `plan-check` leaves out the variety goals. The linked file was tried with a stand-in for the file picker, never on his disk.
-- A library three times his (99 foods): did not finish on a full PC, not measured.
 - Whether a day of his was ever counted twice before v85 (two windows at midnight): his past days are only on his phone.
 
 **Known limits, left as they are**
@@ -146,7 +147,7 @@ What the entries before those say that still counts. The whole story: `git show 
 
 **Measured** on the PC, his foods ("slowed" is the page at a quarter of its speed)
 - Slowed, after a tap: on the screen in some 75 ms, the cards drawn in 10, the page never held over 57. Weight with 182 weigh-ins opens in 77 ms, first cards at launch after 80. A look at the PC costs 10 ms.
-- The planner: "can the day finish" at most 0.13 s over 29,000 made-up days, the +N of all cards at most 1 s, the fewest steps of a day 1 to 2 ms, at most 0.13 s. The coloured edges are the longest wait.
+- The planner with his 34 foods in use, 40 made-up days (v95): the check at most 0.03 s, the edges 0.11, the +N of all cards 0.05, the fewest steps 3 ms. The coloured edges are the longest wait once there are more foods.
 - `body-sim`: a pace of 1.25 gives 1.17 to 1.32 lb a week with a true burn 300 either side of the formula. The copy for the PC was 31 KB on 12-25; 60 past days add 10 to 15.
 
 **Dead ends**

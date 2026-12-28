@@ -67,32 +67,34 @@ assistant's tools by itself: that coupling is the point. `patchFood(id, to)` is 
 
 ## The solver
 
-A branch-and-bound search in the `WORKER_CODE` string. That is a **template literal**: a stray backtick or `${` in it, a comment's too, and the whole app fails to parse.
+One search, `day()` in the `WORKER_CODE` string: is there a finished day with these foods in it and at most `T` steps? That is a **template literal**: a stray backtick or `${` in it, a comment's too, and the whole app fails to parse.
 
-Five callers, all with `dayQuestion()`; in the worker `setUp()` makes the tables both searches read, so what a question needs to know goes in there, once:
+Five callers, all with `dayQuestion()`; in the worker `planner()` works out once what all of them need:
 `precompute` (which foods can start a plan; only for a day not started, `precompDue()`; it sends no plate, as a waiting tap may fill it meanwhile),
 `startIncFeasCompute` (which can still be added, once `dayStarted()`: food eaten, a food skipped, or a step held),
 `startRestrictCompute` (the bars), `ensurePushCosts` (the +N) and `askFewest` (the fewest steps of the day itself).
 
-- **It never counts plans, it asks whether one exists** (`coverage()`): find a plan, then one for each food not yet in any. Counting covered 21 of 90 foods in a
+- **It never counts plans, it asks whether one exists** (`fits()`): find a plan, then one for each food not yet in any. Counting covered 21 of 90 foods in a
   million plans. So `canFinish` is certain; `truncated` (the sweep's 6 s ran out) puts the cards on the estimate.
 - **Hashes.** Answers are cached against `precompHash()` / `incFeasHash()`: what changes feasibility goes in there, or stale plans are served. An answer is filed
   under the hash of when it **started**, and dropped and asked again if the state moved on. `renderBanner` restarts whatever is stale, so code that changes a
   goal, a food or exercise only calls `render()`; `dayChanged()` saves too and asks at once. A precompute that throws is not retried for the same hash (`_precompFailed`).
 - **Workers.** `spawnWorker` ends each one once it has answered (Chrome never collects them, 9 MB each) and takes a message without an `id` as the last:
-  a run that sends several puts an `id` on all but its last (`pushSweep`). Starting one costs more than most answers: one good question, not thirty small ones.
+  a run that sends several puts an `id` on all but its last (push mode). Starting one costs more than most answers: one good question, not thirty small ones.
 - **The page must stay quick:** a tap draws the cards from `computeFeasibilityDP` before any worker answers. `allFoods()` and `getFoodById()` build the whole
   library at each call: never in a loop over foods (`maxServingsOf(f)` takes the food for that reason).
 - **Variety goals need a bound**, as they go wrong only on a whole plate: `weekOfFamilies()`, `most()`, `tooMuch()` say the best the calories left can still
   make of it. A bound may be too hopeful, never too strict. Whether the day can finish has no time limit, so a new goal type needs such a bound too.
-- **A food at its `maxServings`** is in no plan, but he may tap it and the card's rule holds: `full` in `setUp()` asks for one more, and only that food's own answer counts.
+- **A food at its `maxServings`** is in no plan, but he may tap it and the card's rule holds: `full` asks for one more, and only that food's own answer counts.
 - **1e-9.** Decimals add up a hair off, so a plate exactly at a limit is **within** it: worker, `allGoalsMet`, `goalInfo` and the estimate all allow 1e-9, and so must a new comparison.
-- A new goal type or step rule goes into `search()`, `pushSweep` (it repeats `applySteps`' arithmetic and the goal tests) and `tools/solver-check.js`, which compares them.
+- **Three ways to an answer, in turns:** `weigh()` adds the limits up by weights and proves most a "no" at once, `mend()` changes the last plan found and is quick with a "yes", `walk()` tries every plate and
+  settles the rest. Only `weigh` and `walk` may say no, only a plate that `price()` passed is a yes. Without the first two, twice his foods took 6 s and more for a tap.
+- A new goal type or step rule goes into `thr()` and `price()` (they repeat `applySteps`' arithmetic and the goal tests), a line for `weigh` and `mend` if it adds up over servings, and `tools/solver-check.js`, which knows each by itself.
 
 **The colour bar** on a card answers one of two questions, chosen in Goals (`lk('barMode')`): `'health'`, or `'restrict'` (default): how many other foods that still
 fit would no longer fit with this one. Green rules out nothing. `edgeHtml(f)` draws it, `edgeSay(f)` says it. `restrict[id]` is exact and leaves out a second
-serving of the food itself. "Do A and B go together" is one question for both, kept in `pair[]`. `probe()` counts the servings asked about before `search()`
-starts, and the deadline is checked per *node*. A probe cut short reports **nothing**: the bar stays striped (`.edge.none`, `partial`), never an undercount.
+serving of the food itself. "Do A and B go together" is one question for both, kept in `pair[]`. The servings asked about are counted before the
+search starts, and the deadline is checked per *node*. A question cut short reports **nothing**: the bar stays striped (`.edge.none`, `partial`), never an undercount.
 
 ## Relaxation steps and the score  (the app's central idea)
 
@@ -106,7 +108,7 @@ A goal is never relaxed by a number of its own. Every goal has a **fixed step** 
   as a warning. `relaxTone(n)` is the one ladder, green / amber / red (0–3 / 4–6 / 7+); a card's +N is coloured by the day it would make (held + N).
 - By **day**, never a running total: `weekRelaxDays()`, drawn by `weekHtml`; `weekRelaxAvg()` is the only weekly figure.
 
-**One question answers every loosening: the fewest steps, over all goals together, a finished day can do with** (`pushSweep` raises a price ceiling until a plan
+**One question answers every loosening: the fewest steps, over all goals together, a finished day can do with** (push mode raises `T` until a plan
 exists). Don't bring back a search that goes goal by goal: it stops too high.
 
 **The +N on a card that doesn't fit** (`S.push`, `ensurePushCosts`, `fillPush`): the fewest steps with that food in the day, less the steps held now. Counted from

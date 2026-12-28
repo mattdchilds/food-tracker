@@ -204,9 +204,25 @@ function outOfReach() {
   if (m.steps) same(what, ask(day)[0].canFinish, false, 'none'); // this one has no time limit
 }
 
+// More than twice the foods he has. Until 2026-12-28 the planner ran out of its 6 s on 4 of
+// these 10 days, and the cards kept to the rough estimate; now all ten take under a second.
+function longList() {
+  const what = 'a long list is answered in time';
+  for (let q = 0; q < 10; q++) {
+    seed = 1000 + q;
+    const foods = Array.from({ length: 80 }, (_, i) => { const cal = int(4, 60) * 10, sweet = odds(.3);
+      return { id: 'f' + i, cal, _cat: '', _vt: [], maxServings: int(1, 3), extras: { pro: Math.round(cal * int(1, sweet ? 4 : 12) / 100), health: int(sweet ? 1 : 6, sweet ? 9 : 19) / 20,
+        sugar: sweet ? int(4, 25) : int(0, 4), fiber: int(0, 40) / 1000 * cal, satfat: int(0, 35) / 1000 * cal, sodium: int(0, 30) / 10 * cal } }; });
+    const goals = [{ id: 'cal', type: 'range', goal: 1500 + 100 * q, range: 75 }, { id: 'pro', type: 'min', threshold: 115 }, { id: 'health', type: 'avg_min', threshold: .55 },
+      { id: 'sugar', type: 'max', threshold: 35 }, { id: 'fiber', type: 'min', threshold: 25 }, { id: 'satfat', type: 'max', threshold: 22 }, { id: 'sodium', type: 'max', threshold: 2300 }];
+    same(what, ask({ foods, goals })[0].truncated, false, 'long ' + q);
+  }
+}
+
 const cases = +process.argv[2] || 1500, first = +process.argv[3] || 1;
 for (let i = first; i < first + cases; i++) check(i);
 outOfReach();
+longList();
 for (const w in tally) console.log(`${w}: ${tally[w]} checked, ${wrong[w] || 0} wrong`);
 const bad = Object.keys(wrong).length;
 console.log(bad ? 'FAILED' : 'OK');
