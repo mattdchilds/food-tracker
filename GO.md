@@ -17,7 +17,7 @@ None now.
 
 Candidate free-time work, one line each.
 
-- **A quick second press on − takes off the next food too.** Read in the code, 2026-12-28: the last serving gone, its row goes and the next one stands under the finger, on phone and PC. An emptied row that stays a moment, or Undo: he would see it, a proposal.
+- **Right after an update the app may open old once more.** Read in the code, 2026-12-28: `sw.js` fills its new cache through the browser's own (`addAll`), which may still hold the page of up to ten minutes ago. It mends itself at the next opening; `cache:'reload'` on those requests would end it. Not made to happen.
 - **A last tap may reach the PC only later, once the data grows.** Measured 2026-12-27: with a made-up year of weigh-ins and days a save is 55 KB. Above 60 (`syncPc`, `keepalive`) the browser may drop one still on its way when the app closes, and it goes at the next opening.
   Nothing is lost. Sending only what changed, or the past days in fewer letters, would keep it small; the server has to follow. Not before he is near it (31 KB on 2026-12-25, before the past days were in it).
 - **The assistant may change a food whose name only contains what it said.** Read in the code, 2026-12-27: asked for "Coffee" with only "Iced coffee" in the list, `aiFindFood` takes that one, and the chat says "Updated 1 food" without its name. The name in that line: he would see it, a proposal.
@@ -47,6 +47,15 @@ Candidate free-time work, one line each.
 ## Done and dead ends
 
 Newest first: date, item, what came of it.
+
+- **2026-12-28, Check, bugs: a quick second press, and a day counted twice** (the Menu's first item, and more behind it). Until now every check pressed with `.click()`, never twice at one place with a real finger or mouse. Everything on eleven screens pressed twice, 0.15 s apart, on v84:
+  (1) **The second press landed on what had just come there.** Close, Cancel or an activity pressed twice also ate the food behind the dialog (or asked about it); − twice took off the next food too; Edit twice in Library archived the food, in Goals it could reach Delete; ⋯ or a card with +N opened and shut at once.
+  Now a second press within 0.4 s at the same place counts only on the same thing. Four quick taps on a food are still four, + three times is three, a switch goes on and off, two foods one after the other both count, keys as before.
+  Proof: 135 things by touch at 412 px and 194 by mouse at 1600: 1 wrong of 329 after (Close in Weight, its second press held up by the busy PC past the 0.4 s: 8 of 8 right when measured), well over 100 before.
+  (2) **A finished day could be counted twice.** `days-check` seed 181 met it once, and not again on either version: two windows open at midnight put the same day away within the same moments, and it stood in the record with double the food and exercise, wrong for the week and the weight estimate. Rare, and older than this go.
+  Made to happen on v84 by holding one window up: apple 3 for 2, chips 2 for 1, exercise 300 for 150; now right, a tap that still waited included. `days-check` asks after every step now whether a day put away twice counts once.
+  `names-check`, `body-sim`, `solver-check` OK; `press-check` 341 and 345, 342 and 343 `--wide`, `plan-check` 131, `days-check` 181 and 182, `ai-check` 18, `pc-copy/check.py` 181, 183, 184, `both-check` 81 and 83 clean. `CACHE_VERSION` v85. Not seen on his phone.
+  Not looked for: whether a day of his was ever doubled (his past days are only on his phone).
 
 - **2026-12-28, Check, security: what the phone and the PC take from each other** (new since the check of 12-25: the shared day, skip tracking, the table, To buy, keys). No way found to his key or his library.
   Tried: every kind of value and name in a made-up shared copy (572 cases: markup, a list, an object, nothing, a renamed field), taken in through the switch, every dialog opened, then a reload, on the phone's and the PC's window: none landed as HTML.

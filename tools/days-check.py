@@ -23,6 +23,7 @@ EAST, WEST = 'America/New_York', 'America/Los_Angeles'
 LOOK = r"""() => { if (!_dayOpen) ACT.day(); return {day: S.dayDate, today: todayStr(), plate: S.servings, ex: S.exCals, steps: totalSteps(S.relaxSteps), target: S.goals.find(g => g.id === 'cal').goal,
   hist: Object.fromEntries(Object.entries(HIST).map(([d, r]) => [d, {plate: r.servings, ex: r.exCals, steps: r.relaxScore, pct: r.completionPct, kcal: Math.round(addUp(plateOf(r), []).rawCal)}])),
   log: S.body.days, weights: S.body.weights.length, week: weekRelaxDays().map(d => [d.date, d.score]), avg: weekRelaxAvg(),
+  once: (() => { const d = dayState(), r = pastDay(HIST[S.dayDate], d); return same(r, pastDay(r, d)); })(),
   drawn: [...document.querySelectorAll('#week .days b')].map(b => b.textContent).filter(Boolean).map(Number),
   keys: Object.keys(localStorage).filter(k => /^mpv7_day_/.test(k)).map(k => k.slice(9))}; }"""
 
@@ -155,6 +156,7 @@ def main():
                 same('the week', s['week'], week)
                 same('the week as drawn', s['drawn'], [n for _, n in week])
                 same('the average of the week', round(s['avg'], 6), round(sum(n for _, n in week) / max(1, len(week)), 6))
+            same('today put away by two windows at once counts once', s['once'], True)
             same('days that were not put away', [k for k in s['keys'] if k != str(books.day)], [])
             if settled:
                 day, was, ate, slates = settled

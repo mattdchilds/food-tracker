@@ -1117,7 +1117,7 @@ function applyLibrary(data){
   // The past days likewise. A new browser may have a day or two of its own by now: those stay, the rest comes in
   if(noDays&&data.hist){
     const next={...normHist(data.hist), ...HIST};
-    if(LS.set(lk('hist'),next)){ HIST=next; _trailCache=null; syncBodyDays(); }
+    if(LS.set(lk('hist'),next)){ HIST=next; S.nth=slatesIn(HIST[S.dayDate])||undefined; _trailCache=null; syncBodyDays(); }
     if(DATE_RE.test(data.weekReset)&&!LS.get(lk('week_reset'),'')) LS.set(lk('week_reset'),data.weekReset);
   }
   // Today may hold what this library does not
@@ -1313,7 +1313,7 @@ function changedSince(base, doc){
   if(!base||doc.day.date>base.day?.date&&todayStr()>localDateStr(new Date())) return true;
   const today=[base.day?.date||'',doc.day.date].sort()[1], some=o=>Object.keys(o||{}).length>0;
   const did=d=>{
-    const {hist,day,body,goals,at,...rest}=asOf(d,today), {calGoal,relaxScore,relaxSteps,...slate}=day, b={...body};
+    const {hist,day,body,goals,at,...rest}=asOf(d,today), {calGoal,relaxScore,relaxSteps,nth,...slate}=day, b={...body};
     for(const k of SETTLED) delete b[k];
     b.days=Object.fromEntries(Object.entries(b.days).filter(([,r])=>r.x||r.s).map(([k,r])=>[k,{x:r.x,s:r.s}]));
     return {...rest, body:b, slate, steps:some(day.servings)||some(day.excluded)?relaxSteps:null,
@@ -1347,7 +1347,7 @@ function joinDocs(base, mine, theirs, mineLast=!base||(mine.at||0)>(theirs.at||0
     hist[d]=x&&y&&base ? joinDay(b.hist[d],x,y,mineLast,true) : x||y;
   }
   const day=joinDay(b?.day,m.day,t.day,mineLast,!!base);
-  delete day.completionPct;
+  delete day.completionPct; day.nth=slatesIn(hist[today])||undefined;
   const foods=new Set([...BASE_FOODS,...out.custom,...day.temp].map(f=>f.id));
   for(const o of [day.servings,day.excluded]) for(const id in o) if(!foods.has(id)) delete o[id];
   day.relaxSteps=Object.fromEntries(Object.entries(day.relaxSteps||{}).filter(([id])=>out.goals.some(g=>g.id===id&&g.enabled!==false)));
@@ -1466,16 +1466,16 @@ function loadState(){
 // under ITS date rather than leaking into the next one (the old "today never
 // reset" bug).
 function loadDayState(){
-  const today = todayStr();
+  const today = todayStr(), nth = slatesIn(LS.get(lk('hist'),null)?.[today])||undefined;
   // One-time migration from UTC day keys: an evening's entries may sit under
   // tomorrow's date. Adopt them as today if today has nothing of its own.
   if(LS.get(dayKeyFor(today), null)===null){
     const re = new RegExp('^'+PFX+'day_(\\d{4}-\\d{2}-\\d{2})$');
     const keys=[]; try{ for(let i=0;i<localStorage.length;i++) keys.push(localStorage.key(i)); }catch{}
     const future = keys.map(k=>k&&k.match(re)).filter(m=>m&&m[1]>today).map(m=>m[1]).sort();
-    if(future.length&&LS.set(dayKeyFor(today), LS.get(dayKeyFor(future[0]),{}))) for(const d of future) LS.del(dayKeyFor(d));
+    if(future.length&&LS.set(dayKeyFor(today), {...LS.get(dayKeyFor(future[0]),{}), nth})) for(const d of future) LS.del(dayKeyFor(d));
   }
-  const day   = LS.get(dayKeyFor(today), {servings:{}, exCals:0, excluded:{}, trackingMode:false});
+  const day   = LS.get(dayKeyFor(today), {servings:{}, exCals:0, excluded:{}, trackingMode:false, nth});
   S.dayDate      = today;
   S.servings     = day.servings     || {};
   S.exCals       = day.exCals       || 0;
@@ -1484,6 +1484,7 @@ function loadDayState(){
   S.skipDay      = !!day.skipDay;
   S.relaxSteps   = day.relaxSteps   || {};
   S.temp         = Array.isArray(day.temp) ? day.temp : [];
+  S.nth          = day.nth;
 }
 
 // Called from render() and whenever the app regains the foreground: if the
@@ -1527,7 +1528,7 @@ function saveDayState(){
   LS.set(dayKeyFor(S.dayDate||todayStr()), dayState());
 }
 function dayState(){
-  return {servings:S.servings, exCals:S.exCals, calGoal:S.goals.find(g=>g.id==='cal')?.goal, excluded:S.excluded, trackingMode:S.trackingMode, skipDay:S.skipDay, relaxSteps:S.relaxSteps||{}, relaxScore:totalSteps(S.relaxSteps), temp:S.temp||[]};
+  return {servings:S.servings, exCals:S.exCals, calGoal:S.goals.find(g=>g.id==='cal')?.goal, excluded:S.excluded, trackingMode:S.trackingMode, skipDay:S.skipDay, relaxSteps:S.relaxSteps||{}, relaxScore:totalSteps(S.relaxSteps), temp:S.temp||[], nth:S.nth};
 }
 
 // ═══════════════════════════════════════════════
@@ -1737,14 +1738,18 @@ function ensureHistory(){
 
 // What a day's slate adds to that date's record. A date can come by
 // twice (the day ended early twice, a flight west over midnight): what was eaten
-// under it the second time is added to the first. s: skipped in the weight log
+// under it the second time is added to the first. A slate knows how many came before it on its date (nth), and
+// the record how many it holds (times): one already in there, put away by two windows at once, adds nothing. s: skipped in the weight log
+function slatesIn(rec){ return rec ? rec.times||1 : 0; }
 function pastDay(was, day, s){
-  const servings = {...(day.servings||{})};
-  if(was) for(const [id,n] of Object.entries(was.servings||{})) servings[id] = (servings[id]||0)+n;
+  const n0 = day.nth||0, again = n0<slatesIn(was), sum = again ? Math.max : (x,y)=>x+y;
+  const servings = {...(day.servings||{})}, temp = Array.isArray(day.temp) ? day.temp : [];
+  if(was) for(const [id,n] of Object.entries(was.servings||{})) servings[id] = sum(servings[id]||0, n);
   return {
     servings,
-    temp: [...(was?.temp||[]), ...(Array.isArray(day.temp) ? day.temp : [])],
-    exCals: (day.exCals||0) + (was?.exCals||0),
+    temp: [...(was?.temp||[]), ...temp.filter(f=>!again||!was.temp?.some(x=>x.id===f.id))],
+    exCals: sum(day.exCals||0, was?.exCals||0),
+    ...(again ? was.times&&{times:was.times} : n0&&{times:n0+1}),
     calGoal: day.calGoal || was?.calGoal || 0,
     ...(day.skipDay||was?.skip||s ? {skip:true} : {}),
     relaxScore: Math.max(was?.relaxScore||0, day.relaxSteps ? totalSteps(day.relaxSteps) : (day.relaxScore||0)), // older keys stored a high-water mark
@@ -3220,7 +3225,7 @@ function takeWaiting(){
   for(const [w,{date,ids}] of Object.entries(all)){
     if(date>=S.dayDate) today.push(...ids);
     else{
-      const day=LS.get(dayKeyFor(date),null)||{servings:{},calGoal:HIST[date]?.calGoal||dayState().calGoal};
+      const day=LS.get(dayKeyFor(date),null)||{servings:{},nth:slatesIn(HIST[date])||undefined,calGoal:HIST[date]?.calGoal||dayState().calGoal};
       const foods=[...allFoods(),...(day.temp||HIST[date]?.temp||[])].filter(f=>!f.archived);
       for(const id of ids) if(!day.excluded?.[id]&&foods.some(f=>f.id===id)) day.servings[id]=(day.servings[id]||0)+1;
       if(!LS.set(dayKeyFor(date),day)) continue; // no room: next time
@@ -3757,7 +3762,7 @@ function showPresetEditor(){
     openModal(`<h2>Edit activities</h2>
       <form>
         ${grid}<small class="mut">Name</small><small class="mut">Calories</small></div>
-        ${working.map((p,i)=>`${grid}<input type="text" class="pe-name" value="${esc(p.name)}" ${NAMED} aria-label="Name"><input type="number" class="pe-cal" value="${p.cal||''}" min="0" max="9999" step="any" placeholder="0" inputmode="numeric" aria-label="Calories"><button type="button" class="btn sq pe-del" data-i="${i}" aria-label="Delete ${esc(p.name)}">✕</button></div>`).join('')}
+        ${working.map(p=>`${grid}<input type="text" class="pe-name" value="${esc(p.name)}" ${NAMED} aria-label="Name"><input type="number" class="pe-cal" value="${p.cal||''}" min="0" max="9999" step="any" placeholder="0" inputmode="numeric" aria-label="Calories"><button type="button" class="btn sq pe-del" data-ep="${esc(p.id)}" aria-label="Delete ${esc(p.name)}">✕</button></div>`).join('')}
         <button type="button" class="btn" id="btn-ep-add" style="width:100%;margin-top:12px">Add an activity</button>
         <div class="mactions"><button type="submit" class="btn pri">Save</button><button type="button" class="btn" id="btn-ep-back">Back</button></div>
       </form>`,
@@ -3779,7 +3784,7 @@ function showPresetEditor(){
     });
     document.querySelectorAll('.pe-del').forEach(btn=>btn.addEventListener('click',()=>{
       flush();
-      working.splice(+btn.dataset.i,1);
+      working.splice(working.findIndex(p=>p.id===btn.dataset.ep),1);
       draw();
     }));
     document.getElementById('btn-ep-back').addEventListener('click',showPresetPicker);
@@ -4273,6 +4278,22 @@ const ACT={
   menu:openMenu, newfood:openAddModal, ai:openAIModal, compare:openCompare, goals:openSettings, weight:openBodyModal,
   tabs:openCategoriesModal, library:openLibraryModal, endday:endDayNow, resetweek:resetWeek, resetday:resetDay,
 };
+// A press can shut a dialog, open one or move a list, and a quick second one at the same place would then
+// land on what came there: Close pressed twice ate the food behind it. A hand that quick has not seen the
+// change, so that press does nothing. The same thing pressed twice counts twice, wherever it moved to.
+const TWICE_MS=400;
+let _press=null; // the last press: when, on what, and where that stood
+document.addEventListener('click',ev=>{
+  if(!ev.detail) return; // by key, or a switch by its label
+  const t=ev.target, el=t.id==='overlay'?t:t.closest('label')?.control||t.closest('button,a,input,select,[data-act],[data-food],[data-cid]');
+  if(!el){ _press=null; return; }
+  const d=el.dataset, where=dialogOpen()?document.querySelector('#mbox h2')?.textContent:'';
+  const on=where+'|'+(d.id||d.food||d.act||Object.values(d).join()||el.id||el.textContent), was=_press;
+  if(was&&ev.timeStamp-was.at<TWICE_MS&&on!==was.on&&ev.clientX>=was.r.left&&ev.clientX<=was.r.right&&ev.clientY>=was.r.top&&ev.clientY<=was.r.bottom){
+    was.at=ev.timeStamp; ev.preventDefault(); ev.stopImmediatePropagation(); return;
+  }
+  _press={at:ev.timeStamp, on, r:el.getBoundingClientRect()};
+},true);
 document.addEventListener('click',ev=>{
   const a=ev.target.closest('[data-act]');
   if(a){ if(a.closest('#mbox')) closeModal(); ACT[a.dataset.act](a.dataset.id); return; }

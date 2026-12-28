@@ -165,6 +165,10 @@ tapped. So change the list only through `keepWaiting()` and read it through `wai
 `rowHtml()` is `cardHtml()` as a line of the table: what one shows of a food, the other shows too. A row is a `.fc[data-food]` like a card, so taps, keys and the checks need nothing of their own.
 A column's head sorts (`sortBy`, `sortCol`): `S.sort` can be any goal, each way (`fiber_asc`), and the list of orders over the cards gets a line for one it does not have (`showSort`). `renderFoods` keeps that list right through `showSort()`, which touches it only when it is wrong: he may have it open.
 
+**A quick second press** (under 0.4 s, `TWICE_MS`) at the same place counts only on the same thing: a dialog shut, one opened or a list that moved puts something else there, and
+Close pressed twice ate the food behind it. One listener in the capture phase sees every press first and knows a thing by its dialog's title and its `data-` id, so a button that a list draws again
+carries an id, never its place in the list. `.click()` and keys pass (`detail` 0), so only a real press (Playwright's mouse or tap) tries it.
+
 **Keys, on the PC** (to-do c1a4): letters typed on the page go to the food of that name (`findFood`: the start of the name, else of its words, "chip bu"), Enter adds it, Escape lets go or closes a dialog.
 A food in a folded group marks the group's name; no such food, no mark. Nothing on the screen says so. While a dialog is open `#app` is `inert`, so Tab stays in the dialog and nothing behind it can take the focus; one opened by key gives it back.
 A card's `scroll-margin` keeps a found one clear of `#top`, a row's clear of the table's head.
@@ -349,7 +353,8 @@ open past midnight carried yesterday's food into the new day.
 runs at the top of `render()`, on `visibilitychange`/`focus`/`pageshow`, and
 once a minute. `finalizeHistory()` deletes a day key once it's folded into
 `HIST`. A date can come by twice (ended early twice, a flight west over
-midnight): the second slate's food is added to that date's record.
+midnight): the second slate's food is added to that date's record. Two windows can put the same slate away at once, and that one must not be added
+twice: `nth` in a slate says how many were before it on its date, `times` in the record how many it holds (both are left out in the usual case, 0 and 1). Whatever starts a slate sets `nth` from `slatesIn()`.
 
 **End the day** (menu) is the manual boundary: it writes
 `lk('dayShift') = {from: realDate, to: nextDate}` and `todayStr()` returns `to`
