@@ -306,6 +306,12 @@ def open_meanwhile(phone):
     for pg in (p, q):
         pg.evaluate(SETTLE)
     same('a food archived there while its page is open here: the page closes, nothing can be added on it', q.evaluate('() => dialogOpen()'), False)
+    same('a slider of a number the food does not have: left alone it stays a gap, put back in the middle by hand it is .5', q.evaluate("""() => [false, true].map(moved => {
+      patchFood('both', f => ({...f, extras: {pro: 30}})); openEditModal('both'); const e = document.querySelector('#mbox [name=ex_health]');
+      if (moved) for (const v of [.55, .5]) { e.value = v; e.dispatchEvent(new Event('input', {bubbles: true})); }
+      document.querySelector('#mbox form').requestSubmit(); return getFoodById('both').extras.health ?? null; })"""), [None, .5])
+    for pg in (q, p):
+        pg.evaluate(SETTLE)
 
 
 def forms_meanwhile(phone):
@@ -645,8 +651,10 @@ def main():
         arrives('switched on before there was sharing, the copy from then too: the phone goes on, and over it', e)
         with open(os.path.join(data, 'asked.json'), encoding='utf-8') as f:
             same('the PC notes who asked and what came of it', {'PC: GET, answered', 'PC: POST, saved'} <= set(json.load(f)))
-        by_itself(phone, up, down, data)
-        together(phone, up, down, data)
+        for part in (by_itself, together):
+            for c in browser.contexts:                               # one still open looks again a second later, and puts its old plate where these begin anew
+                c.close()
+            part(phone, up, down, data)
         print('%d wrong' % wrong)
         sys.stdout.flush()
         down()

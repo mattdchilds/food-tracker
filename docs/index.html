@@ -3654,7 +3654,7 @@ function openGoalEditModal(id){
       </div>
       ${g.builtin?'':fg('Kind of goal',`<select name="type">${typeOpts}</select>`)}
       <div id="gparams"></div>
-      ${fg('New foods start at',`<input type="number" name="gdefault" value="${g.default||''}" step="any" placeholder="0">`)}
+      ${fg('New foods start at',`<input type="number" name="gdefault" value="${g.default||''}" min="0" step="any" placeholder="0">`)}
       ${isNew||g.builtin?'':'<button type="button" class="btn dng" id="btn-del-goal" style="width:100%">Delete goal</button>'}
       <div class="mactions"><button type="submit" class="btn pri">${isNew?'Add':'Save'}</button><button type="button" class="btn" id="btn-goal-back">Back</button></div>
     </form>`,
@@ -3783,7 +3783,7 @@ function extrasFromForm(form, prev){
     if(!el) continue;
     // A slider stops at every .05: until it is moved, the food keeps its own .62
     const v=el.type==='range'&&!el.dataset.moved?el.defaultValue:el.value;
-    if(prev&&prev[g.id]===undefined&&v===el.defaultValue) continue; // Edit, and not touched: still no number
+    if(prev&&prev[g.id]===undefined&&v===el.defaultValue&&!el.dataset.moved) continue; // Edit, and not touched: still no number
     extras[g.id]=parseFloat(v)||0;
   }
   return extras;
@@ -4392,7 +4392,10 @@ async function aiSend(text){
     if(!said) throw new Error('No answer came back. Ask again.');
   }catch(e){
     if(AI.ask!==ask) return; // New chat was pressed: nothing of this one goes into it
-    if(!arrived){ AI.msgs=AI.msgs.filter(m=>m!==mine); AI.unsent=text; AI.photos=[...photos,...AI.photos]; }
+    if(!arrived){ AI.msgs=AI.msgs.filter(m=>m!==mine); AI.photos=[...photos,...AI.photos];
+      const inp=document.getElementById('chat-inp'); // what was typed meanwhile goes behind it
+      AI.unsent=[text,inp?.value.trim()].filter(Boolean).join(' '); if(inp) inp.value='';
+    }
     const em=late?.aborted?`No answer in ${AI_WAIT/6e4} minutes.`:e.message==='Failed to fetch'?'No connection.':String(e.message||e);
     const hint=/model/i.test(em)?' — change the model in Setup (see platform.openai.com/docs/models).':'';
     AI.msgs.push({role:'_sys',content:'⚠ '+em+hint});

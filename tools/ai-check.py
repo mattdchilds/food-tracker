@@ -160,7 +160,7 @@ def main():
                 pg.click('#btn-ai-new')
                 trail.append('New chat')
             chat()
-            text, refused, arrived, anew, ended = 'Ask %d' % ask, len(srv.refused), False, False, False
+            text, ahead, refused, arrived, anew, ended = 'Ask %d' % ask, '', len(srv.refused), False, False, False
             photos = rng.choice([0, 0, 1, 2])
             if photos and rng.random() < .2:                                # only photos, no words
                 text = ''
@@ -190,9 +190,15 @@ def main():
                             fault('told wrong of a food: ' + next((l for l in told if l.startswith('- %s:' % name)), name + ', not at all'))
                 first = False
                 if rng.random() < .3:                                       # meanwhile
-                    what = rng.choice(['close', 'setup', 'window', 'day', 'new chat'])
+                    what = rng.choice(['close', 'setup', 'window', 'day', 'new chat', 'typing'])
+                    if what in ('close', 'setup'):                          # the field goes with the dialog
+                        ahead = ''
                     if what == 'close':
                         pg.evaluate('closeModal()')
+                    elif what == 'typing':                                  # the next message, before this one is answered
+                        chat()
+                        ahead = 'Ahead %d' % ask
+                        pg.fill('#chat-inp', ahead)
                     elif what == 'setup':
                         what, anew = setup(), True
                     elif what == 'window':
@@ -250,14 +256,14 @@ def main():
                 break
             empty = not c['lines'] or c['lines'][0].startswith('Try “')
             if ended:
-                if not empty or c['field']:
+                if not empty or c['field'] != ahead:
                     fault('New chat did not end the one before')
             elif empty and anew and trail[-1] == 'no words':                # Setup began a new chat, and what came after it said nothing
                 pass
             elif empty or text and c['lines'][-1] == text:
                 fault('ends without a word')
-            if text and not ended and len(srv.refused) == refused and (c['field'] == text) == arrived:
-                fault('the message is back in its field, though it got there' if arrived else 'the message is gone')
+            if not ended and len(srv.refused) == refused and c['field'] != ' '.join(t for t in ('' if arrived else text, ahead) if t):
+                fault('the field holds "%s", the message %s, typed since: "%s"' % (c['field'], 'got there' if arrived else 'did not', ahead))
             if c['photos'] != c['drawn'] or not ended and c['photos'] != (0 if arrived else photos) or ended and c['photos']:
                 fault('%d photos wait, %d drawn' % (c['photos'], c['drawn']))
             pg.fill('#chat-inp', '')
