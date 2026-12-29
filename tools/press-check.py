@@ -71,6 +71,7 @@ window.__faults = () => {
     if (by > 0 && g.rate >= 0 && Math.abs(baseThr(g) - g.rate * by) > .51) out.push(`goal ${g.id}: ${g.rate} by ${g.per}, but today ${baseThr(g)}`); }
   const by = sortCol(), own = document.getElementById('sort-sel').selectedOptions[0];
   if (!own || own.dataset.col === '' && own.textContent.slice(0, -2) !== (by.g ? shortName(by.g) : 'Name')) out.push('the list of orders says ' + own?.textContent + ', sorted by ' + S.sort);
+  if (by.g) { const gaps = sortFoods(allFoods()).map(f => isGap(f, by.g)), i = gaps.indexOf(true); if (i >= 0 && gaps.lastIndexOf(false) > i) out.push('a food without a number stands before one that has it, sorted by ' + S.sort); }
   const big = document.querySelector('#top-cal .big')?.textContent; if (big !== num(__kcal())) out.push(`the top says ${big}, eaten is ${num(__kcal())}`);
   return out;
 };

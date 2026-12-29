@@ -1707,14 +1707,13 @@ function getCategoryName(catId){ return S.categories.find(c=>c.id===catId)?.name
 
 function sortFoods(arr){
   const s = S.sort || 'name', {id,g,up} = sortCol();
+  const by = g || (s === 'pro_desc' || s === 'pro_cal_desc' ? getProGoal() : s === 'health_desc' ? healthGoal() : null);
+  const gap = f => by && isGap(f,by) ? 1 : 0; // no number is neither the most nor the least: last, whichever way
   return [...arr].sort((a, b)=>{
+    if(gap(a) !== gap(b))  return gap(a) - gap(b);
     if(s === 'cal_asc')    return a.cal - b.cal;
     if(s === 'cal_desc')   return b.cal - a.cal;
-    if(s === 'health_desc') return getHealthMetric(b) - getHealthMetric(a);
-    if(s === 'pro_desc'){
-      const pg = S.goals.find(g=>g.type==='min');
-      if(pg) return getMetric(b,pg) - getMetric(a,pg);
-    }
+    if(by && (s === 'health_desc' || s === 'pro_desc')) return getMetric(b,by) - getMetric(a,by);
     if(s === 'pro_cal_desc') return proteinPerCal(b) - proteinPerCal(a);
     return (g ? (getMetric(a,g)-getMetric(b,g))*(up?1:-1) : 0) || a.name.localeCompare(b.name)*(id==='name'&&!up?-1:1);
   });
@@ -1765,9 +1764,9 @@ function healthColor(h){
   if(h>=.35)return'#f97316';
   return'#dc2626';
 }
+function healthGoal(){ return S.goals.find(g=>g.id==='health'&&isAvg(g)) || S.goals.find(isAvg); }
 function getHealthMetric(f){
-  const g = S.goals.find(g=>g.id==='health'&&(g.type==='avg_min'||g.type==='avg_max'))
-         || S.goals.find(g=>g.type==='avg_min'||g.type==='avg_max');
+  const g = healthGoal();
   return g ? Math.max(0, Math.min(1, getMetric(f, g))) : 0.5;
 }
 
@@ -1775,9 +1774,9 @@ function getHealthMetric(f){
 // score, or how much of the rest of the day picking it would close off.
 function barMode(){ return LS.get(lk('barMode'), 'restrict') === 'health' ? 'health' : 'restrict'; }
 function edgeHtml(f, R){
-  if(barMode()==='health') return `<div class="edge" style="background:${healthColor(getHealthMetric(f))}"></div>`;
-  const r=restrictInfo(f,R);
-  return r ? `<div class="edge" style="background:${healthColor(1-r.frac)}"></div>` : '<div class="edge none"></div>';
+  const h=barMode()==='health', g=h&&healthGoal(), r=h?null:restrictInfo(f,R);
+  const v=h ? (g&&isGap(f,g)?null:getHealthMetric(f)) : r&&1-r.frac;
+  return v===null ? '<div class="edge none"></div>' : `<div class="edge" style="background:${healthColor(v)}"></div>`;
 }
 // The same in words, for a food that fits (its sheet says it)
 function edgeSay(f){
@@ -3112,14 +3111,14 @@ function renderPlate(){
   buy.textContent=`To buy ${n}`;
 }
 
-// {goalId:[low, high]}, the 10th and 90th percentile per calorie over the library:
+// {goalId:[low, high]}, the 10th and 90th percentile per calorie over the foods that have the number:
 // percentiles, so one outlier food can't compress everyone else's colour.
 function perCalRanges(foods, goals){
   const fs=foods.filter(f=>f.cal>0), out={};
   for(const g of goals){
-    if(g.type==='range'||g.type==='count_min'||isAvg(g)||!fs.length) continue;
-    const v=fs.map(f=>getMetric(f,g)/f.cal).sort((a,b)=>a-b), at=p=>v[Math.floor((v.length-1)*p)];
-    out[g.id]=[at(.1),at(.9)];
+    if(g.type==='range'||g.type==='count_min'||isAvg(g)) continue;
+    const v=fs.filter(f=>!isGap(f,g)).map(f=>getMetric(f,g)/f.cal).sort((a,b)=>a-b), at=p=>v[Math.floor((v.length-1)*p)];
+    if(v.length) out[g.id]=[at(.1),at(.9)];
   }
   return out;
 }
