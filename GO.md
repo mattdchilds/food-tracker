@@ -52,6 +52,7 @@ Newest first: date, item, what came of it. Older than these: **In short**, below
   (3) With the edge set to health, a food without a health number has the striped edge, not the yellow of a 0.50 nobody gave. (4) Protein ↓ with the protein goal turned into a limit sorted by fiber.
   Proof: old and new build side by side in a hidden browser, the other orders the same food for food; the Sodium head pressed in the PC's table and looked at. `press-check` holds every order by a goal to (1).
   All once, clean: `press-check` 611 and 613 `--wide`, `plan-check` 641, `days-check` 431, `ai-check` 81, `both-check` 321, `check.py` 441, `file-check`, `open-check`, `names-check`, `body-sim`, `solver-check`.
+  Codex: one find, true, mended: Protein/Cal ↓ had (4) as well. After that once more, clean: `press-check` 615 and 617 `--wide`, `names-check`.
   Not covered: his phone. His day still counts the gaps as 0 (For Matthew).
 
 - **2026-12-28, Check, bugs: v110's changes, then the screens, dialogs, assistant and Weight read through.** **Three small faults, mended, `CACHE_VERSION` v111:**

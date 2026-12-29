@@ -1790,7 +1790,7 @@ function edgeSay(f){
 }
 
 function getProGoal(){
-  return S.goals.find(g=>g.id==='pro'&&g.type==='min') || S.goals.find(g=>g.type==='min');
+  return S.goals.find(g=>g.id==='pro') || S.goals.find(g=>g.type==='min');
 }
 function proteinPerCal(f){
   const pg=getProGoal();
