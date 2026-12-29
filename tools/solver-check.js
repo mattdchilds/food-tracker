@@ -2,7 +2,7 @@
 //   node tools/solver-check.js [cases] [first seed]
 // Pulls the worker, the step rules and the "all goals met" test straight out of
 // the app, makes up small days (a few foods, every type of goal, something eaten,
-// skips, exercise, steps held, weekly variety) and works each one out by listing
+// skips, exercise, steps held, weekly variety, half of them with the odd numbers the forms allow) and works each one out by listing
 // every plate that can still come of it. The amounts are counted in whole
 // thousandths, so nothing here hangs on how a computer adds 0.1 and 0.2. Then:
 // which foods still fit, whether the day can finish, what each food rules out,
@@ -81,7 +81,28 @@ function makeDay() {
   if (vary) for (const t of tags) if (odds(.4)) { trail.tagServings[t] = int(1, 4); trail.total += trail.tagServings[t]; }
   const d = { S, foods, trail, week: vary ? int(1, 7) : 1 };
   if (odds(.6)) aim(d);
+  if (odds(.5)) odd(d);
   return d;
+}
+
+// What the forms allow and a tidy day never has: calories like 357, numbers to three decimals, a gap where the goal has a
+// "New foods start at", a limit of 0, a food lowered to fewer servings than were eaten, one of up to six, an average that goes to 10
+function odd(d) {
+  const { S, foods } = d, many = pick(foods);
+  for (const f of foods) {
+    if (odds(.7)) f.cal = Math.max(0, f.cal + int(-9, 9));
+    for (const k in f.extras) { if (odds(.4)) f.extras[k] = Math.max(0, mil(f.extras[k]) + int(-49, 49)) / 1000; if (odds(.1)) delete f.extras[k]; }
+    if (S.servings[f.id] && odds(.15)) S.servings[f.id] = (f.maxServings || 2) + 1;
+  }
+  if (odds(.3)) many.maxServings = int(4, 6);
+  for (const g of S.goals) {
+    if (g.type === 'range') { if (odds(.4)) { g.goal += int(-9, 9); g.range = int(0, 60); } continue; }
+    if (g.type.startsWith('variety')) continue;
+    if (odds(.3) && g.type !== 'count_min') g.default = int(0, 3000) / 1000;
+    if (odds(.1) && !g.per) g.threshold = 0;
+    else if (g.type.startsWith('avg') && odds(.3)) { g.threshold = Math.round(g.threshold * 1e4) / 1000; for (const f of foods) if (g.id in f.extras) f.extras[g.id] = mil(f.extras[g.id] * 10) / 1000; }
+    else if (g.type !== 'count_min' && !g.per && odds(.4)) g.threshold = Math.max(0, mil(g.threshold) + int(-49, 49)) / 1000;
+  }
 }
 
 // Set the goals around one plate that can still be reached, some right at its
