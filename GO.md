@@ -17,6 +17,7 @@ None now.
 
 Candidate free-time work, one line each.
 
+- **Sorted by least sodium, foods without a sodium number come first.** Read in the code, 2026-12-28: a missing number sorts as 0 and so looks like the best. At the end of the list instead: he would see it, a proposal.
 - **A photo already on the phone cannot be sent to the assistant.** By design, 2026-12-28: the camera button opens the camera only, so a screenshot of a menu stays out (the PC takes any picture). A long press, or Android's own choice between both: he would see it, a proposal.
 - **A new goal makes every food stop fitting at first.** Seen 2026-12-28 with 3,400 mg of potassium at least: all foods count as 0 of it, so every card is dim with +17, and nothing says why (the cards show dashes). A line that the foods have no numbers for it yet, and that the assistant can fill them in: he would see it, a proposal.
 - **White words on the blue buttons are a little faint.** Measured 2026-12-28: a contrast of 3.2, and 4.5 is what small text wants (Save, Log, Send). A darker blue behind them: he would see it, a proposal.
@@ -46,6 +47,15 @@ Candidate free-time work, one line each.
 ## Done and dead ends
 
 Newest first: date, item, what came of it. Older than these: **In short**, below.
+
+- **2026-12-28, Check, bugs: v110's changes, then the screens, dialogs, assistant and Weight read through.** **Three small faults, mended, `CACHE_VERSION` v111:**
+  (1) New since v110's dashes: a food without a health number, its slider put at exactly 0.50 by hand: the dialog said 0.50, Save kept the dash.
+  (2) A message to the assistant that failed was gone when the next one had been begun in the field meanwhile. Now it comes back in front of it.
+  (3) "New foods start at" in a goal took a number below 0, and then Add a food refused every food (`press-check` 601 found it).
+  Proof: (1) and (2) played in a hidden browser, wrong before, right after; cases in `pc-copy/check.py` and `ai-check` (it types ahead now). (3) by `press-check` 601 once more.
+  **`pc-copy/check.py` could fail by itself:** pages of its earlier cases stayed open, and one could put its old plate into the store that `together` had just emptied. Made to happen once; it closes them first now.
+  All clean: `check.py` 431 and 432, `ai-check` 71 and 72, `press-check` 601 and 602 `--wide`, `plan-check` 631, `days-check` 421, `both-check` 311, `file-check`, `open-check`, `names-check`, `body-sim`, `solver-check`. Codex: nothing found.
+  Not covered: his phone, the real assistant. The sharing itself was not read again.
 
 - **2026-12-28, his to-do 0d04: the four small surprises, approved.** All live, `CACHE_VERSION` v110: dashes for numbers a food does not have; the assistant names the foods it changed and opens with one short hint; Back closes the open dialog; Import asks before it replaces foods, Reset the day names what goes.
   Proof: a hidden browser with his foods, phone and PC size: six dialogs closed by Chrome's close request (Escape, the app's own key shut out), twice each, the dialog that asks to loosen too; both Reset questions; one, six and no foods named by the assistant's tool; looked at.
