@@ -4236,6 +4236,7 @@ function aiTools(){
   tools.push({
     type:'function',
     name:'update_foods',
+    strict:false, // left out, OpenAI may demand every field, and numbers nobody asked about would be written over
     description:`Update existing foods in bulk: goal metric values, calories${vOn?', variety tags':''}, or max servings. Use for requests like "fill in the protein for my whole library" — estimate values yourself and send one call covering every food. Only include the fields being changed.`,
     parameters:{
       type:'object',
@@ -4372,7 +4373,8 @@ async function aiSend(text){
           if(t){ AI.msgs.push({role:'assistant',content:t}); said=true; }
         }
         else if(item.type==='web_search_call'){
-          AI.msgs.push({role:'tool',result:{ok:true,searched:item.action?.query||''}});
+          const a=item.action; // it also opens the pages it found: that is no search of its own
+          if(!a||a.type==='search') AI.msgs.push({role:'tool',result:{ok:true,searched:(a?.queries||[a?.query]).filter(Boolean).join('”, “')}});
         }
         else if(item.type==='function_call'){
           let result;

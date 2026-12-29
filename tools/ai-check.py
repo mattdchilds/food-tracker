@@ -2,7 +2,7 @@
 
     python tools/ai-check.py [SEED] [--asks 60] [--page docs/index.html]
 
-The stand-in is strict where the real one is: a message goes on from an answer it gave to the same key and model, and
+The stand-in is strict where the real one is: a tool whose fields may be left out says so (strict: false, or OpenAI may demand them all), a message goes on from an answer it gave to the same key and model, and
 brings the result of every tool that answer used; its photos are JPEGs, the ones just added and no others. It answers in words, with tools, not at all, or halfway, and while it
 is busy the chat is closed, Setup changed, New chat pressed, a day ends, or a second window saves. The check keeps books of its own of the
 foods, and holds what the assistant is told of them to those. After each ask: no request refused, every tool that got here done once and none that did not, all saved, and
@@ -31,13 +31,15 @@ CHAT = """() => ({busy: AI.busy, field: document.getElementById('chat-inp')?.val
 class Server:
     """What the real one keeps: each answer it gave, to which key and model, and the tools it waits for."""
     def __init__(self, rng):
-        self.rng, self.given, self.waiting, self.refused, self.n = rng, {}, [], [], 0
+        self.rng, self.given, self.waiting, self.refused, self.n, self.looked = rng, {}, [], [], 0, None
 
     def take(self, route):
         q = route.request
         self.waiting.append((route, json.loads(q.post_data), q.headers.get('authorization')))
 
     def wrong(self, body, key):
+        if [t.get('strict') for t in body['tools'] if t.get('name') == 'update_foods'] != [False]:
+            return 'Every field of update_foods is required'
         for part in [c for i in body['input'] if i.get('role') == 'user' for c in i['content']]:
             if not (part['type'] == 'input_text' and part['text'] or part['type'] == 'input_image' and part['image_url'].startswith('data:image/jpeg;base64,/9j/')):
                 return 'Invalid content'
@@ -54,6 +56,10 @@ class Server:
     def answer(self, route, body, key, calls, words):
         self.n += 1
         out = [{'type': 'function_call', 'name': n, 'call_id': 'c%d-%d' % (self.n, i), 'arguments': json.dumps(a)} for i, (n, a) in enumerate(calls)]
+        if self.rng.random() < .2:                                          # it looked something up first: two searches in one, and a page opened
+            self.looked = ['bagel %d' % self.n, 'a <b> & c']
+            out[:0] = [{'type': 'web_search_call', 'action': {'type': 'search', 'queries': self.looked}},
+                       {'type': 'web_search_call', 'action': {'type': 'open_page', 'url': 'https://food.test/'}}]
         if words:
             out.append({'type': 'message', 'content': [{'type': 'output_text', 'text': words}]})
         self.given['r%d' % self.n] = {'key': key, 'model': body['model'], 'owed': {o['call_id'] for o in out if 'call_id' in o}}
@@ -160,6 +166,7 @@ def main():
                 pg.click('#btn-ai-new')
                 trail.append('New chat')
             chat()
+            srv.looked = None
             text, ahead, refused, arrived, anew, ended = 'Ask %d' % ask, '', len(srv.refused), False, False, False
             photos = rng.choice([0, 0, 1, 2])
             if photos and rng.random() < .2:                                # only photos, no words
@@ -266,6 +273,9 @@ def main():
                 fault('the field holds "%s", the message %s, typed since: "%s"' % (c['field'], 'got there' if arrived else 'did not', ahead))
             if c['photos'] != c['drawn'] or not ended and c['photos'] != (0 if arrived else photos) or ended and c['photos']:
                 fault('%d photos wait, %d drawn' % (c['photos'], c['drawn']))
+            looked = [l for l in c['lines'] if l.startswith('🔍')]
+            if any('“' not in l for l in looked) or srv.looked and not (ended or anew) and looked[-1:] != ['🔍 Searched the web: “%s”, “%s”' % tuple(srv.looked)]:
+                fault('says of a search: %s' % looked[-2:])
             pg.fill('#chat-inp', '')
             pg.evaluate("AI.unsent = ''; AI.photos = []; renderChatLog(); rolloverIfNeeded()")
             now = pg.evaluate(FOODS)
