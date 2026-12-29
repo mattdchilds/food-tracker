@@ -476,8 +476,8 @@ def main():
             srv.shutdown()
             srv.server_close()
 
-        def post(body, method='POST'):
-            ask = urllib.request.Request('http://127.0.0.1:%d/copy' % port, body, {'Origin': serve.ORIGIN}, method=method)
+        def post(body, method='POST', path='copy', origin=serve.ORIGIN):
+            ask = urllib.request.Request('http://127.0.0.1:%d/%s' % (port, path), body, {'Origin': origin}, method=method)
             try:
                 with urllib.request.urlopen(ask, timeout=10) as a:
                     return a.status, a.read()
@@ -565,6 +565,23 @@ def main():
             return "() => { patchFood('c1', f => ({...f, cal: %d})); dayChanged(); }" % n
 
         up()
+        # The assistant's way to Claude, with a stand-in for it: who is answered, and what the app hears when Claude is not there
+        chat, real_ask = json.dumps({'instructions': 'Hi', 'tools': [], 'talk': [{'who': 'user', 'text': 'Chili'}]}).encode(), serve.ask_claude
+
+        def no_time(d, exe):
+            raise serve.NoAnswer('Claude has no time now')
+        for what, claude, does, body, origin, should in (
+                ('is answered', 'x', lambda d, exe: [d['talk'][0]['text']], chat, serve.ORIGIN, (200, {'ok': True, 'output': ['Chili']})),
+                ('from another page is refused', 'x', real_ask, chat, 'https://other.test', (403, {'ok': False, 'error': serve.APP_ONLY})),
+                ('that is no chat is refused', 'x', real_ask, b'{"talk": []}', serve.ORIGIN, (400, {'ok': False, 'error': 'That is not a chat'})),
+                ('without a Claude on the PC says so', None, real_ask, chat, serve.ORIGIN, (503, {'ok': False, 'error': 'No Claude on the PC'})),
+                ('at the plan\'s limit says so', 'x', no_time, chat, serve.ORIGIN, (503, {'ok': False, 'error': 'Claude has no time now'}))):
+            srv.claude, serve.ask_claude = (lambda c=claude: c), does
+            code, said = post(body, path='ask', origin=origin)
+            same('a question ' + what, (code, json.loads(said)), should)
+            same('  and /status knows of Claude', json.loads(post(None, 'GET', 'status')[1])['ai'], bool(claude))
+        serve.ask_claude = real_ask
+
         a = phone()
         a.evaluate(FILL)
         same('switched on, without a word', a.evaluate('() => setPcCopy(true)'), '')

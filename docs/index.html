@@ -4082,6 +4082,7 @@ const AI = {
   owed: [],     // tool results the server has not had yet: it refuses every message until it gets them
   unsent: '',   // a message that never reached the server: back in the field, to send again
   photos: [],   // {id,url}: go with the next message, and come back with one that never got there
+  via: '',      // who answered last: 'pc' (Claude there) or 'key' (OpenAI)
   opening: 0,   // photos being made smaller: Send waits for them
   chat: 0,      // counts the chats: a photo made smaller for the one before stays out of the new one
   busy: false,
@@ -4336,6 +4337,29 @@ async function aiPhoto(file){
   AI.opening--; renderChatLog();
 }
 
+// The chat so far. Claude on the PC gets all of it each time; OpenAI keeps a thread, and gets it when it has none of this chat
+function aiTalk(mine){
+  return (AI.msgs.includes(mine)?AI.msgs:[mine]).filter(m=>m.role!=='_sys').map(m=>m.role==='tool' ? {who:'app',text:JSON.stringify(m.result)}
+    : {who:m.role, text:m.content||'Add this food.', photos:(m.photos||[]).map(p=>p.url)});
+}
+function aiWhole(mine){
+  const talk=aiTalk(mine), last=talk.findLastIndex(t=>t.who==='user'), WHO={user:'User',assistant:'You',app:'App'};
+  const text=talk.length===1 ? talk[0].text : 'This chat so far, answer its last message:\n'+talk.map(t=>`${WHO[t.who]}: ${t.text}`).join('\n');
+  return [{role:'user',content:[{type:'input_text',text},...(talk[last]?.photos||[]).map(url=>({type:'input_image',image_url:url}))]}];
+}
+// His Claude plan costs nothing more than it does, the OpenAI key costs by the question (his ask): so the PC first, if it is there
+const PC=PC_COPY_URL.replace('/copy','');
+async function aiOnPc(){
+  if(!pcJoined()) return false;
+  try{ const j=await (await fetch(PC+'/status',{signal:AbortSignal.timeout(4000)})).json(); return !!j.ai; }catch(e){ return false; }
+}
+async function aiAskPc(mine, signal){
+  const body=JSON.stringify({instructions:aiSystemPrompt(),tools:aiTools().filter(t=>t.type==='function'),talk:aiTalk(mine)});
+  const j=await (await fetch(PC+'/ask',{method:'POST',headers:{'Content-Type':'application/json'},body,signal})).json();
+  if(!j.ok) throw new Error(j.error||'refused');
+  return j;
+}
+
 async function aiSend(text){
   const photos=AI.photos, mine={role:'user',content:text,photos};
   AI.msgs.push(mine);
@@ -4345,9 +4369,33 @@ async function aiSend(text){
   try{
     // Responses API: server threads the conversation via previous_response_id,
     // so each round only sends the new items (user msg, then tool outputs).
-    const model=aiModel(), thread=AI.thread; // the model first: it forgets a thread whose model is gone
-    let input=[...AI.owed,{role:'user',content:[{type:'input_text',text:text||'Add this food.'},...photos.map(p=>({type:'input_image',image_url:p.url}))]}];
+    let pc=await aiOnPc(), why='The PC does not answer', input;
+    if(AI.ask!==ask) return;
+    const model=aiModel(); // before the thread: it forgets one whose model is gone
+    let thread=AI.thread;
     for(let round=0; round<6; round++){
+      if(pc){
+        late=AbortSignal.timeout(AI_WAIT);
+        try{
+          const data=await aiAskPc(mine,AbortSignal.any([ask.signal,late]));
+          if(AI.ask!==ask) return;
+          arrived=true; AI.via='pc'; aiForget(); thread=AI.thread; // what OpenAI has of this chat is not all of it any more
+          const did=aiTake(data.output); outs=[];
+          if(did.said) said=true;
+          renderChatLog();
+          // It has said it all already, unless something went wrong: then once more
+          if(round||!AI.msgs.includes(mine)||did.results.every(r=>r.result.ok&&!r.result.missed?.length)) break;
+          continue;
+        }catch(e){
+          if(ask.signal.aborted||late.aborted||!aiKey()) throw e;
+          pc=false; if(e.constructor===Error) why=e.message; // else it never got there
+        }
+      }
+      if(!aiKey()) throw new Error(pcJoined()?why+'.':'No key yet: see Setup.');
+      if(pcJoined()&&AI.via!=='key') AI.msgs.push({role:'_sys',content:why+': OpenAI answers.'});
+      AI.via='key';
+      if(!AI.prevId) input=aiWhole(mine);
+      else if(!outs.length) input=[...AI.owed,{role:'user',content:[{type:'input_text',text:text||'Add this food.'},...photos.map(p=>({type:'input_image',image_url:p.url}))]}];
       const body={model,instructions:aiSystemPrompt(),input,tools:aiTools()};
       if(AI.prevId) body.previous_response_id=AI.prevId;
       late=AbortSignal.timeout(AI_WAIT);
@@ -4366,25 +4414,10 @@ async function aiSend(text){
       if(data.status==='failed') throw new Error(data.error?.message||'The assistant could not answer.');
       const on=AI.thread===thread; // no: Setup was changed meanwhile. What it asks for is still done, but it goes no further
       if(on){ AI.prevId=data.id; AI.owed=[]; }
-      arrived=true; outs=[];
-      for(const item of data.output||[]){
-        if(item.type==='message'){
-          const t=(item.content||[]).map(c=>(c.type==='output_text'?c.text:c.refusal)||'').join('');
-          if(t){ AI.msgs.push({role:'assistant',content:t}); said=true; }
-        }
-        else if(item.type==='web_search_call'){
-          const a=item.action; // it also opens the pages it found: that is no search of its own
-          if(!a||a.type==='search') AI.msgs.push({role:'tool',result:{ok:true,searched:(a?.queries||[a?.query]).filter(Boolean).join('”, “')}});
-        }
-        else if(item.type==='function_call'){
-          let result;
-          try{ result=aiExecTool(item.name,JSON.parse(item.arguments||'{}')); }
-          catch(e){ result={ok:false,error:String(e.message||e)}; }
-          AI.msgs.push({role:'tool',result});
-          if(on) outs.push({type:'function_call_output',call_id:item.call_id,output:JSON.stringify(result)});
-          said=true;
-        }
-      }
+      arrived=true;
+      const did=aiTake(data.output);
+      if(did.said) said=true;
+      outs=on?did.results.map(r=>({type:'function_call_output',call_id:r.id,output:JSON.stringify(r.result)})):[];
       renderChatLog();
       if(!outs.length) break;
       input=AI.owed=outs; // let the model see tool results and respond
@@ -4402,6 +4435,30 @@ async function aiSend(text){
     AI.msgs.push({role:'_sys',content:'⚠ '+em+hint});
   }
   AI.busy=false; renderChatLog();
+}
+
+// Does and shows what an answer holds: {said, results: [{id,result}] of the tools it used}
+function aiTake(output){
+  const did={said:false,results:[]};
+  for(const item of output||[]){
+    if(item.type==='message'){
+      const t=(item.content||[]).map(c=>(c.type==='output_text'?c.text:c.refusal)||'').join('');
+      if(t){ AI.msgs.push({role:'assistant',content:t}); did.said=true; }
+    }
+    else if(item.type==='web_search_call'){
+      const a=item.action; // it also opens the pages it found: that is no search of its own
+      if(!a||a.type==='search') AI.msgs.push({role:'tool',result:{ok:true,searched:(a?.queries||[a?.query]).filter(Boolean).join('”, “')}});
+    }
+    else if(item.type==='function_call'){
+      let result;
+      try{ result=aiExecTool(item.name,JSON.parse(item.arguments||'{}')); }
+      catch(e){ result={ok:false,error:String(e.message||e)}; }
+      AI.msgs.push({role:'tool',result});
+      did.results.push({id:item.call_id,result});
+      did.said=true;
+    }
+  }
+  return did;
 }
 
 function renderChatLog(){
@@ -4429,7 +4486,7 @@ function openAISettingsModal(){
     <form autocomplete="off">
       ${fg('OpenAI API key',`<input type="password" name="key" value="${esc(aiKey())}" placeholder="sk-..." autocomplete="off">`)}
       ${fg('Model',`<input type="text" name="model" value="${esc(aiModel())}">`)}
-      <p class="say">The key stays in this browser and goes only to OpenAI: get one at platform.openai.com. Any gpt-6 model works, gpt-6-luna is the cheapest.</p>
+      <p class="say">${pcJoined()?'For when Claude on your PC does not answer. ':''}The key stays in this browser and goes only to OpenAI: get one at platform.openai.com. Any gpt-6 model works, gpt-6-luna is the cheapest.</p>
       <div class="mactions"><button type="submit" class="btn pri">Save</button><button type="button" class="btn btn-cancel">Cancel</button></div>
     </form>`,
     form=>{
@@ -4444,7 +4501,7 @@ function openAISettingsModal(){
 }
 
 function openAIModal(){
-  if(!aiKey()){ openAISettingsModal(); return; }
+  if(!aiKey()&&!pcJoined()){ openAISettingsModal(); return; }
   openModal(`<h2>Ask the assistant</h2>
     <div class="chat-log" id="chat-log"></div>
     <div class="chat-pics" id="chat-photos"></div>
@@ -4462,7 +4519,7 @@ function openAIModal(){
       inp.value='';
       aiSend(text);
     });
-  document.getElementById('btn-ai-new').addEventListener('click',()=>{ AI.ask?.abort(); AI.ask=null; AI.busy=false; AI.chat++; AI.msgs=[]; AI.unsent=''; AI.photos=[]; aiForget(); renderChatLog(); });
+  document.getElementById('btn-ai-new').addEventListener('click',()=>{ AI.ask?.abort(); AI.ask=null; AI.busy=false; AI.chat++; AI.msgs=[]; AI.unsent=''; AI.photos=[]; AI.via=''; aiForget(); renderChatLog(); });
   // 'capture' has the phone open its camera at once: without it Android offers only photos already taken. A PC asks for a file
   const file=document.getElementById('chat-file');
   document.getElementById('btn-ai-photo').addEventListener('click',()=>file.click());

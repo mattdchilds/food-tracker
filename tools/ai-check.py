@@ -1,4 +1,4 @@
-"""Talks to the assistant at random, in a hidden browser, against a stand-in for OpenAI's server.
+"""Talks to the assistant at random, in a hidden browser, against a stand-in for OpenAI's server and, with an odd seed, for Claude on the PC, which is asked first.
 
     python tools/ai-check.py [SEED] [--asks 60] [--page docs/index.html]
 
@@ -17,7 +17,7 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PHOTO = os.path.join(HERE, '..', 'docs', 'icons', 'icon-512.png')
-URL, API = 'https://meals.test/', 'https://api.openai.com/v1/responses'      # no such page, and nothing leaves the PC
+URL, API, PC = 'https://meals.test/', 'https://api.openai.com/v1/responses', 'https://desktop.tail595cdb.ts.net:8445/'      # no such page, and nothing leaves the PC
 CLOCK = """(() => { const R = Date, off = () => +(localStorage.getItem('__off') || 0);
   window.Date = class extends R { constructor(...a) { a.length ? super(...a) : super(R.now() + off()); } static now() { return R.now() + off(); } }; })();"""
 # Name, calories, protein of what the assistant sees; and whether storage holds the same as the memory
@@ -62,6 +62,8 @@ class Server:
                        {'type': 'web_search_call', 'action': {'type': 'open_page', 'url': 'https://food.test/'}}]
         if words:
             out.append({'type': 'message', 'content': [{'type': 'output_text', 'text': words}]})
+        if 'talk' in body:
+            return route.fulfill(json={'ok': True, 'output': out}, headers={'Access-Control-Allow-Origin': '*'})
         self.given['r%d' % self.n] = {'key': key, 'model': body['model'], 'owed': {o['call_id'] for o in out if 'call_id' in o}}
         route.fulfill(json={'id': 'r%d' % self.n, 'status': 'completed', 'output': out}, headers={'Access-Control-Allow-Origin': '*'})
 
@@ -85,6 +87,17 @@ def main():
         ctx = p.chromium.launch().new_context(viewport={'width': 412, 'height': 840}, service_workers='block')
         ctx.route('**/*', lambda r: r.fulfill(body=html, content_type='text/html; charset=utf-8') if r.request.url == URL else r.abort())
         ctx.route(API, srv.take)
+        if a.seed % 2:
+            def on_pc(route):
+                if route.request.method == 'OPTIONS':
+                    route.fulfill(status=204, headers={'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type'})
+                elif route.request.url == PC + 'ask':
+                    srv.take(route)
+                elif route.request.url == PC + 'status' and rng.random() < .8:
+                    route.fulfill(json={'ok': True, 'ai': rng.random() < .9}, headers={'Access-Control-Allow-Origin': '*'})
+                else:
+                    route.abort()
+            ctx.route(PC + '**', on_pc)
         ctx.add_init_script(CLOCK)
         pg, other = ctx.new_page(), ctx.new_page()
         for w in (pg, other):
@@ -92,6 +105,8 @@ def main():
             w.on('pageerror', lambda e: fault('error: ' + str(e)[:200]))
             w.goto(URL)
         pg.evaluate("() => { LS.set(lk('ai_key'), 'key-1'); openAIModal(); }")
+        if a.seed % 2:
+            pg.evaluate("LS.set(lk('pcCopy'), true)")
 
         def until(ok, what):
             end = time.time() + 20
@@ -187,8 +202,15 @@ def main():
                 if not srv.waiting:
                     break
                 route, body, key = srv.waiting.pop()
-                sent = sum(c['type'] == 'input_image' for i in body['input'] if i.get('role') == 'user' for c in i['content'])
-                if sent != (photos if first else 0):
+                on_pc = 'talk' in body
+                if on_pc:
+                    mine = [t for t in body['talk'] if t['who'] == 'user'][-1]
+                    sent = len(mine['photos'])
+                    if mine['text'] != (text or 'Add this food.'):
+                        fault('the PC is asked something else')
+                else:
+                    sent = sum(c['type'] == 'input_image' for i in body['input'] if i.get('role') == 'user' for c in i['content'])
+                if sent != (photos if not arrived or on_pc or not body.get('previous_response_id') else 0):
                     fault('%d photos sent' % sent)
                 if first:                                                   # what it is told of each food: a number nobody gave is no 0
                     told = body['instructions'].splitlines()
@@ -224,7 +246,7 @@ def main():
                     trail.append('meanwhile: ' + what)
                     if ended:
                         break
-                why = srv.wrong(body, key)
+                why = None if on_pc else srv.wrong(body, key)
                 if why:
                     srv.refused.append(why)
                     fault('refused: ' + why)
@@ -236,7 +258,7 @@ def main():
                     route.abort()
                 elif r < .18:
                     trail.append('too busy')
-                    route.fulfill(status=429, json={'error': {'message': 'Rate limit'}}, headers={'Access-Control-Allow-Origin': '*'})
+                    route.fulfill(status=503 if on_pc else 429, json={'ok': False, 'error': 'Claude is busy' if on_pc else {'message': 'Rate limit'}}, headers={'Access-Control-Allow-Origin': '*'})
                 elif r < .24:
                     trail.append('no words')
                     arrived = True
@@ -291,7 +313,7 @@ def main():
                     mine.update({n: [c_, x] for n, c_, x in now[what]})
             if not now['saved']:
                 fault('not saved')
-        print('seed %d: %d asks, %d answers, %d foods, %d refused' % (a.seed, ask + 1, len(srv.given), len(kept) + len(temp), len(srv.refused)))
+        print('seed %d: %d asks, %d answers of OpenAI, %d foods, %d refused' % (a.seed, ask + 1, len(srv.given), len(kept) + len(temp), len(srv.refused)))
         for what, before in faults.items():
             print('FAULT', what, *('\n      ' + t for t in before))
         print('OK' if not faults else '%d kinds of fault' % len(faults), flush=True)

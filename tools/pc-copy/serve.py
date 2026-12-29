@@ -1,4 +1,4 @@
-"""Keep the copy of the meal planner that the phone and the PC's browser share (:8781).
+"""Keep the copy of the meal planner that the phone and the PC's browser share (:8781), and ask Claude for its assistant.
 
     python tools/pc-copy/serve.py                                  127.0.0.1:8781
     tailscale serve --bg --https=8445 http://127.0.0.1:8781        the phone's way in
@@ -16,7 +16,9 @@ Another device was first: nothing is written, the app gets that copy, puts the t
 rev: a number that only grows, 0 for a copy from before they were shared. acks: the last save taken of each device, so
 one that never heard the answer can tell. Both are kept in the file, beside the library.
 
-    GET  /status    {ok, app, saved}     no data in it
+    GET  /status    {ok, app, saved, ai}     no data in it; ai: there is a Claude on this PC
+    POST /ask       {instructions, tools, talk: [{who, text, photos}]}: the whole chat so far, nothing of it is kept here
+                    {ok, output}: what Claude says and which of the app's tools it wants used, in the form of OpenAI's answers
     any address opened in a browser      a page that says when it last copied and what to do on the phone, no data in it
 
 data/ (gitignored: this repo is public) holds the newest copy and, under days/, up to KEEP older ones: the last of
@@ -26,12 +28,19 @@ it never got here (Tailscale off, Chrome blocks it, the app not opened).
 
 Who gets data: only pages from the app's own address, and through `tailscale serve` only Matthew's own login
 (it names the caller in Tailscale-User-Login; the header cannot be sent from outside through it).
+
+Claude is the command-line one of the VS Code extension, on Matthew's plan (his ask, 2026-12-29), as in Lights' tools/wish.py: no key, an empty
+folder, no settings. It can search the web and answer, nothing else: no WebFetch, as a web page could have it open an address on this
+PC. No @ reaches it: that program puts the text of a file named so, @C:/..., into the talk by itself.
 """
 import argparse
 import datetime
+import glob
 import json
 import os
+import shutil
 import subprocess
+import tempfile
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -47,6 +56,8 @@ PAGE = """<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewp
 TO_DO = """Nothing has been sent to it yet. Open Meal Planner, then its menu, Library and backup, and turn on
 <b>Same on phone and PC</b>. If Chrome asks about devices on your local network, allow it."""
 POST_MAX = 4 << 20
+ASK_MAX = 48 << 20                              # a chat with its photos
+MODEL, EFFORT, ANSWER = 'opus', 'low', 240      # seconds one answer may take: the app gives up after 300
 KEEP = 60
 DEVICES = 30                                    # of so many the last save is remembered
 AHEAD = 7                                       # days: a device whose clock is that wrong would end everybody's day
@@ -197,6 +208,72 @@ class Asked:
                 pass
 
 
+def find_claude():
+    got = glob.glob(os.path.expanduser('~/.vscode/extensions/anthropic.claude-code-*/resources/native-binary/claude.exe'))
+    return max(got, key=os.path.getmtime) if got else shutil.which('claude')
+
+
+FORM = {'type': 'object', 'required': ['calls', 'say'], 'properties': {'say': {'type': 'string'}, 'calls': {'type': 'array', 'items': {
+    'type': 'object', 'required': ['name', 'arguments'], 'properties': {'name': {'type': 'string'}, 'arguments': {'type': 'object'}}}}}}
+HOW = """%s
+
+THE APP'S TOOLS, as JSON schemas. You use one by putting it in "calls" (name, arguments); the app does it at once, before "say" is read:
+%s
+
+ANSWER: "calls", empty when nothing is to be done, and "say", the words shown in the chat, said as if the calls are done. If one fails you are asked once more, with what the app said of it. "say" is one to three short sentences of plain text in a small box on a phone: no markdown, no web addresses; name a source in a word or two.
+
+THE CHAT SO FAR ("App" is what the app did with your calls). Answer the last message."""
+CLAUDES = threading.BoundedSemaphore(2)
+
+
+class NoAnswer(Exception):
+    pass
+
+
+def ask_claude(d, exe):
+    """The items of an answer, as OpenAI's Responses API names them: searches, calls of the app's tools, words."""
+    parts = [{'type': 'text', 'text': HOW % (d['instructions'], json.dumps(d['tools'], ensure_ascii=False))}]
+    for t in d['talk']:
+        parts.append({'type': 'text', 'text': '%s: %s' % ({'user': 'User', 'assistant': 'You'}.get(t['who'], 'App'), t['text'])})
+        for url in t.get('photos') or []:
+            head, data = url.split(',', 1)
+            if head != 'data:image/jpeg;base64':
+                raise ValueError('photo')
+            parts.append({'type': 'image', 'source': {'type': 'base64', 'media_type': 'image/jpeg', 'data': data}})
+    for p in parts:
+        if 'text' in p:
+            p['text'] = p['text'].replace('@', ' at ')
+    env = {k: v for k, v in os.environ.items() if not k.startswith(('CLAUDE', 'ANTHROPIC')) or k == 'CLAUDE_CONFIG_DIR'}
+    env['CLAUDE_CODE_DISABLE_ATTACHMENTS'] = '1'
+    with tempfile.TemporaryDirectory(prefix='meals-ask-', ignore_cleanup_errors=True) as empty:
+        p = subprocess.Popen([exe, '-p', '--model', MODEL, '--effort', EFFORT, '--tools', 'WebSearch', '--allowedTools', 'WebSearch', '--strict-mcp-config', '--setting-sources', '',
+                              '--disable-slash-commands', '--no-session-persistence', '--json-schema', json.dumps(FORM), '--input-format', 'stream-json', '--output-format', 'stream-json',
+                              '--verbose', '--system-prompt', 'You are the assistant inside a meal planner app.'],
+                             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, cwd=empty, env=env, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+        try:
+            told = p.communicate(json.dumps({'type': 'user', 'message': {'role': 'user', 'content': parts}}).encode() + b'\n', ANSWER)[0]
+        except subprocess.TimeoutExpired:
+            raise NoAnswer('Claude took too long')
+        finally:
+            p.kill()
+            p.wait()
+    out, got = [], None
+    for line in told.splitlines():
+        try:
+            m = json.loads(line)
+        except ValueError:
+            continue
+        if m.get('type') == 'assistant':
+            out += [{'type': 'web_search_call', 'action': {'type': 'search', 'queries': [c['input'].get('query')]}}
+                    for c in m['message']['content'] if c.get('type') == 'tool_use' and c.get('name') == 'WebSearch']
+        elif m.get('type') == 'result' and not m.get('is_error'):
+            got = m.get('structured_output')
+    if not isinstance(got, dict):
+        raise NoAnswer('Claude has no time now')        # the plan's limit, or signed out
+    out += [{'type': 'function_call', 'call_id': str(i), 'name': c['name'], 'arguments': json.dumps(c['arguments'])} for i, c in enumerate(got['calls'])]
+    return out + ([{'type': 'message', 'content': [{'type': 'output_text', 'text': got['say']}]}] if got['say'] else [])
+
+
 class Handler(BaseHTTPRequestHandler):
     timeout = 30
 
@@ -217,9 +294,9 @@ class Handler(BaseHTTPRequestHandler):
         return None
 
     def send(self, code, obj=None, page=None):
-        if urlparse(self.path).path == '/copy' and not page:
+        if urlparse(self.path).path in ('/copy', '/ask') and not page:
             why = (obj or {}).get('error') or ('saved' if (obj or {}).get('taken') else 'answered')
-            self.server.asked.note(self.headers.get('User-Agent') or '', '%s, %s' % (self.command, why))
+            self.server.asked.note(self.headers.get('User-Agent') or '', '%s, %s' % ('Claude' if self.path == '/ask' else self.command, why))
         body = b'' if obj is None else json.dumps(obj).encode('utf-8')
         if page:
             body = page.encode('utf-8')
@@ -254,7 +331,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(403, {'ok': False, 'error': why})
         store = self.server.store
         if path == '/status':
-            return self.send(200, {'ok': True, 'app': 'meals-pc-copy', 'saved': store.saved()})
+            return self.send(200, {'ok': True, 'app': 'meals-pc-copy', 'saved': store.saved(), 'ai': bool(self.server.claude())})
         if path == '/copy':
             try:
                 with MU:
@@ -266,15 +343,39 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(500, {'ok': False, 'error': 'The copy on the PC could not be read'})
         return self.send(404, {'ok': False, 'error': 'not found'})
 
+    def ask(self, raw):
+        try:
+            d = json.loads(raw.decode('utf-8'))
+            good = type(d['instructions']) is str and type(d['tools']) is list and d['talk'] and all(type(t['who']) is type(t['text']) is str for t in d['talk'])
+        except (ValueError, RecursionError, KeyError, TypeError):
+            good = False
+        if not good:
+            return self.send(400, {'ok': False, 'error': 'That is not a chat'})
+        exe = self.server.claude()
+        if not exe or not CLAUDES.acquire(blocking=False):
+            return self.send(503, {'ok': False, 'error': 'Claude is busy' if exe else 'No Claude on the PC'})
+        try:
+            out = ask_claude(d, exe)
+        except NoAnswer as e:
+            return self.send(503, {'ok': False, 'error': str(e)})
+        except Exception as e:                          # noqa: BLE001 - whatever it was, the app is waiting for a word
+            return self.send(500, {'ok': False, 'error': 'Claude did not answer (%s)' % type(e).__name__})
+        finally:
+            CLAUDES.release()
+        self.send(200, {'ok': True, 'output': out})
+
     def do_POST(self):
+        asks = urlparse(self.path).path == '/ask'
         try:
             n = int(self.headers.get('Content-Length') or 0)
         except ValueError:
             n = -1
-        raw = self.rfile.read(n) if 0 < n <= POST_MAX else b''
+        raw = self.rfile.read(n) if 0 < n <= (ASK_MAX if asks else POST_MAX) else b''
         why = self.refuse()
         if why:
             return self.send(403, {'ok': False, 'error': why})
+        if asks:
+            return self.ask(raw)
         if urlparse(self.path).path != '/copy':
             return self.send(404, {'ok': False, 'error': 'not found'})
         try:
@@ -312,6 +413,7 @@ class Server(ThreadingHTTPServer):
 def make(port, folder, origin=ORIGIN):
     srv = Server(('127.0.0.1', port), Handler)
     srv.store, srv.origin, srv.owner, srv.asked = Store(folder), origin, Owner(folder), Asked(folder)
+    srv.claude = find_claude
     srv.owner.ask()
     return srv
 

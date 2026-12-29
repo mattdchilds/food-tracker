@@ -242,14 +242,17 @@ every 15 s. Silent when the PC is away. The PC's file is the backup too, older o
 
 ## AI assistant
 
-OpenAI Responses API, key and model in localStorage; `prevId` chains turns. Tools: `web_search`, `add_food`, `update_foods` (tags too, when variety is on). The prompt holds the enabled goals, the
+**Two answer, Claude first** (his ask: it runs on his plan, the key costs by the question). While shared, `aiOnPc()` asks the PC's `/status`, and `/ask` (`ask_claude` in `serve.py`) gets the whole chat each time;
+no PC or no time there: OpenAI goes on, and a grey line says so. Both answers have one form, `aiTake()` does what they ask. After Claude the OpenAI thread is dropped, and `aiWhole()` tells it the chat so far.
+Claude there may search the web and nothing else, and no `@` reaches it: keep both, or a web page or a chat could read this PC. It is asked a second time only when a tool went wrong.
+
+OpenAI Responses API, key and model in localStorage; `prevId` chains turns. Tools: `web_search`, `add_food`, `update_foods` (tags too, when variety is on; `strict:false`, or OpenAI may demand every field). The prompt holds the enabled goals, the
 library without archived foods, and what was eaten.
 
-- **Photos** (`aiPhoto`, `AI.photos`) are drawn anew at 1,600 px as JPEG: quick to send, and without the place in the file. They are kept nowhere, only in the open chat.
+- **Photos** (`aiPhoto`) are drawn anew at 1,600 px as JPEG: quick to send, without the place in the file, kept only in the open chat.
   The file field needs its `capture`: without it Android 14 offers photos already taken and no camera.
 - `AI.owed`: tool results the server has not had yet (a connection cut halfway). It refuses every message until they come.
-- A message that never got there comes back (`AI.unsent`, its photos too), and every ask ends in words, a tool's result or a ⚠ line, a stalled one after `AI_WAIT`.
-  New chat ends one under way: what comes back late sees that `AI.ask` is not its own.
+- A message that never got there comes back (`AI.unsent`), and every ask ends in words, a tool's result or a ⚠ line, a stalled one after `AI_WAIT`. New chat ends one under way (`AI.ask`).
 - Another key or model in Setup ends the thread (`aiForget`). An answer on its way still does what it asks, but hands on no thread (`AI.thread`).
 - `aiFoods()` gives every food a name of its own ("Chili (temp 2)") for the prompt, the tools and the lookup (`aiFindFood`). Only the whole name changes a food; a part of one goes back as missed, with the names it is in.
 
@@ -265,7 +268,7 @@ Run what the change touches, the ones with a SEED with two seeds. Some use his f
 | `python tools/press-check.py SEED` | 1 min | a screen or saving: presses everything at random. With `--wide` too (the PC's window; an odd seed starts in the table) |
 | `python tools/plan-check.py SEED` | 35 s | tapping, loosening, `settleSteps`, `goalInfo`, the food page, the week's lines, the worker: eats days by the cards, some with parked or self-made goals, and holds the page to its word |
 | `python tools/days-check.py SEED` | 40 s | the day boundary, `HIST`, the week, `syncBodyDays`, `applyAutoGoal`, the backup: lives through months, without the planner |
-| `python tools/ai-check.py SEED` | 15 s | the assistant, against a stand-in as strict as OpenAI's server |
+| `python tools/ai-check.py SEED` | 20 s | the assistant, against a stand-in as strict as OpenAI's server; an odd seed has Claude on the PC too |
 | `python tools/open-check.py` | 40 s | `docs/sw.js`: opens the app without network, on a slow or broken one, and over updates. The other checks shut the service worker out |
 | `python tools/file-check.py` | 15 s | Export, Import, the linked file: the real download and file chooser, a second window or browser saving meanwhile |
 | `python tools/pc-copy/check.py SEED` | 20 s | the server, `libraryData`, `applyLibrary`, the day's fields, the day boundary, sharing: three devices at random, without the planner |
