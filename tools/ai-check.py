@@ -210,7 +210,10 @@ def main():
                         fault('the PC is asked something else')
                 else:
                     sent = sum(c['type'] == 'input_image' for i in body['input'] if i.get('role') == 'user' for c in i['content'])
-                if sent != (photos if not arrived or on_pc or not body.get('previous_response_id') else 0):
+                want = photos if on_pc or not arrived else 0
+                if not on_pc and not body.get('previous_response_id'):      # it knows nothing of this chat: all of it goes along
+                    want = max(photos, pg.evaluate('AI.msgs.reduce((n, m) => n + (m.photos?.length || 0), 0)'))
+                if sent != want:
                     fault('%d photos sent' % sent)
                 if first:                                                   # what it is told of each food: a number nobody gave is no 0
                     told = body['instructions'].splitlines()

@@ -57,7 +57,7 @@ TO_DO = """Nothing has been sent to it yet. Open Meal Planner, then its menu, Li
 <b>Same on phone and PC</b>. If Chrome asks about devices on your local network, allow it."""
 POST_MAX = 4 << 20
 ASK_MAX = 48 << 20                              # a chat with its photos
-MODEL, EFFORT, ANSWER = 'opus', 'low', 240      # seconds one answer may take: the app gives up after 300
+MODEL, EFFORT, ANSWER = 'opus', 'low', 140      # seconds one answer may take: the app gives up after 150 (PC_WAIT)
 KEEP = 60
 DEVICES = 30                                    # of so many the last save is remembered
 AHEAD = 7                                       # days: a device whose clock is that wrong would end everybody's day

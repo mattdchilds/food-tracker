@@ -4090,6 +4090,7 @@ const AI = {
   thread: 0,    // counts the threads: an answer to one that was forgotten meanwhile begins nothing
 };
 const AI_WAIT=300e3; // a bulk change takes minutes; past this the connection has stalled
+const PC_WAIT=150e3; // Claude on the PC gives up a little before (ANSWER in serve.py)
 function aiForget(){ AI.prevId=null; AI.owed=[]; AI.thread++; } // the next message starts a new thread on the server
 function aiKey(){ return LS.get(lk('ai_key'),''); }
 const AI_DEFAULT_MODEL='gpt-6.1-terra';
@@ -4343,9 +4344,9 @@ function aiTalk(mine){
     : {who:m.role, text:m.content||'Add this food.', photos:(m.photos||[]).map(p=>p.url)});
 }
 function aiWhole(mine){
-  const talk=aiTalk(mine), last=talk.findLastIndex(t=>t.who==='user'), WHO={user:'User',assistant:'You',app:'App'};
-  const text=talk.length===1 ? talk[0].text : 'This chat so far, answer its last message:\n'+talk.map(t=>`${WHO[t.who]}: ${t.text}`).join('\n');
-  return [{role:'user',content:[{type:'input_text',text},...(talk[last]?.photos||[]).map(url=>({type:'input_image',image_url:url}))]}];
+  const talk=aiTalk(mine), WHO={user:'User',assistant:'You',app:'App'};
+  const text=talk.length===1 ? talk[0].text : 'This chat so far, answer its last message:\n'+talk.map(t=>`${WHO[t.who]}: ${t.photos?.length?`(${t.photos.length} of the photos, in order) `:''}${t.text}`).join('\n');
+  return [{role:'user',content:[{type:'input_text',text},...talk.flatMap(t=>t.photos||[]).map(url=>({type:'input_image',image_url:url}))]}];
 }
 // His Claude plan costs nothing more than it does, the OpenAI key costs by the question (his ask): so the PC first, if it is there
 const PC=PC_COPY_URL.replace('/copy','');
@@ -4369,15 +4370,14 @@ async function aiSend(text){
   try{
     // Responses API: server threads the conversation via previous_response_id,
     // so each round only sends the new items (user msg, then tool outputs).
-    let pc=await aiOnPc(), why='The PC does not answer', input;
+    let pc=await aiOnPc(), why='PC not reached', input;
     if(AI.ask!==ask) return;
     const model=aiModel(); // before the thread: it forgets one whose model is gone
     let thread=AI.thread;
     for(let round=0; round<6; round++){
       if(pc){
-        late=AbortSignal.timeout(AI_WAIT);
         try{
-          const data=await aiAskPc(mine,AbortSignal.any([ask.signal,late]));
+          const data=await aiAskPc(mine,AbortSignal.any([ask.signal,AbortSignal.timeout(PC_WAIT)]));
           if(AI.ask!==ask) return;
           arrived=true; AI.via='pc'; aiForget(); thread=AI.thread; // what OpenAI has of this chat is not all of it any more
           const did=aiTake(data.output); outs=[];
@@ -4387,7 +4387,7 @@ async function aiSend(text){
           if(round||!AI.msgs.includes(mine)||did.results.every(r=>r.result.ok&&!r.result.missed?.length)) break;
           continue;
         }catch(e){
-          if(ask.signal.aborted||late.aborted||!aiKey()) throw e;
+          if(ask.signal.aborted) throw e;
           pc=false; if(e.constructor===Error) why=e.message; // else it never got there
         }
       }
