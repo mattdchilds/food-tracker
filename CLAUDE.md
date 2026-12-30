@@ -249,15 +249,17 @@ no PC or no time there: OpenAI goes on, and a grey line says so. Both answers ha
 Claude there may search the web and nothing else (`items()` drops the answer of a newer program with more tools), and no `@` reaches it: keep both, or a web page or a chat could read this PC. Asked again only when a tool went wrong.
 Tumble Trainer's Coach asks `/ask` and `/status` too (`coachPcFetch` in `I:/Workout App/app.js`): change neither's form for this app alone.
 
-OpenAI Responses API, key and model in localStorage; `prevId` chains turns. Tools: `web_search`, `add_food`, `update_foods` (`strict:false`, or OpenAI may demand every field). No schema holds Claude's answers: a number goes through `aiNoNumbers()`. The prompt holds the enabled goals, the library less the archived, and what was eaten.
+OpenAI Responses API, key and model in localStorage; `prevId` chains turns. Tools: `web_search` and those in `AI_DOES` (`strict:false`, or OpenAI may demand every field). No schema holds Claude's answers: a number goes through `aiNum()`. The prompt holds the enabled goals, the library less the archived, and what was eaten.
 
 - **Photos** (`aiPhoto`) are drawn anew at 1,600 px as JPEG: quick to send, without the place in the file, kept only in the open chat.
-  The file field needs its `capture`: without it Android 14 offers photos already taken and no camera.
+  The file field needs its `capture`, or Android 14 offers no camera.
 - `AI.owed`: tool results the server has not had yet (a connection cut halfway). It refuses every message until they come.
-- A message that never got there comes back (`AI.unsent`), and every ask ends in words, a tool's result or a ⚠ line, a stalled one after `AI_WAIT`. New chat ends one under way (`AI.ask`).
+- A message that never got there comes back (`AI.unsent`); every ask ends in words, a tool's result or a ⚠ line. New chat ends one under way (`AI.ask`).
 - Another key or model in Setup ends the thread (`aiForget`). An answer on its way still does what it asks, but hands on no thread (`AI.thread`).
-- `aiFoods()` gives every food a name of its own ("Chili (temp 2)") for the prompt, the tools and `aiFindFood`. Only the whole name changes a food; a part goes back as missed, with the names it is in.
+- `aiFoods()` gives every food a name of its own ("Chili (temp 2)") for the prompt, the tools and `aiFindFood`. Only the whole name changes a food, as it was last told (`AI.told`); a part goes back as missed, with the names it is in.
   A temporary food saved for good moves from `S.temp` to `S.custom` under its id, whichever tool asks: a second one would leave what was eaten on the first.
+- It does what he says he did (his ask: eaten, exercise, a weigh-in, archive, delete, move, a goal's number), and only when his own message says so. What he ate counts without the question a tap gets (`aiServe`); a new day since the message logs nothing (`aiLate`).
+  Nothing asks before a delete, so its line in the chat has Undo: a function in the tool's result, which JSON leaves out of what the assistant is told.
 
 ## Testing
 

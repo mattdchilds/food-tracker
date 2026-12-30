@@ -138,12 +138,14 @@ window.__untouched = () => {                                               // Sa
   const holds = (what, open) => { const was = snap(); open(); send(); snap().forEach((now, i) => { if (!same(was[i], now)) out.push(`Save with nothing changed changes ${kinds[i]}: ${what}`); }); closeModal(); };
   const odd = {id: 'z1', name: 'Its group is gone', cal: 200, extras: {}, category: 'cat-gone'}, goal = {id: 'cg_z', name: 'Its group is gone', unit: '', type: 'count_min', threshold: 0, default: 0, targetCategory: 'cat-gone'};
   S.custom.push(odd); S.goals.push(goal);
+  if (S.body.on) applyAutoGoal(true);                                        // any Save in Weight works the target out anew, and his copy may hold the one of this morning
   for (const gone of ['', 'snacks']) {                                       // a group deleted here, or on the other device while a food was put in it
     S.categories = S.categories.filter(c => c.id !== gone);
     for (const f of allFoods({includeArchived: true})) holds(f.name, () => openEditModal(f.id));
     for (const g of [...S.goals]) holds(g.name, () => openGoalEditModal(g.id));
     for (const c of [...S.categories]) holds(c.name, () => openCategoryModal(c.id));
-    holds('Weight', openBodyModal); holds('Variety', openVarietyModal); holds('Edit activities', showPresetEditor);
+    if (S.body.heightIn) holds('Weight', openBodyModal);                     // before that its switch stands on, to be saved
+    holds('Variety', openVarietyModal); holds('Edit activities', showPresetEditor);
   }
   const one = (open, field, get, should) => { open(); document.querySelector(`#mbox [name=${field}]`).value = 3; send(); const is = JSON.stringify(get()); closeModal(); if (is !== should) out.push(`only ${field} changed to 3, but now ${is}`); };
   one(() => openEditModal('z1'), 'cal', () => S.custom.find(f => f.id === 'z1'), JSON.stringify({...odd, cal: 3}));

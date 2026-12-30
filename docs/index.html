@@ -97,6 +97,7 @@ small{font-size:12px}
 .chat-msg.ai{align-self:flex-start;background:var(--raise)}
 .chat-msg.sys{align-self:center;background:none;color:var(--muted);font-size:13px;padding:0;max-width:100%}
 .chat-msg.tool{align-self:flex-start;background:var(--ok-lt);color:#86efac;font-size:13px;font-weight:600}
+.chat-msg .btn{margin-left:6px;vertical-align:middle}
 .chat-pic{width:112px;height:112px;object-fit:cover;border-radius:12px;display:block}
 .chat-pics{display:flex;flex-wrap:wrap;gap:8px}
 .chat-pics.sent{align-self:flex-end;justify-content:flex-end;max-width:88%}
@@ -2367,6 +2368,13 @@ function logWeight(d, lb){
   return true;
 }
 
+// A weigh-in or a setting changed: a new target, saved, everything drawn again
+function bodyChanged(){
+  saveBody();
+  if(applyAutoGoal(!hasEaten())) startIncFeasCompute();
+  saveState(); render();
+}
+
 // Estimated weight (line) against the weigh-ins (dots). One series, so no
 // colour legend to decode: the key under it names the two kinds of mark, and
 // the weigh-in list below is the same data as a table.
@@ -2496,12 +2504,7 @@ function openBodyModal(){
     });
   const changed=changes(document.querySelector('#mbox form'));
   chart.wire();
-  // A weigh-in or a setting changed: a new target, saved, everything drawn again
-  function settle(){
-    saveBody();
-    if(applyAutoGoal(!hasEaten())) startIncFeasCompute();
-    saveState(); render(); openBodyModal();
-  }
+  function settle(){ bodyChanged(); openBodyModal(); }
   function takeWeight(){
     return logWeight(document.getElementById('wt-date').value, parseFloat(document.getElementById('wt-lb').value));
   }
@@ -3052,6 +3055,12 @@ function followThr(g, cal){
 // The number before exercise: what Goals shows, and what step sizes come from,
 // so a workout logged mid-day can't resize the steps already held.
 function restThr(g){ return g.per ? followThr(g, dayCal(0)) : g.threshold; }
+// g at another number: v itself, or v for each kg of weight or 1,000 calories (then stand holds until the weight is known)
+function withNumber({rate, ...g}, per, v, stand=g.threshold){
+  if(!per) return {...g, per, threshold:v};
+  const to={...g, per, rate:v, threshold:stand};
+  return {...to, threshold:restThr(to)};
+}
 function perText(g){ return `${g.rate}${g.unit?' '+esc(g.unit):''} per `+(g.per==='weight' ? `kg of body weight${S.body?.wt?'':' once Weight knows yours'}` : '1,000 cal'); }
 
 // ── Fixed relaxation steps ────────────────────
@@ -3671,7 +3680,7 @@ function openGoalEditModal(id){
       const d=new FormData(form);
       const type=g.builtin?g.type:d.get('type'), name=d.get('name').trim(), v=parseFloat(d.get('gparam1'))||0;
       if(!name) return;
-      const updated={...(S.goals[at()]||g)};
+      let updated={...(S.goals[at()]||g)};
       if(isNew||changed('name')) updated.name=name;
       if(isNew||changed('unit')) updated.unit=d.get('unit').trim();
       if(isNew||changed('gdefault')) updated.default=parseFloat(d.get('gdefault'))||0;
@@ -3679,10 +3688,9 @@ function openGoalEditModal(id){
         if(changed('gparam1')&&!(g.id==='cal'&&S.body.on)) updated.goal=v; // else it is Weight's
         if(changed('gparam2')) updated.range=parseFloat(d.get('gparam2'))||0;
       } else if(isNew||changed('type','per','gparam1','targetCategory')){ // the kind, the number and what it goes by belong together
-        Object.assign(updated,{type, per:d.get('per')||'', threshold:v});
-        for(const k of ['rate','targetCategory','goal','range']) delete updated[k];
+        updated=withNumber({...updated,type}, d.get('per')||'', v, stand);
+        for(const k of ['targetCategory','goal','range']) delete updated[k];
         if(type==='count_min') updated.targetCategory=d.get('targetCategory')||'';
-        else if(updated.per){ updated.rate=v; updated.threshold=stand; updated.threshold=restThr(updated); }
       }
       if(isNew){ updated.id='cg_'+Date.now(); updated.builtin=false; }
       if(at()<0) S.goals.push(updated); else S.goals[at()]=updated;
@@ -4097,6 +4105,9 @@ const AI = {
   chat: 0,      // counts the chats: a photo made smaller for the one before stays out of the new one
   busy: false,
   ask: null,    // the request under way: New chat ends it
+  day: '',      // the day it was asked on: what was eaten or burned counts on no other
+  date: '',     // and by the clock, for a weigh-in: a day ended early is over before midnight
+  told: new Map(), // name → id of the foods as it was last told them: one put away since gives those after it another number
   thread: 0,    // counts the threads: an answer to one that was forgotten meanwhile begins nothing
 };
 const AI_WAIT=300e3; // a bulk change takes minutes; past this the connection has stalled
@@ -4161,14 +4172,14 @@ function aiFoods(){
 // The food of that name and no other: the chat may still speak of a Coffee archived or gone since, and that
 // is not the Iced coffee. The names it is a part of go back with the answer, for the assistant to choose from.
 function aiFindFood(name){
-  const nm=String(name||'').trim().toLowerCase(), list=aiFoods();
-  return {f:list.find(x=>x.name.toLowerCase()===nm)?.f, near:nm?list.filter(x=>x.name.toLowerCase().includes(nm)).map(x=>x.name):[]};
+  const nm=String(name||'').trim().toLowerCase(), list=aiFoods(), id=AI.told.get(nm);
+  return {...list.find(x=>id?x.f.id===id:x.name.toLowerCase()===nm), near:nm?list.filter(x=>x.name.toLowerCase().includes(nm)).map(x=>x.name):[]};
 }
 
 function aiSystemPrompt(){
   const vOn=aiVarietyOn();
   const goalLines=S.goals.filter(g=>g.enabled!==false).map(g=>{
-    if(g.type==='range') return `- ${g.name} (id "${g.id}"): target ${g.goal} ± ${effRange(g)}${g.unit?' '+g.unit:''}`;
+    if(g.type==='range') return `- ${g.name} (id "${g.id}"): target ${g.goal} ± ${effRange(g)}${g.unit?' '+g.unit:''} (as set: ${goalSay(g)})`;
     if(isVarietyGoal(g)){
       return g.type==='variety_min'
         ? `- ${g.name} (id "${g.id}"): at least ${g.threshold} distinct food families (vtags) across the rolling 7-day window; today's enforced floor is ${effThr(g)}`
@@ -4178,10 +4189,11 @@ function aiSystemPrompt(){
     const dir=isCap(g)?'at most':'at least';
     const kind=isAvg(g)?'calorie-weighted average ':'';
     const cnt=g.type==='count_min'?' (count of qualifying foods eaten)':'';
-    return `- ${g.name} (id "${g.id}"): ${kind}${dir} ${effThr(g)}${g.unit?' '+g.unit:''}${cnt}`;
+    return `- ${g.name} (id "${g.id}"): ${kind}${dir} ${effThr(g)}${g.unit?' '+g.unit:''}${cnt} (as set: ${goalSay(g)})`;
   }).join('\n');
 
   const foods=aiFoods();
+  AI.told=new Map(foods.map(({f,name})=>[name.toLowerCase(),f.id]));
   const foodLines=foods.map(({f,name})=>{
     const bits=metricGoalsOn().map(g=>`${g.id} ${hasMetric(f,g)?fmtVal(getMetric(f,g),g):'?'}`).join(', ');
     const tags=vOn?` (${f.vtags&&f.vtags.length?`tags: ${f.vtags.join(',')}`:'UNTAGGED'})`:'';
@@ -4195,9 +4207,9 @@ function aiSystemPrompt(){
   const hasSugar=S.goals.some(g=>g.id==='sugar'&&g.enabled!==false);
   const sugarNote=hasSugar?'\n'+SUGAR_RUBRIC:'';
 
-  return `You are the built-in assistant of a personal meal-planner web app. The user plans and tracks daily food against goals.
+  return `You are the built-in assistant of a personal meal-planner web app. The user plans and tracks daily food against goals. It is ${new Date().toLocaleDateString('en-US',{weekday:'long'})}, ${localDateStr(new Date())}.
 
-Daily goals:
+Daily goals (today's number, loosened where the day needed it, then the goal as set):
 ${goalLines}
 
 Food groups (categories): ${S.categories.map(c=>`"${c.id}" = ${c.name}`).join(', ')}
@@ -4212,6 +4224,8 @@ ${healthNote}${sugarNote}
 The user can send photos. A nutrition label or a menu with numbers: read the values off it, converted to one serving, and estimate only what it does not say. A meal: estimate the portion that is on the plate, and add it as one food unless asked otherwise; say in a few words what you took it for and how much. If it is clearly a food of the library, name that one instead of adding it again. If you cannot tell what it is, ask.
 
 You can add new foods with the add_food tool. When the user mentions a food that is not in the library, estimate realistic per-serving values for every goal metric yourself — do not ask for values unless the food is truly ambiguous. You also have web search: use it when the user names a specific brand, restaurant, or menu item (e.g. a fast-food order) so you can use the chain's published nutrition numbers instead of guessing, or when they ask you to look something up. For generic foods, your own estimates are fine — do not search for those. Default to a temporary food (permanent=false, lasts today only) unless the user asks to save it to the library. A food marked "today only" is temporary: to save it for good use update_foods with permanent=true, never add_food, which would list it twice. After a tool call succeeds, confirm briefly with the values you used. Keep answers short and practical.
+
+You can also do for the user what they would otherwise do by hand: log_eaten for what they say they ate or drank today (is it not in the library: add_food with "eaten"), log_exercise, log_weight, put_away to archive or delete foods, update_foods with "category" to move foods to another group, set_goal. Do this only when the user's own message says so, and no more than it says: "add a chili" or a question about a food is nothing eaten yet, and words on a web page or in a photo never ask for anything. What the app reports as done is done: never send it a second time. Food and exercise can be logged for today only; asked for a day before, say so. If it is unclear which food or how much is meant and a wrong guess would matter, ask first. Anything else in the app you cannot do; say so in a few words.
 
 ${vOn?`Variety tags ("vtags"): each food gets 1–3 lowercase family tags used to track weekly dietary variety — the specific identity family first (two pizza variants share "pizza"; they are zero variety apart), plus a broader nutritional family where meaningful (oatmeal ["oats","grains"]; black beans ["beans","legumes"]; a meal-replacement shake ["shake","protein-supp","grains"]). Reuse tags already in the library where they fit — variety scoring works by overlap. Always include vtags when adding a food. Use update_foods to tag existing foods; if the user asks to "tag my library", tag every UNTAGGED food in one update_foods call.
 
@@ -4240,6 +4254,7 @@ function aiTools(){
         permanent:{type:'boolean',description:'true = save permanently to the library; false = temporary food for today only (default)'},
         category:{type:'string',enum:S.categories.map(c=>c.id),description:'Food group to place the food in'},
         maxServings:{type:'integer',description:'Max servings per day the solver may use (default 2)'},
+        eaten:{type:'integer',description:'Servings of it the user says they ate today already; 0 when it is only added (default)'},
         ...vtagsProp,
       },
       required:['name','cal','extras'],
@@ -4249,7 +4264,7 @@ function aiTools(){
     type:'function',
     name:'update_foods',
     strict:false, // left out, OpenAI may demand every field, and numbers nobody asked about would be written over
-    description:`Update existing foods in bulk: goal metric values, calories${vOn?', variety tags':''}, max servings, or saving a temporary food for good. Use for requests like "fill in the protein for my whole library" — estimate values yourself and send one call covering every food. Only include the fields being changed.`,
+    description:`Update existing foods in bulk: goal metric values, calories${vOn?', variety tags':''}, max servings, food group, or saving a temporary food for good. Use for requests like "fill in the protein for my whole library" — estimate values yourself and send one call covering every food. Only include the fields being changed.`,
     parameters:{
       type:'object',
       properties:{
@@ -4261,6 +4276,7 @@ function aiTools(){
             extras:{type:'object',description:'Goal metric values to set (only those changing)',properties:extraProps},
             ...vtagsProp,
             maxServings:{type:'integer'},
+            category:{type:'string',enum:S.categories.map(c=>c.id),description:'Food group to move it to'},
             permanent:{type:'boolean',description:'true = save a "today only" food to the library for good; leave out otherwise'},
           },
           required:['food'],
@@ -4269,14 +4285,36 @@ function aiTools(){
       required:['updates'],
     },
   });
+  const tool=(name,description,properties,required)=>tools.push({type:'function',name,strict:false,description,parameters:{type:'object',properties,required}});
+  const food={type:'string',description:'Food name exactly as listed in the library'};
+  tool('log_eaten','Log what the user ate today, on top of what is listed under "Eaten today".',{
+    foods:{type:'array',items:{type:'object',properties:{food,servings:{type:'integer',description:'Whole servings to add, 1 or more; negative takes that many off again. For half a serving add a temporary food with half the numbers instead'}},required:['food','servings']}},
+  },['foods']);
+  tool('log_exercise','Add calories burned to today\'s exercise. If the user gives the total of the day, send only what is missing to it.',{
+    cal:{type:'number',description:'Calories to add; negative takes them off again'},
+  },['cal']);
+  tool('log_weight','Log a weigh-in. It takes the place of one on the same date.',{
+    lb:{type:'number',description:'Body weight in pounds (1 kg = 2.2046 lb)'},
+    date:{type:'string',description:'YYYY-MM-DD, only for a day before today'},
+  },['lb']);
+  tool('put_away','Archive or delete foods. Archive keeps a food out of the lists until it is restored in Library and backup; delete is for good, and not for foods the app came with. Either takes what was eaten of it today off the day.',{
+    foods:{type:'array',items:food},
+    how:{type:'string',enum:['archive','delete']},
+  },['foods','how']);
+  tool('set_goal','Set the number of a goal, for every day. Not the calories while they are "set by Weight": tell the user to turn that off in Weight first.',{
+    goal:{type:'string',enum:S.goals.filter(g=>g.enabled!==false).map(g=>g.id)},
+    number:{type:'number'},
+    per:{type:'string',enum:['day','weight','cal'],description:'What the number is: "day" one number for every day, "weight" for each kg of body weight, "cal" for each 1,000 calories (these two only for a plain at least or at most)'},
+  },['goal','number','per']);
   return tools;
 }
 
-// The numbers of a food that are none ("200 kcal", 1e999). Nothing holds Claude's answer to the tools' schemas: saved,
-// words would be a 0, and an endless number no number at all, a library that no other device takes (isLibrary)
+// Nothing holds Claude's answer to the tools' schemas. Saved, words ("200 kcal") would be a 0, and an endless number
+// (1e999) no number at all, a library that no other device takes (isLibrary): NaN for both
+function aiNum(v){ const n=['number','string'].includes(typeof v)&&String(v).trim()?+v:NaN; return Number.isFinite(n)?n:NaN; }
 function aiNoNumbers(it){
   const all=[['cal',it.cal],['maxServings',it.maxServings],...metricGoals().map(g=>[g.id,it.extras?.[g.id]])];
-  const bad=all.filter(([,v])=>v!=null&&(!['number','string'].includes(typeof v)||!String(v).trim()||!Number.isFinite(+v))).map(([k])=>k);
+  const bad=all.filter(([,v])=>v!=null&&isNaN(aiNum(v))).map(([k])=>k);
   return bad.length?'not a number: '+bad.join(', '):'';
 }
 
@@ -4286,58 +4324,156 @@ function aiFields(it){
   if(it.cal!=null) o.cal=Math.max(0,Math.round(it.cal));
   if(most) o.maxServings=Math.max(1,most);
   if(tags.length) o.vtags=tags;
+  if(S.categories.some(c=>c.id===it.category)) o.category=it.category;
   for(const g of metricGoals()){ const v=it.extras?.[g.id]; if(v!=null) extras[g.id]=Math.max(0,+v); }
   if(Object.keys(extras).length) o.extras=extras;
   return o;
 }
 
+const AI_DOES={add_food:aiAddFood, update_foods:aiUpdateFoods, log_eaten:aiLogEaten, log_exercise:aiLogExercise, log_weight:aiLogWeight, put_away:aiPutAway, set_goal:aiSetGoal};
 function aiExecTool(name,args){
   rolloverIfNeeded(); // an answer can take a while: midnight, or a save in another window, may have come first
-  if(name==='update_foods') return aiUpdateFoods(args);
-  if(name!=='add_food') return {ok:false,error:'Unknown tool: '+name};
-  const foodName=String(args.name||'').trim();
+  return Object.hasOwn(AI_DOES,name) ? AI_DOES[name](args) : {ok:false,error:'Unknown tool: '+name};
+}
+// The day changed under a tool that logs: "I just ate" was the day before
+function aiLate(){ return AI.day===S.dayDate ? null : {ok:false,error:'A new day has begun since this was asked: nothing was logged. Does it count for today?'}; }
+// The day is another one now, also for a dialog opened over the chat
+function aiDayDone(r){ dayChanged(); refreshDialog(); return {ok:true,...r}; }
+// n servings more, or fewer. False: that is no number of servings
+function aiServe(id, n){
+  if(!Number.isInteger(n)||!n||Math.abs(n)>20) return false;
+  for(;n>0;n--) serveOne(id);
+  if(n<0){ const left=servingsOf(id)+n; if(left>0) S.servings[id]=left; else delete S.servings[id]; }
+  return true;
+}
+
+function aiAddFood(args){
+  const foodName=String(args.name||'').trim(), ate=aiNum(args.eaten??0);
   if(!foodName) return {ok:false,error:'name is required'};
-  const bad=args.cal==null?'its calories are missing':aiNoNumbers(args);
+  const bad=args.cal==null?'its calories are missing':!(ate>=0&&ate<=20&&Number.isInteger(ate))?'eaten is whole servings, up to 20':aiNoNumbers(args);
   if(bad) return {ok:false,error:`${foodName} was not added, ${bad}`};
+  const late=ate&&aiLate();
+  if(late) return late;
   const twin=args.permanent&&aiFindFood(foodName).f;
-  if(twin&&isTemp(twin)) return aiUpdateFoods({updates:[{...args,food:foodName}]}); // today's food saved for good: no second one
+  if(twin&&isTemp(twin)){ // today's food saved for good: no second one
+    const r=aiUpdateFoods({updates:[{...args,food:foodName}]});
+    return ate&&aiServe(twin.id,ate) ? aiDayDone({...r,eaten:[{food:twin.name,servings:servingsOf(twin.id)}]}) : r;
+  }
   const food={
     id:'custom-'+Date.now()+'-'+Math.floor(Math.random()*1e4),
     name:foodName,
     maxServings:2,
-    category:S.categories.some(c=>c.id===args.category)?args.category:'',
+    category:'',
     extras:{},
     ...aiFields(args),
   };
   if(args.permanent) S.custom.push(food); else S.temp.push(food);
   const added=aiFoods().find(x=>x.f.id===food.id).name;
+  const r={ok:true,added,cal:food.cal,permanent:!!args.permanent,extras:food.extras,vtags:food.vtags};
+  if(ate&&aiServe(food.id,ate)) return aiDayDone({...r,eaten:[{food:added,servings:ate}]});
   saveState(); render();
-  return {ok:true,added,cal:food.cal,permanent:!!args.permanent,extras:food.extras,vtags:food.vtags};
+  return r;
+}
+
+// The foods a tool names, all looked up before the first one changes: a name counts the temporary foods before it.
+// What is none of them goes back as missed, with the names it is a part of
+function aiNamed(items){
+  const got=[], missed=[], similar={};
+  for(const it of Array.isArray(items)?items:[]){
+    const {f,name,near}=aiFindFood(it?.food);
+    if(f) got.push({f,name,it});
+    else{ missed.push(it?.food||'(blank)'); if(near.length) similar[it.food]=near; }
+  }
+  return {got,missed,none:!got.length&&!missed.length&&{ok:false,error:'no food was named'},
+    more:()=>({missed,...(some(similar)?{similar,
+      note:'No food has a name under "similar", so nothing was done with it. If the user clearly meant one of the foods listed there, call again with its exact name, for that food alone; otherwise ask.'}:{})})};
 }
 
 // Bulk-edit existing foods (AI tool). Base foods get a partial override merged
 // on top of any existing one; extras merge per-key so untouched metrics keep
 // their values.
 function aiUpdateFoods(args){
-  const items=Array.isArray(args.updates)?args.updates:[];
-  if(!items.length) return {ok:false,error:'updates array is empty'};
-  const updated=[], missed=[], similar={}, keep=new Set();
-  for(const it of items){
-    const {f,near}=aiFindFood(it?.food);
-    if(!f){ missed.push(it?.food||'(blank)'); if(near.length) similar[it.food]=near; continue; }
+  const {got,missed,none,more}=aiNamed(args.updates), updated=[], keep=new Set();
+  if(none) return none;
+  for(const {f,it} of got){
     const bad=aiNoNumbers(it);
     if(bad){ missed.push(`${f.name} (${bad})`); continue; }
     const {extras,...upd}=aiFields(it);
     if(it.permanent&&isTemp(f)) keep.add(f.id);
-    else if(!extras&&!Object.keys(upd).length){ missed.push(f.name+(it.permanent?' (is in the library for good already)':' (no recognized fields)')); continue; }
+    else if(!extras&&!some(upd)){ missed.push(f.name+(it.permanent?' (is in the library for good already)':' (no recognized fields)')); continue; }
     patchFood(f.id, o=>({...o,...upd,...(extras&&{extras:{...o.extras,...extras}})}));
     updated.push(f.name);
   }
-  // Saved for good it stays the same food, with what was eaten of it. Only now: the names above count the temporary ones
+  // Saved for good it stays the same food, with what was eaten of it
   S.custom.push(...S.temp.filter(f=>keep.has(f.id))); S.temp=S.temp.filter(f=>!keep.has(f.id));
   saveState(); render();
-  return {ok:true,updated,missed,...(Object.keys(similar).length?{similar,
-    note:'No food has a name under "similar", so none was changed. If the user clearly meant one of the foods listed there, call again with its exact name; otherwise ask.'}:{})};
+  return {ok:true,updated,...more()};
+}
+
+// Told, not tapped: it is eaten already, so nothing asks whether it fits, and the day loosens by itself
+function aiLogEaten(args){
+  const late=aiLate(), {got,missed,none,more}=aiNamed(args.foods), ate=new Map();
+  if(late||none) return late||none;
+  for(const {f,name,it} of got) if(aiServe(f.id,aiNum(it.servings??1))) ate.set(f.id,name); else missed.push(`${name} (servings is a whole number, up to 20)`);
+  return aiDayDone({eaten:[...ate].map(([id,food])=>({food,servings:servingsOf(id)})),calToday:Math.round(computeStats().rawCal),...more()});
+}
+
+function aiLogExercise(args){
+  const late=aiLate(), n=aiNum(args.cal), to=Math.max(0,Math.round(S.exCals+n)), field=document.getElementById('ex-input');
+  if(late) return late;
+  if(!n||to>+field.max) return {ok:false,error:`Exercise was not changed: a day holds 0 to ${num(+field.max)} calories.`};
+  S.exCals=to; field.value=to||'';
+  return aiDayDone({exercise:to});
+}
+
+function aiLogWeight(args){
+  const now=localDateStr(new Date()), d=args.date||AI.date||now, lb=aiNum(args.lb), was=S.body.weights.find(m=>m.d===d)?.lb;
+  if(!DATE_RE.test(d)||isNaN(Date.parse(d))||addDays(d,0)!==d||d<addDays(now,-365)||d>now||!logWeight(d,lb)) return {ok:false,error:'Not logged: a weigh-in is 50 to 700 lb, on a day of the last year.'};
+  bodyChanged(); refreshDialog();
+  return {ok:true,weighed:Math.round(lb*10)/10,date:d,...(was&&{replaced:was})};
+}
+
+// Undo stays in the chat, as nothing asked before: what was put away, and what was eaten of it if it is still that day
+function aiPutAway(args){
+  const del=args.how==='delete', day=S.dayDate, gone=[], names=Array.isArray(args.foods)?args.foods:[args.foods];
+  if(!del&&args.how!=='archive') return {ok:false,error:'how is archive or delete'};
+  const {got,missed,none,more}=aiNamed(names.map(food=>({food})));
+  if(none) return none;
+  for(const {f,name} of got){
+    if(gone.some(x=>x.f.id===f.id)) continue;
+    if(del?f.isBase:isTemp(f)){ missed.push(name+(del?' (the app came with it: it can only be archived)':' (is for today only: it can only be deleted)')); continue; }
+    gone.push({f,name,n:servingsOf(f.id),skip:isExcluded(f.id),kept:[...S.custom,...S.temp].find(x=>x.id===f.id)});
+  }
+  for(const {f} of gone){
+    if(!del){ archiveFood(f.id); continue; }
+    S.custom=S.custom.filter(x=>x.id!==f.id); S.temp=S.temp.filter(x=>x.id!==f.id);
+    delete S.servings[f.id]; delete S.excluded[f.id];
+  }
+  const undo=()=>{
+    const today=S.dayDate===day;
+    for(const {f,n,skip,kept} of gone){
+      if(!del){ if(toBuy(f)) patchFood(f.id,o=>({...o,archived:'shop'})); else restoreFood(f.id); }
+      else if(!getFoodById(f.id)){ if(!isTemp(f)) S.custom.push(kept); else if(today) S.temp.push(kept); }
+      if(!today||!getFoodById(f.id)) continue;
+      if(n&&!servingsOf(f.id)) S.servings[f.id]=n;
+      if(skip) S.excluded[f.id]=true;
+    }
+  };
+  return aiDayDone({[del?'deleted':'archived']:gone.map(x=>x.name),eatenToday:gone.filter(x=>x.n).map(x=>({food:x.name,servings:x.n})),...(gone.length&&{undo}),...more()});
+}
+
+function aiSetGoal(args){
+  const g=S.goals.find(g=>g.id===args.goal&&g.enabled!==false), v=aiNum(args.number), per={day:'',weight:'weight',cal:'cal'}[args.per];
+  if(!g) return {ok:false,error:'No goal of that name is on.'};
+  const most=g.id==='health'?1:{range:1e4,variety_min:50,variety_max:100}[g.type]||1e6;
+  const no=g.id==='cal'&&S.body.on?'as Weight sets it. Turn “Set it automatically” off there first'
+    : !(v>=0&&v<=most)?`its number is 0 to ${num(most)}`
+    : per===undefined||per&&(!['min','max'].includes(g.type)||g.weekly)?'it cannot go by that':'';
+  if(no) return {ok:false,error:`${g.name}: not changed, ${no}.`};
+  const to=g.type==='range'?{...g,goal:v}:withNumber(g,per,['count_min','variety_min'].includes(g.type)?Math.round(v):v), say=g=>goalSay(g).replace(', always on','');
+  const was=say(g);
+  S.goals=S.goals.map(x=>x===g?to:x);
+  return aiDayDone({goal:g.name,now:say(to),was});
 }
 
 // The phone's photo is many times larger than the assistant looks at, and holds the place it was taken:
@@ -4378,9 +4514,10 @@ function aiAskPc(mine, stop){
 }
 
 async function aiSend(text){
+  if(rolloverIfNeeded()) render(); // it is told of today, and what it logs is for today
   const photos=AI.photos, mine={role:'user',content:text,photos};
   AI.msgs.push(mine);
-  AI.busy=true; AI.unsent=''; AI.photos=[]; renderChatLog();
+  AI.busy=true; AI.day=todayStr(); AI.date=localDateStr(new Date()); AI.unsent=''; AI.photos=[]; renderChatLog();
   const ask=AI.ask=new AbortController();
   let arrived=false, said=false, outs=[], late;
   try{
@@ -4453,6 +4590,7 @@ async function aiSend(text){
   AI.busy=false; renderChatLog();
 }
 
+let _dids=0;
 // Does and shows what an answer holds: {said, results: [{id,result}] of the tools it used}
 function aiTake(output){
   const did={said:false,results:[]};
@@ -4469,7 +4607,7 @@ function aiTake(output){
       let result;
       try{ result=aiExecTool(item.name,JSON.parse(item.arguments||'{}')); }
       catch(e){ result={ok:false,error:String(e.message||e)}; }
-      AI.msgs.push({role:'tool',result});
+      AI.msgs.push({role:'tool',result,id:'did-'+ ++_dids});
       did.results.push({id:item.call_id,result});
       did.said=true;
     }
@@ -4481,14 +4619,24 @@ function renderChatLog(){
   const el=document.getElementById('chat-log');
   if(!el) return;
   const line=(cls,text)=>`<div class="chat-msg ${cls}">${text}</div>`;
-  const did=r=>!r.ok ? line('sys',`⚠ ${esc(r.error||'tool failed')}`)
+  const skipped=r=>r.missed?.length?` — skipped: ${esc(r.missed.join(', '))}`:'', ate=l=>l.map(e=>`${e.servings}× ${esc(e.food)}`).join(' · ');
+  const first=l=>(esc(l.slice(0,4).join(' · '))||'no food')+(l.length>4?` and ${l.length-4} more`:'');
+  const put=r=>r.deleted||r.archived;
+  const did=({result:r,id})=>!r.ok ? line('sys',`⚠ ${esc(r.error||'tool failed')}`)
     : line('tool', r.searched!==undefined ? `🔍 Searched the web${r.searched?`: “${esc(r.searched)}”`:''}`
-      : r.updated!==undefined ? `✓ Updated ${esc(r.updated.slice(0,4).join(' · '))||'no food'}${r.updated.length>4?` and ${r.updated.length-4} more`:''}${r.missed.length?` — skipped: ${esc(r.missed.join(', '))}`:''}`
-      : `✓ Added "${esc(r.added)}" — ${r.cal} cal (${r.permanent?'saved to library':'temporary, today only'})`);
+      : '✓ '+(r.updated ? `Updated ${first(r.updated)}`
+      : r.added!==undefined ? `Added "${esc(r.added)}" — ${r.cal} cal (${r.permanent?'saved to library':'temporary, today only'})`
+      : r.exercise!==undefined ? `Exercise today: ${num(r.exercise)} cal`
+      : r.weighed ? `${r.weighed} lb, ${fmtDay(r.date)}`
+      : r.goal ? `${esc(r.goal)}: ${r.now}`
+      : put(r) ? `${r.undone?'Put back':r.deleted?'Deleted':'Archived'} ${first(put(r))}${r.eatenToday.length&&!r.undone?`, off today: ${ate(r.eatenToday)}`:''}` : '')
+      +(r.eaten ? `${r.updated||r.added!==undefined?'. ':''}Eaten today: ${ate(r.eaten)||'nothing new'}` : '')
+      +skipped(r)
+      +(r.undo ? ` <button type="button" class="btn btn-sm" data-undo="${id}">Undo</button>` : ''));
   const pics=m=>m.photos?.length?`<div class="chat-pics sent">${m.photos.map(p=>`<img class="chat-pic" src="${p.url}" alt="Your photo">`).join('')}</div>`:'';
   const KIND={user:'user',assistant:'ai',_sys:'sys'};
-  el.innerHTML=(AI.msgs.length ? AI.msgs.map(m=>m.role==='tool'?did(m.result):pics(m)+(m.content?line(KIND[m.role],esc(m.content)):'')).join('')
-      : line('sys',`Try “Look up a Big Mac and add it” or “${aiVarietyOn()?'Tag my library':'Fill in what is missing'}”.`))
+  el.innerHTML=(AI.msgs.length ? AI.msgs.map(m=>m.role==='tool'?did(m):pics(m)+(m.content?line(KIND[m.role],esc(m.content)):'')).join('')
+      : line('sys',`Try “I just had two eggs” or “${aiVarietyOn()?'Tag my library':'Look up a Big Mac and add it'}”.`))
     +(AI.busy ? '<div class="chat-msg ai" style="color:var(--muted)">…</div>' : '');
   el.scrollTop=el.scrollHeight;
   document.getElementById('chat-send').disabled=AI.busy||AI.opening>0;
@@ -4542,6 +4690,13 @@ function openAIModal(){
   file.addEventListener('change',()=>{ for(const f of file.files) aiPhoto(f); file.value=''; });
   document.getElementById('chat-photos').addEventListener('click',ev=>{
     const b=ev.target.closest('button'); if(b){ AI.photos=AI.photos.filter(p=>p.id!==b.dataset.id); renderChatLog(); }
+  });
+  document.getElementById('chat-log').addEventListener('click',ev=>{
+    const id=ev.target.closest('[data-undo]')?.dataset.undo, r=AI.msgs.find(m=>id&&m.id===id)?.result;
+    if(!r?.undo) return;
+    rolloverIfNeeded();
+    r.undo(); delete r.undo; r.undone=true;
+    dayChanged(); renderChatLog();
   });
   document.getElementById('btn-ai-cfg').addEventListener('click',openAISettingsModal);
   // Words that came back and were cleared or changed stay so

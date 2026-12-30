@@ -5,7 +5,7 @@
 The stand-in is strict where the real one is: a tool whose fields may be left out says so (strict: false, or OpenAI may demand them all), a message goes on from an answer it gave to the same key and model, and
 brings the result of every tool that answer used; its photos are JPEGs, the ones just added and no others. It answers in words, with tools, not at all, or halfway, and while it
 is busy the chat is closed, Setup changed, New chat pressed, a day ends, or a second window saves. The check keeps books of its own of the
-foods, and holds what the assistant is told of them to those. After each ask: no request refused, every tool that got here done once and none that did not, all saved, and
+foods, of what was eaten and burned, the weigh-ins and a goal, and holds what the assistant is told of them to those. After each ask: no request refused, every tool that got here done once and none that did not, all saved, and
 the chat ends in words or has the message and its photos back. No food and no key of his is in it.
 """
 import argparse
@@ -22,8 +22,12 @@ CLOCK = """(() => { const R = Date, off = () => +(localStorage.getItem('__off') 
   window.Date = class extends R { constructor(...a) { a.length ? super(...a) : super(R.now() + off()); } static now() { return R.now() + off(); } }; })();"""
 # Name, calories, protein of what the assistant sees; and whether storage holds the same as the memory
 FOODS = """() => { const of = l => l.map(f => [f.name, f.cal, f.extras?.pro ?? 0]).sort(), day = LS.get(dayKeyFor(S.dayDate), {});
+  const pro = S.goals.find(g => g.id === 'pro');
   return {kept: of(allFoods().filter(f => !isTemp(f))), temp: of(S.temp), day: S.dayDate,
-    saved: JSON.stringify([S.custom, S.overrides, S.temp]) === JSON.stringify([LS.get(lk('custom'), []), LS.get(lk('overrides'), {}), day.temp || []])}; }"""
+    own: {eaten: Object.fromEntries(allFoods().filter(f => servingsOf(f.id)).map(f => [f.name, servingsOf(f.id)])), burned: S.exCals, field: +document.getElementById('ex-input').value,
+      weighed: Object.fromEntries(S.body.weights.map(w => [w.d, w.lb])), goal: [pro.per, pro.per ? pro.rate : pro.threshold]},
+    saved: JSON.stringify([S.custom, S.overrides, S.temp, S.servings, S.exCals, mergeGoals(S.goals), S.body.weights]) === JSON.stringify([LS.get(lk('custom'), []), LS.get(lk('overrides'), {}), day.temp || [],
+      day.servings || {}, day.exCals || 0, mergeGoals(LS.get(lk('goals'), S.goals)), LS.get(lk('body'), S.body).weights])}; }"""
 CHAT = """() => ({busy: AI.busy, field: document.getElementById('chat-inp')?.value, photos: AI.photos.length,
   drawn: document.querySelectorAll('#chat-photos button').length, lines: [...document.querySelectorAll('.chat-msg')].map(e => e.innerText)})"""
 
@@ -38,8 +42,8 @@ class Server:
         self.waiting.append((route, json.loads(q.post_data), q.headers.get('authorization')))
 
     def wrong(self, body, key):
-        if [t.get('strict') for t in body['tools'] if t.get('name') == 'update_foods'] != [False]:
-            return 'Every field of update_foods is required'
+        if any(t.get('strict') is not False for t in body['tools'] if t.get('name', 'add_food') != 'add_food'):
+            return 'Every field of a tool is required'
         for part in [c for i in body['input'] if i.get('role') == 'user' for c in i['content']]:
             if not (part['type'] == 'input_text' and part['text'] or part['type'] == 'input_image' and part['image_url'].startswith('data:image/jpeg;base64,/9j/')):
                 return 'Invalid content'
@@ -146,7 +150,8 @@ def main():
         pg.evaluate("AI.unsent = ''; document.getElementById('chat-inp').value = ''")
 
         now = pg.evaluate(FOODS)
-        kept, temp, day = {n: [c, x] for n, c, x in now['kept']}, {}, now['day']
+        kept, temp, day, own = {n: [c, x] for n, c, x in now['kept']}, {}, now['day'], now['own']
+        built_in, back = set(pg.evaluate('BASE_FOODS.map(f => f.name)')), None       # back: what the last Undo in the chat brings back
 
         def names():
             return sorted([*kept, *temp])
@@ -181,6 +186,42 @@ def main():
                     todo += [(n, c, x, None) for n, c, x in ups]
             return calls, todo
 
+        def deeds(today, late):
+            """What he told it he did, after those: the calls, and the books at once. Late: the day he asked on is over, and nothing is logged."""
+            nonlocal back
+            calls = []
+            if rng.random() < .5:
+                list_ = []
+                for name in rng.sample(names(), rng.randrange(1, 4)):
+                    n = rng.choice([1, 1, 2, 3, -1, -2, 0, 1.5, 'two', 99])
+                    list_.append({'food': name, 'servings': n})
+                    if not late and type(n) is int and 0 < abs(n) <= 20:
+                        own['eaten'][name] = own['eaten'].get(name, 0) + n
+                        if own['eaten'][name] <= 0:
+                            del own['eaten'][name]
+                calls.append(('log_eaten', {'foods': list_ + rng.choice([[], [], [None], [{'food': 'No such food', 'servings': 1}]])}))
+            if rng.random() < .3:
+                n = rng.choice([50, 120, 300, -80, 0, 9999, 'ENDLESS', '300 kcal'])
+                calls.append(('log_exercise', {'cal': n}))
+                if not late and type(n) is int and n and own['burned'] + n <= 5000:
+                    own['burned'] = own['field'] = max(0, own['burned'] + n)
+            if rng.random() < .3:
+                lb, when = rng.choice([180.4, 181, 20, 'ENDLESS', '181 lb']), rng.choice([None, None, '2026-02-31', '2199-01-01', 'Monday'])
+                calls.append(('log_weight', {'lb': lb, **({'date': when} if when else {})}))
+                if when is None and lb in (180.4, 181):
+                    own['weighed'][asked] = lb                  # the day he said it
+            if rng.random() < .3:
+                n, per = rng.choice([90, 120, 1.6, -5, 'ENDLESS']), rng.choice(['day', 'weight', 'cal', 'week'])
+                calls.append(('set_goal', {'goal': 'pro', 'number': n, 'per': per}))
+                if per != 'week' and n not in (-5, 'ENDLESS'):
+                    own['goal'] = [{'day': ''}.get(per, per), n]
+            if rng.random() < .3 and len(kept) > 12:
+                how, some = rng.choice(['archive', 'delete']), rng.sample(names(), rng.randrange(1, 3))
+                calls.append(('put_away', {'foods': some + rng.choice([[], some[:1], ['No such food']]), 'how': how}))
+                gone = [n for n in some if (n not in built_in if how == 'delete' else n in kept)]
+                back = (today, [(n, n in temp, (temp if n in temp else kept).pop(n), own['eaten'].pop(n, 0)) for n in gone]) if gone else back
+            return calls
+
         for ask in range(a.asks):
             if rng.random() < .12:
                 trail.append(setup())
@@ -191,6 +232,7 @@ def main():
             chat()
             srv.looked = None
             text, ahead, refused, arrived, anew, ended = 'Ask %d' % ask, '', len(srv.refused), False, False, False
+            asked, back, anew_day = day, None, False
             photos = rng.choice([0, 0, 1, 2])
             if photos and rng.random() < .2:                                # only photos, no words
                 text = ''
@@ -228,6 +270,8 @@ def main():
                     for name, (cal, pro) in [*kept.items(), *temp.items()]:
                         if name.startswith(('Food', 'Other')) and not any(l.startswith('- %s: %d cal, pro %d, health ?, sugar ? [' % (name, cal, pro)) for l in told):
                             fault('told wrong of a food: ' + next((l for l in told if l.startswith('- %s:' % name)), name + ', not at all'))
+                    if 'Exercise burned today: %d cal' % own['burned'] not in told or any(not any(l.startswith('- %s ×%d (' % e) for l in told) for e in own['eaten'].items()):
+                        fault('told wrong of what was eaten or burned')
                 first = False
                 if rng.random() < .3:                                       # meanwhile
                     what = rng.choice(['close', 'setup', 'window', 'day', 'new chat', 'typing'])
@@ -242,11 +286,12 @@ def main():
                     elif what == 'setup':
                         what, anew = setup(), True
                     elif what == 'window':
-                        pg.wait_for_timeout(100)                            # Chrome tells one window of another's save some 20 ms late: closer than a hand can come
+                        mark = "LS.get(lk('mark'), null)"                   # Chrome tells one window of another's save some 20 ms late, on a full PC later: closer than a hand can come
+                        until(lambda: other.evaluate(mark) == pg.evaluate(mark), 'the save, in the second window')
                         srv.n += 1
                         kept['Other %d' % srv.n] = [111, 7]
                         other.evaluate("""n => { rolloverIfNeeded(); S.custom.push({id: 'o' + n, name: 'Other ' + n, cal: 111, maxServings: 2, category: 'meals', extras: {pro: 7}}); saveState(); }""", srv.n)
-                        pg.wait_for_timeout(100)
+                        until(lambda: other.evaluate(mark) == pg.evaluate(mark), "the second window's save")
                     elif what == 'day':
                         pg.evaluate("localStorage.setItem('__off', +(localStorage.getItem('__off') || 0) + 864e5)")
                     elif what == 'new chat':                                # no answer comes any more: the way out of a stalled one
@@ -287,6 +332,12 @@ def main():
                         if keep:
                             temp.pop(name, None)
                         (kept if keep or (keep is None and name in kept) else temp)[name] = [cal, pro]
+                    if today != asked and not anew_day:
+                        anew_day, own['eaten'], own['burned'], own['field'] = True, {}, 0, 0
+                    more = deeds(today, today != asked)
+                    if more:
+                        calls += more
+                        trail.append('and: ' + json.dumps(more)[:400])
                     srv.answer(route, body, key, calls, rng.choice(['', 'Here.']))
                 else:
                     trail.append('words')
@@ -317,11 +368,27 @@ def main():
             if now['day'] != day:
                 day = now['day']
                 temp.clear()
+            if now['day'] != asked and not anew_day:
+                own['eaten'], own['burned'], own['field'] = {}, 0, 0
+            if back and rng.random() < .6 and pg.locator('[data-undo]').count():     # New chat and Setup take the button along
+                pg.evaluate('_press = null')
+                pg.locator('[data-undo]').last.click()
+                trail.append('Undo')
+                for name, was_temp, food, n in back[1]:
+                    if was_temp and back[0] != day:
+                        continue
+                    (temp if was_temp else kept)[name] = food
+                    if n and back[0] == day:
+                        own['eaten'][name] = n
+                now = pg.evaluate(FOODS)
+            if now['own'] != own:
+                fault('eaten, burned, weighed or the goal: %s' % [(k, now['own'][k], own[k]) for k in own if now['own'][k] != own[k]])
+                own = now['own']
             for what, mine in (('kept', kept), ('temp', temp)):
                 if now[what] != sorted([n, *v] for n, v in mine.items()):
                     odd = [f for f in now[what] if [f[1], f[2]] != mine.get(f[0])], [n for n in mine if n not in {f[0] for f in now[what]}]
-                    fault('%s foods are not as asked' % what)
                     trail.append('odd, missing: %s' % (odd,))
+                    fault('%s foods are not as asked' % what)
                     mine.clear()
                     mine.update({n: [c_, x] for n, c_, x in now[what]})
             if not now['saved']:
