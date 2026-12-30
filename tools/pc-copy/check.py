@@ -538,7 +538,7 @@ def own_things(phone, up, down, data):
           window.drop = (list, id) => { S[list] = S[list].filter(x => x.id !== id); }; }""")
     base = dev[0].evaluate("() => BASE_FOODS.map(f => f.id)")
     lists = {k: {} for k in ('goals', 'categories', 'exercisePresets', 'custom')}
-    over, skips, body, eaten, days = {}, {}, {}, {}, 0
+    over, skips, body, eaten, days, kept = {}, {}, {}, {}, 0, set()
     made = {'goals': "{id: 'g%s', name: 'Goal %s', type: 'max', unit: 'mg', threshold: %d, per: '', default: 0, builtin: false}", 'categories': "{id: 'k%s', name: 'Group %s %d', collapsed: false}",
             'exercisePresets': "{id: 'e%s', name: 'Sport %s', cal: %d}", 'custom': "{id: 'f%s', name: 'Own %s', cal: %d, extras: {}}"}
     for turn in range(int(sys.argv[2]) if len(sys.argv) > 2 else 120):
@@ -574,7 +574,10 @@ def own_things(phone, up, down, data):
             eaten.setdefault(d, {})[f] = 1
         elif do < .78:
             f, d = pg.evaluate("i => { rolloverIfNeeded(); return [S.temp.find(f => f.id.startsWith('t' + i))?.id, S.dayDate]; }", i)
-            if f:
+            if f and rnd.random() < .5:                 # saved for good by the assistant: the same food, with what was eaten of it
+                on("aiExecTool('add_food', {name: 'Temp %s', cal: 90, extras: {}, permanent: true});" % f)
+                kept.add(f)
+            elif f:
                 on("deleteTempFood('%s');" % f)
                 eaten[d].pop(f)
         elif do < .84:
@@ -612,8 +615,9 @@ def own_things(phone, up, down, data):
     same('  settings of Weight', {k: e['body'][k] for k in body}, body)
     same('  days skipped', {d: [bool(e['hist'].get(d, {}).get('skip')), bool(e['body']['days'].get(d, {}).get('s'))] for d in skips}, {d: [v[1]] * 2 for d, v in skips.items()})
     ate = {d: r for d, r in list(e['hist'].items()) + [(e['day']['date'], e['day'])]}
-    same('  temporary foods, eaten and there', {d: {f: (ate[d]['servings'].get(f), f[0] != 't' or any(t['id'] == f for t in ate[d]['temp'])) for f in b} for d, b in eaten.items() if d in ate},
+    same('  temporary foods, eaten and there', {d: {f: (ate[d]['servings'].get(f), f[0] != 't' or [t['id'] for t in (e['custom'] if f in kept else ate[d]['temp'])].count(f) == 1) for f in b} for d, b in eaten.items() if d in ate},
          {d: {f: (n, True) for f, n in b.items()} for d, b in eaten.items()})
+    same('  and only those saved for good are in the library', sorted(o['id'] for o in e['custom'] if o['id'][0] == 't'), sorted(kept))
     same('  and none that was deleted', [f for d, r in ate.items() for f in r['servings'] if f[0] == 't' and f not in eaten.get(d, {})], [])
 
 

@@ -153,13 +153,18 @@ def main():
 
         def tools():
             """Some tools to use, and what the books hold once they are used."""
-            calls, todo = [], []
+            calls, todo, free = [], [], sorted(temp)
             none = rng.choice(['ENDLESS', '200 kcal', ' ', {}, [5]])            # where a number belongs: that food is left as it is
             if rng.random() < .2:
                 calls.append(('add_food', {'name': 'Never', 'extras': {}, **rng.choice([{}, {'cal': none}, {'cal': 5, 'extras': {'pro': none}}])}))
             for _ in range(rng.choice([1, 1, 2, 3])):
                 cal, pro = rng.randrange(50, 900), rng.randrange(60)
-                if rng.random() < .5:
+                if free and rng.random() < .25:                             # one of today saved for good, by either tool: the same food, not a second one
+                    name = free.pop(rng.randrange(len(free)))
+                    calls.append(('add_food', {'name': name, 'cal': cal, 'extras': {'pro': pro}, 'permanent': True}) if rng.random() < .5 else
+                                 ('update_foods', {'updates': [{'food': name, 'cal': cal, 'extras': {'pro': pro}, 'permanent': True}]}))
+                    todo.append((name, cal, pro, calls[-1][0]))
+                elif rng.random() < .5:
                     srv.n += 1
                     name, keep = 'Food %d <i>&' % srv.n, rng.random() < .4
                     calls.append(('add_food', {'name': name, 'cal': cal, 'extras': {'pro': pro}, 'permanent': keep}))
@@ -277,8 +282,10 @@ def main():
                     if today != day:
                         gone, day = set(temp), today
                         temp.clear()
-                        todo = [t for t in todo if t[3] is not None or t[0] not in gone]
+                        todo = [t for t in todo if t[3] not in (None, 'update_foods') or t[0] not in gone]
                     for name, cal, pro, keep in todo:
+                        if keep:
+                            temp.pop(name, None)
                         (kept if keep or (keep is None and name in kept) else temp)[name] = [cal, pro]
                     srv.answer(route, body, key, calls, rng.choice(['', 'Here.']))
                 else:

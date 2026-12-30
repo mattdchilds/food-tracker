@@ -225,7 +225,7 @@ Every browser of his holds the same foods, goals, weigh-ins, past days and day, 
 `lk('pcCopy')`: `true` joined, `'off'` switched off in Library and backup, else it joins (`joinIn`), only at the Pages address, so a test on another one never does.
 `shareDoc()` (`libraryData()` plus the day) goes to `tools/pc-copy/serve.py` through `tailscale serve` on https port 8445: 1 s after a change, on leaving or returning, at launch; in view it looks
 every 15 s. Silent when the PC is away. The PC's file is the backup too, older ones in `tools/pc-copy/data/days/` (gitignored).
-  Import of one brings its foods and goals back on every device, nothing else; a weigh-in or a past day goes back in as `brought_back` in `check.py` does it.
+  Import of one brings foods and goals back on every device; a weigh-in or a past day goes back in as `brought_back` in `check.py` does it.
 
 - The server takes a save only on top of the newest `rev`; else the app gets the other copy and `joinDocs(base, mine, theirs)` joins them, `base` being the last common copy (`lk('sync')`).
   Field by field the later change; servings and exercise **add up**, so a wrong base counts food twice. Without one the larger number counts, past days too, and an empty day never wins.
@@ -256,7 +256,8 @@ OpenAI Responses API, key and model in localStorage; `prevId` chains turns. Tool
 - `AI.owed`: tool results the server has not had yet (a connection cut halfway). It refuses every message until they come.
 - A message that never got there comes back (`AI.unsent`), and every ask ends in words, a tool's result or a ⚠ line, a stalled one after `AI_WAIT`. New chat ends one under way (`AI.ask`).
 - Another key or model in Setup ends the thread (`aiForget`). An answer on its way still does what it asks, but hands on no thread (`AI.thread`).
-- `aiFoods()` gives every food a name of its own ("Chili (temp 2)") for the prompt, the tools and the lookup (`aiFindFood`). Only the whole name changes a food; a part of one goes back as missed, with the names it is in.
+- `aiFoods()` gives every food a name of its own ("Chili (temp 2)") for the prompt, the tools and `aiFindFood`. Only the whole name changes a food; a part goes back as missed, with the names it is in.
+  A temporary food saved for good moves from `S.temp` to `S.custom` under its id, whichever tool asks: a second one would leave what was eaten on the first.
 
 ## Testing
 

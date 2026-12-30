@@ -15,6 +15,9 @@ What waits on your eyes or a decision. Delete an entry once answered.
 - **Amy's chili: is your serving half a can or a cup?** Its calories and protein are about a cup's, its fiber and sodium half a can's.
   Half a can: 250 calories, 13 protein, 6.5 fiber, 615 sodium. A cup: 310, 16, 8 and 770. Edit food puts it right, a minute. With a box of Legendary donuts at hand, look at the fiber too: one shop's page has 13, more than yours.
 
+- **Should the assistant also do what you tell it you did?** Today it adds and changes foods, nothing else. Asked for real: "I just ate two bowls of oatmeal", "burned 380 calories, put that in", "I weighed 181.4, log it",
+  "delete the soup", "archive the ramen", "move oatmeal to snacks", "set my protein goal to 150": it says honestly that it cannot, and you do it by hand. Which should it do? Eaten and exercise would save the most taps. Yes to those two, all, or none.
+
 ## Projects
 
 None now.
@@ -51,6 +54,13 @@ Candidate free-time work, one line each.
 ## Done and dead ends
 
 Newest first: date, item, what came of it. Older than these: **In short**, below.
+
+- **2026-12-30, Check, bugs: the assistant asked everyday things for real** (Claude through the server's own `ask_claude`, made-up foods, 24 different chats). **One fault, mended, `CACHE_VERSION` v119.**
+  "Save it to my library", of a food it had added for today: `add_food` made a second one. The list held both, and what was eaten stayed on the one gone tomorrow. Nor could it tell which foods are only for today ("I can't tell for sure").
+  Now the prompt marks them, `update_foods` has `permanent`, and `add_food` with the name of a temporary food does the same: that very food moves to the library, eaten servings and all. Saved on one device and changed on the other: once, in the library (`joinDocs`).
+  Right already: sums of the day, a dinner that fits, brands looked up, "fill in what is missing" (30 foods, no number touched), corrections, a name it does not know, "add another" adds no second one. What it cannot do it says: a question under For Matthew.
+  Proof: the same six chats before and after, wrong and right; twins of one name and both joins by hand in a hidden browser; `ai-check` and `pc-copy/check.py` save temporary foods for good now. `all-check` 77038: all 17 clean. @@CODEX@@
+  Not covered: his phone, OpenAI for real (same tools, same words), photos.
 
 - **2026-12-30, free time: the whole test is one command now, `python tools/all-check.py`.** Nothing in the app changed.
   Every go started a dozen commands by hand, two seeds each: ten minutes one after another, and easy to leave one out. Now all 17 runs, three side by side, `open-check` last and alone as it measures seconds: 4 minutes on the full PC, one line each, then what the ones with a fault said.
@@ -119,12 +129,6 @@ Newest first: date, item, what came of it. Older than these: **In short**, below
   Clean: `ai-check` 121 to 124, `check.py` 491, `press-check` 681 and 682 `--wide`, `plan-check` 701, `days-check` 481, `file-check`, `open-check`, `names-check`, `body-sim`, `solver-check`. `both-check` 361 found an older fault, on v114 as well: on the Menu.
   Not covered: his phone, OpenAI for real.
 
-- **2026-12-29, his to-do d47d: could the app learn what each kind of exercise burns? Not from the scale. Told so, he wrote "Nevermind then": dropped, do not ask again.** Nothing in the app changed, so no checks were run.
-  Worked out with the app's own weight model, each of the four burns added as an unknown, 120 calories unsure at the start, 3 sessions a week: after a year 117, after three 113. Weighed daily on a steadier scale with a better food log, three years: 90.
-  So **do not build a learner, nor keep the kind of exercise per day for one**. A made-up man through the real `bodyFilter`, twice the true burn entered for each session: he still loses 0.77 lb a week from week 5 and 0.80 from week 13, of 0.80 asked: the error goes into the burn.
-  What can be known: MET × kg an hour, less resting burn × 1.25 / 24, which the burn holds already. 2024 Compendium, METs: gym 3.5 to 5, gymnastics 3.8, hitting balls 5, tennis 6.8, doubles 4.5 to 6, singles 8.
-  **Lead from Tumble Trainer, true:** its Coach uses `/ask` and `/status` of the server here. Read in its code; a line in `CLAUDE.md` now.
-
 ## In short
 
 What the entries before those say that still counts. The whole story: `git show 073bc19:GO.md`. The quick second press and the day counted twice (v85): `git show ed0d279:GO.md`; old once more after an update (v86): `git show b390124:GO.md`; no copy from the phone since Dec 25, neither the PC's fault nor the app's (v87): `git show 779b5e5:GO.md`; the year of the weight estimate (v88): `git show ef845e8:GO.md`; Weight and the styles tidied (v89): `git show 4132b02:GO.md`; the food form that refused what the assistant had given (v90): `git show b02a892:GO.md`; an import that wiped what another window had saved (v91): `git show 49d77ce:GO.md`; the screens never looked at and the press under the ⋯ (v92): `git show 7b6580f:GO.md`; two browsers on one library file (v93): `git show d9013f2:GO.md`; Compare while only tracking, a food put away on one device and eaten on the other (v94): `git show 867c235:GO.md`; the planner with more foods (v95): `git show 732db96:GO.md`; days with cost and variety on, played with made-up families and prices only (v96): `git show 451a887:GO.md`; the app blank on a weak signal, and `open-check` (v97): `git show 8bef574:GO.md`; the assistant stuck on a stalled connection (v98): `git show b1cb444:GO.md`; a goal by weight or calories set to 0 (v99): `git show 1a9903f:GO.md`; goals typed into the dialog, small ones loosened by a tenth (v100): `git show f822c86:GO.md`; dialogs slowed by switching the page behind them off (v101): `git show 07d26cc:GO.md`; the assistant changing Iced coffee when told Coffee (v102; and run `open-check` by itself, it timed out beside two others): `git show 50254c7:GO.md`; long names, small and wide screens, the exercise field that cut its number (v103): `git show 63e65ab:GO.md`; photos for the assistant, how they were tried, and that Android may close the app while the camera is open (v104): `git show a9e7876:GO.md`. Phone and PC sharing by themselves, `data/aside/`, the dot on the menu button (v105), and a day ended early that wiped or ended the other device's (v106): `git show a8c6537:GO.md`. Missing numbers told to the assistant as 0 (v107), and what changes under an open dialog (v108): `git show 1011a6d:GO.md`. Save in Weight and Edit goal that undid the other device's change, and four small leads (v109): `git show d5ff1cc:GO.md`. His real past days, read on 12-28, none counted twice; the log keeps a day's calories as counted then, so it may differ from today's numbers: `git show 6c5cd29:GO.md`. The four small surprises of 0d04, dashes to Import asking first (v110), and that two windows saving within some 20 ms lose one of the two saves: `git show dea8efd:GO.md`. Larger letters on the phone, up to 150%: nothing to mend, and how it was tried: `git show 2ba042c:GO.md`. A health score put at 0.50 by hand, a failed message with the next one begun, a goal's number for new foods below 0 (v111): `git show 7bcd17b:GO.md`. A food without a number sorted and coloured as if it had 0 (v112): `git show 4840a78:GO.md`. New Year and both clock changes, the app left open for days, odd numbers in the forms: no fault, and how each was tried: `git show dd7bf34:GO.md`. What the assistant sends held against OpenAI's guide, `strict: false` and the words of a search (v113): `git show 226f44e:GO.md`. The assistant through Claude on the PC, his ask, and how it was tried for real (v114): `git show ff36eab:GO.md`. How things work is in `CLAUDE.md`.
@@ -133,6 +137,7 @@ What the entries before those say that still counts. The whole story: `git show 
 - The look: one page (4f30); cards and table on the PC "as different screens" (c1a4); the shorter menu, exercise first, last tapped first, "Add to today" (15a5, c36d).
 - A few steps loosened is a normal day; goals follow weight and calories even if that is stricter (e0eb). Backing a food out gives the score back (5108).
 - The sleep snack is 200, counts on yesterday and is a loss, never taken back (ba96). A day can be skipped, afterwards too (8ce8, 483e). Pace is a number he types, 0 to 2 lb a week (4d7a). The first automatic target looked good to him (ad09).
+- The app does not learn what a kind of exercise burns: the scale cannot tell it, not in three years, and an error goes into the burn. "Nevermind then" (d47d): build no learner, do not ask again. The sums, and METs: `git show a327376:GO.md`.
 - Temporary foods go in one tap (5ca8); To buy stands beside Archive (e88a); health of .20 and under is red (9acd). To-dos are on the Go page, not in this app (3d67).
 
 **Last checks of each kind:** bugs 12-30, security 12-28, 12-29 (Claude on the PC); speed 12-27, 12-28 (the planner with more foods; taps, dialogs, opening); stranger 12-27, 12-30 (Goals, groups, library); design 12-25 (daily screens), 12-28 (the rest; long names, small and wide screens, larger letters; the Menu's ideas put to him); simplify 12-24 (planner), 12-25 (dialogs, assistant, saving), 12-28 (Weight, the styles), 12-30 (sharing, the assistant again): all of the app once.
@@ -140,7 +145,7 @@ What the entries before those say that still counts. The whole story: `git show 
 **Never looked at, or not tried**
 - His phone: nothing here was seen or measured on it. Nor the real OpenAI (always a stand-in; Claude was tried for real) and what a web page it reads could talk it into (at worst wrong numbers on his foods).
 - His other apps on the same web address can read what this one keeps in the browser, the AI key too.
-- Strangers: the assistant, the table on the PC.
+- Strangers: the table on the PC; the assistant (a go asked it 24 things on 12-30, no stranger did).
 - The linked file was tried with a stand-in for the file picker, never on his disk.
 
 **Known limits, left as they are**

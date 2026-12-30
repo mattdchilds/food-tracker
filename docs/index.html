@@ -1478,6 +1478,7 @@ function joinDocs(base, mine, theirs, mineLast=!base||(mine.at||0)>(theirs.at||0
   }
   const day=joinDay(b?.day,m.day,t.day,mineLast,!!base);
   day.nth=slatesIn(hist[today])||undefined;
+  day.temp=day.temp.filter(f=>!out.custom.some(c=>c.id===f.id)); // saved for good on one, changed on the other
   day.excluded={...day.excluded}; // it may be the very one of `mine`, which takeDoc() compares with
   tidyDay([...BASE_FOODS.map(f=>({...f,...out.overrides?.[f.id]})),...out.custom,...day.temp], day);
   day.relaxSteps=Object.fromEntries(Object.entries(day.relaxSteps||{}).filter(([id])=>out.goals.some(g=>g.id===id&&g.enabled!==false)));
@@ -4181,7 +4182,7 @@ function aiSystemPrompt(){
   const foodLines=foods.map(({f,name})=>{
     const bits=metricGoalsOn().map(g=>`${g.id} ${hasMetric(f,g)?fmtVal(getMetric(f,g),g):'?'}`).join(', ');
     const tags=vOn?` (${f.vtags&&f.vtags.length?`tags: ${f.vtags.join(',')}`:'UNTAGGED'})`:'';
-    return `- ${name}: ${f.cal} cal, ${bits} [${getCategoryName(getFoodCategory(f))}]${tags}`;
+    return `- ${name}: ${f.cal} cal, ${bits} [${getCategoryName(getFoodCategory(f))}${isTemp(f)?', today only':''}]${tags}`;
   }).join('\n');
 
   const eaten=foods.filter(({f})=>servingsOf(f.id)>0)
@@ -4207,7 +4208,7 @@ Exercise burned today: ${S.exCals} cal
 ${healthNote}${sugarNote}
 The user can send photos. A nutrition label or a menu with numbers: read the values off it, converted to one serving, and estimate only what it does not say. A meal: estimate the portion that is on the plate, and add it as one food unless asked otherwise; say in a few words what you took it for and how much. If it is clearly a food of the library, name that one instead of adding it again. If you cannot tell what it is, ask.
 
-You can add new foods with the add_food tool. When the user mentions a food that is not in the library, estimate realistic per-serving values for every goal metric yourself — do not ask for values unless the food is truly ambiguous. You also have web search: use it when the user names a specific brand, restaurant, or menu item (e.g. a fast-food order) so you can use the chain's published nutrition numbers instead of guessing, or when they ask you to look something up. For generic foods, your own estimates are fine — do not search for those. Default to a temporary food (permanent=false, lasts today only) unless the user asks to save it to the library. After a tool call succeeds, confirm briefly with the values you used. Keep answers short and practical.
+You can add new foods with the add_food tool. When the user mentions a food that is not in the library, estimate realistic per-serving values for every goal metric yourself — do not ask for values unless the food is truly ambiguous. You also have web search: use it when the user names a specific brand, restaurant, or menu item (e.g. a fast-food order) so you can use the chain's published nutrition numbers instead of guessing, or when they ask you to look something up. For generic foods, your own estimates are fine — do not search for those. Default to a temporary food (permanent=false, lasts today only) unless the user asks to save it to the library. A food marked "today only" is temporary: to save it for good use update_foods with permanent=true, never add_food, which would list it twice. After a tool call succeeds, confirm briefly with the values you used. Keep answers short and practical.
 
 ${vOn?`Variety tags ("vtags"): each food gets 1–3 lowercase family tags used to track weekly dietary variety — the specific identity family first (two pizza variants share "pizza"; they are zero variety apart), plus a broader nutritional family where meaningful (oatmeal ["oats","grains"]; black beans ["beans","legumes"]; a meal-replacement shake ["shake","protein-supp","grains"]). Reuse tags already in the library where they fit — variety scoring works by overlap. Always include vtags when adding a food. Use update_foods to tag existing foods; if the user asks to "tag my library", tag every UNTAGGED food in one update_foods call.
 
@@ -4245,7 +4246,7 @@ function aiTools(){
     type:'function',
     name:'update_foods',
     strict:false, // left out, OpenAI may demand every field, and numbers nobody asked about would be written over
-    description:`Update existing foods in bulk: goal metric values, calories${vOn?', variety tags':''}, or max servings. Use for requests like "fill in the protein for my whole library" — estimate values yourself and send one call covering every food. Only include the fields being changed.`,
+    description:`Update existing foods in bulk: goal metric values, calories${vOn?', variety tags':''}, max servings, or saving a temporary food for good. Use for requests like "fill in the protein for my whole library" — estimate values yourself and send one call covering every food. Only include the fields being changed.`,
     parameters:{
       type:'object',
       properties:{
@@ -4257,6 +4258,7 @@ function aiTools(){
             extras:{type:'object',description:'Goal metric values to set (only those changing)',properties:extraProps},
             ...vtagsProp,
             maxServings:{type:'integer'},
+            permanent:{type:'boolean',description:'true = save a "today only" food to the library for good; leave out otherwise'},
           },
           required:['food'],
         }},
@@ -4294,6 +4296,8 @@ function aiExecTool(name,args){
   if(!foodName) return {ok:false,error:'name is required'};
   const bad=args.cal==null?'its calories are missing':aiNoNumbers(args);
   if(bad) return {ok:false,error:`${foodName} was not added, ${bad}`};
+  const twin=args.permanent&&aiFindFood(foodName).f;
+  if(twin&&isTemp(twin)) return aiUpdateFoods({updates:[{...args,food:foodName}]}); // today's food saved for good: no second one
   const food={
     id:'custom-'+Date.now()+'-'+Math.floor(Math.random()*1e4),
     name:foodName,
@@ -4314,17 +4318,20 @@ function aiExecTool(name,args){
 function aiUpdateFoods(args){
   const items=Array.isArray(args.updates)?args.updates:[];
   if(!items.length) return {ok:false,error:'updates array is empty'};
-  const updated=[], missed=[], similar={};
+  const updated=[], missed=[], similar={}, keep=new Set();
   for(const it of items){
     const {f,near}=aiFindFood(it?.food);
     if(!f){ missed.push(it?.food||'(blank)'); if(near.length) similar[it.food]=near; continue; }
     const bad=aiNoNumbers(it);
     if(bad){ missed.push(`${f.name} (${bad})`); continue; }
     const {extras,...upd}=aiFields(it);
-    if(!extras&&!Object.keys(upd).length){ missed.push(f.name+' (no recognized fields)'); continue; }
+    if(it.permanent&&isTemp(f)) keep.add(f.id);
+    else if(!extras&&!Object.keys(upd).length){ missed.push(f.name+(it.permanent?' (is in the library for good already)':' (no recognized fields)')); continue; }
     patchFood(f.id, o=>({...o,...upd,...(extras&&{extras:{...o.extras,...extras}})}));
     updated.push(f.name);
   }
+  // Saved for good it stays the same food, with what was eaten of it. Only now: the names above count the temporary ones
+  S.custom.push(...S.temp.filter(f=>keep.has(f.id))); S.temp=S.temp.filter(f=>!keep.has(f.id));
   saveState(); render();
   return {ok:true,updated,missed,...(Object.keys(similar).length?{similar,
     note:'No food has a name under "similar", so none was changed. If the user clearly meant one of the foods listed there, call again with its exact name; otherwise ask.'}:{})};
