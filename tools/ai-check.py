@@ -154,7 +154,7 @@ def main():
         def tools():
             """Some tools to use, and what the books hold once they are used."""
             calls, todo = [], []
-            none = rng.choice(['ENDLESS', '200 kcal', '', {}, [5]])            # where a number belongs: that food is left as it is
+            none = rng.choice(['ENDLESS', '200 kcal', ' ', {}, [5]])            # where a number belongs: that food is left as it is
             if rng.random() < .2:
                 calls.append(('add_food', {'name': 'Never', 'extras': {}, **rng.choice([{}, {'cal': none}, {'cal': 5, 'extras': {'pro': none}}])}))
             for _ in range(rng.choice([1, 1, 2, 3])):

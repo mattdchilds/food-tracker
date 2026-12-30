@@ -4265,7 +4265,7 @@ function aiTools(){
 // words would be a 0, and an endless number no number at all, a library that no other device takes (isLibrary)
 function aiNoNumbers(it){
   const all=[['cal',it.cal],['maxServings',it.maxServings],...metricGoals().map(g=>[g.id,it.extras?.[g.id]])];
-  const bad=all.filter(([,v])=>v!=null&&(!['number','string'].includes(typeof v)||v===''||!Number.isFinite(+v))).map(([k])=>k);
+  const bad=all.filter(([,v])=>v!=null&&(!['number','string'].includes(typeof v)||!String(v).trim()||!Number.isFinite(+v))).map(([k])=>k);
   return bad.length?'not a number: '+bad.join(', '):'';
 }
 
