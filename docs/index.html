@@ -4261,12 +4261,22 @@ function aiTools(){
   return tools;
 }
 
+// The numbers of a food that are none ("200 kcal", 1e999). Nothing holds Claude's answer to the tools' schemas: saved,
+// words would be a 0, and an endless number no number at all, a library that no other device takes (isLibrary)
+function aiNoNumbers(it){
+  const all=[['cal',it.cal],['maxServings',it.maxServings],...metricGoals().map(g=>[g.id,it.extras?.[g.id]])];
+  const bad=all.filter(([,v])=>v!=null&&(!['number','string'].includes(typeof v)||v===''||!Number.isFinite(+v))).map(([k])=>k);
+  return bad.length?'not a number: '+bad.join(', '):'';
+}
+
 function aiExecTool(name,args){
   rolloverIfNeeded(); // an answer can take a while: midnight, or a save in another window, may have come first
   if(name==='update_foods') return aiUpdateFoods(args);
   if(name!=='add_food') return {ok:false,error:'Unknown tool: '+name};
   const foodName=String(args.name||'').trim();
   if(!foodName) return {ok:false,error:'name is required'};
+  const bad=args.cal==null?'its calories are missing':aiNoNumbers(args);
+  if(bad) return {ok:false,error:`${foodName} was not added, ${bad}`};
   const food={
     id:'custom-'+Date.now()+'-'+Math.floor(Math.random()*1e4),
     name:foodName,
@@ -4297,6 +4307,8 @@ function aiUpdateFoods(args){
   for(const it of items){
     const {f,near}=aiFindFood(it?.food);
     if(!f){ missed.push(it?.food||'(blank)'); if(near.length) similar[it.food]=near; continue; }
+    const bad=aiNoNumbers(it);
+    if(bad){ missed.push(`${f.name} (${bad})`); continue; }
     const upd={};
     if(it.cal!==undefined&&it.cal!==null) upd.cal=Math.max(0,Math.round(+it.cal||0));
     if(it.maxServings!==undefined&&it.maxServings!==null) upd.maxServings=Math.max(1,parseInt(it.maxServings)||f.maxServings||2);

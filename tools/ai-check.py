@@ -55,7 +55,7 @@ class Server:
 
     def answer(self, route, body, key, calls, words):
         self.n += 1
-        out = [{'type': 'function_call', 'name': n, 'call_id': 'c%d-%d' % (self.n, i), 'arguments': json.dumps(a)} for i, (n, a) in enumerate(calls)]
+        out = [{'type': 'function_call', 'name': n, 'call_id': 'c%d-%d' % (self.n, i), 'arguments': json.dumps(a).replace('"ENDLESS"', '1e999')} for i, (n, a) in enumerate(calls)]
         if self.rng.random() < .2:                                          # it looked something up first: two searches in one, and a page opened
             self.looked = ['bagel %d' % self.n, 'a <b> & c']
             out[:0] = [{'type': 'web_search_call', 'action': {'type': 'search', 'queries': self.looked}},
@@ -154,6 +154,9 @@ def main():
         def tools():
             """Some tools to use, and what the books hold once they are used."""
             calls, todo = [], []
+            none = rng.choice(['ENDLESS', '200 kcal', '', {}, [5]])            # where a number belongs: that food is left as it is
+            if rng.random() < .2:
+                calls.append(('add_food', {'name': 'Never', 'extras': {}, **rng.choice([{}, {'cal': none}, {'cal': 5, 'extras': {'pro': none}}])}))
             for _ in range(rng.choice([1, 1, 2, 3])):
                 cal, pro = rng.randrange(50, 900), rng.randrange(60)
                 if rng.random() < .5:
@@ -165,7 +168,7 @@ def main():
                     ups = [(n, cal + i, pro) for i, n in enumerate(rng.sample(names(), min(len(names()), rng.randrange(1, 5))))]
                     list_ = [{'food': n, 'cal': c, 'extras': {'pro': x}} for n, c, x in ups]
                     if rng.random() < .3:                                   # something that is no change, among them
-                        list_.insert(rng.randrange(len(list_) + 1), rng.choice([None, {}, 'Bagel', {'food': 'No such food', 'cal': 5}, {'food': names()[0]}]))
+                        list_.insert(rng.randrange(len(list_) + 1), rng.choice([None, {}, 'Bagel', {'food': 'No such food', 'cal': 5}, {'food': names()[0]}, {'food': names()[0], 'cal': none}, {'food': names()[0], 'cal': 5, 'extras': {'pro': none}}]))
                     part = rng.choice(names())[:-1]                         # a part of a name is no name: that food stays as it is
                     if rng.random() < .5 and part.strip().lower() not in {n.lower() for n in names()}:
                         list_.append({'food': part, 'cal': 5})

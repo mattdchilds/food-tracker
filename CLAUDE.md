@@ -244,10 +244,10 @@ every 15 s. Silent when the PC is away. The PC's file is the backup too, older o
 
 **Two answer, Claude first** (his ask: it runs on his plan, the key costs by the question). While shared, `aiOnPc()` asks the PC's `/status`, and `/ask` (`ask_claude` in `serve.py`) gets the whole chat each time;
 no PC or no time there: OpenAI goes on, and a grey line says so. Both answers have one form, `aiTake()` does what they ask. After Claude the OpenAI thread is dropped, and `aiWhole()` tells it the chat so far.
-Claude there may search the web and nothing else, and no `@` reaches it: keep both, or a web page or a chat could read this PC. It is asked a second time only when a tool went wrong.
+Claude there may search the web and nothing else (`items()` drops the answer of a newer program with more tools), and no `@` reaches it: keep both, or a web page or a chat could read this PC. Asked again only when a tool went wrong.
 Tumble Trainer's Coach asks `/ask` and `/status` too (`coachPcFetch` in `I:/Workout App/app.js`): change neither's form for this app alone.
 
-OpenAI Responses API, key and model in localStorage; `prevId` chains turns. Tools: `web_search`, `add_food`, `update_foods` (tags too, when variety is on; `strict:false`, or OpenAI may demand every field). The prompt holds the enabled goals, the library without archived foods, and what was eaten.
+OpenAI Responses API, key and model in localStorage; `prevId` chains turns. Tools: `web_search`, `add_food`, `update_foods` (`strict:false`, or OpenAI may demand every field). No schema holds Claude's answers: a number goes through `aiNoNumbers()`. The prompt holds the enabled goals, the library less the archived, and what was eaten.
 
 - **Photos** (`aiPhoto`) are drawn anew at 1,600 px as JPEG: quick to send, without the place in the file, kept only in the open chat.
   The file field needs its `capture`: without it Android 14 offers photos already taken and no camera.

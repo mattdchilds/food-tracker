@@ -257,12 +257,19 @@ def ask_claude(d, exe):
         finally:
             p.kill()
             p.wait()
+    return items(told)
+
+
+def items(told):
+    """What the program printed, as those items. It updates itself: should a newer one come with more tools than were asked for, no answer of it counts."""
     out, got = [], None
     for line in told.splitlines():
         try:
             m = json.loads(line)
         except ValueError:
             continue
+        if m.get('subtype') == 'init' and set(m['tools']) - {'WebSearch', 'StructuredOutput'}:
+            raise NoAnswer('Claude on the PC has tools it should not have')
         if m.get('type') == 'assistant':
             out += [{'type': 'web_search_call', 'action': {'type': 'search', 'queries': [c['input'].get('query')]}}
                     for c in m['message']['content'] if c.get('type') == 'tool_use' and c.get('name') == 'WebSearch']

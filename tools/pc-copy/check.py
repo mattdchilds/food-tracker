@@ -582,6 +582,14 @@ def main():
             same('  and /status knows of Claude', json.loads(post(None, 'GET', 'status')[1])['ai'], bool(claude))
         serve.ask_claude = real_ask
 
+        def told(*tools):
+            try:
+                return serve.items(b'\n'.join(json.dumps(m).encode() for m in (
+                    {'type': 'system', 'subtype': 'init', 'tools': tools}, {'type': 'result', 'structured_output': {'calls': [], 'say': 'Hi'}})))[0]['content'][0]['text']
+            except serve.NoAnswer:
+                return None
+        same('a Claude that can search counts, one that can read files too does not', [told('StructuredOutput', 'WebSearch'), told('WebSearch', 'Read')], ['Hi', None])
+
         a = phone()
         a.evaluate(FILL)
         same('switched on, without a word', a.evaluate('() => setPcCopy(true)'), '')
