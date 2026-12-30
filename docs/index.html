@@ -933,6 +933,11 @@ function todayStr(){
 }
 function dateStrDaysAgo(n){return addDays(todayStr(),n>0?-n:0);}
 function dayKeyFor(ds){return lk('day_'+ds);}
+// The dates that have a slate of their own in this browser
+function slateDates(){
+  const key=dayKeyFor('');
+  try{ return Object.keys(localStorage).filter(k=>k.startsWith(key)).map(k=>k.slice(key.length)).filter(d=>DATE_RE.test(d)); }catch{ return []; }
+}
 
 // ═══════════════════════════════════════════════
 //  INDEXEDDB  (stores file handle across sessions)
@@ -1162,15 +1167,12 @@ function onlyNumbers(o, all){
   }
 }
 
+// data: one that isLibrary() let through
 function applyLibrary(data){
-  if(!data||typeof data!=='object') return;
   onlyNumbers(data);
   const noDays=!haveLocalLibrary()||!Object.keys(HIST).length;
-  if(Array.isArray(data.goals)) S.goals=mergeGoals(data.goals);
-  if(data.overrides&&typeof data.overrides==='object') S.overrides=data.overrides;
-  if(Array.isArray(data.custom)) S.custom=data.custom;
-  if(Array.isArray(data.exercisePresets)) S.exercisePresets=data.exercisePresets;
-  if(Array.isArray(data.categories)) S.categories=data.categories;
+  if(data.goals) S.goals=mergeGoals(data.goals);
+  for(const k of ['overrides','custom','exercisePresets','categories']) if(data[k]) S[k]=data[k];
   // Weigh-ins can't be recomputed, so the file carries them as a backup — but
   // this browser's copy is the live one. A file only supplies them when there
   // are none here (a fresh install or cleared storage), never over the top.
@@ -1283,13 +1285,15 @@ async function syncLibraryFile(){
 // that copy is then the common one. Without it that food would be counted twice.
 // One without an answer may also still be on its way, so it is sent again as it was,
 // under its own name: whichever of the two arrives first, the PC takes only that one.
-const PC_COPY_URL='https://desktop.tail595cdb.ts.net:8445/copy';
+const PC='https://desktop.tail595cdb.ts.net:8445';
 let _pcTimer=null, _pcBusy=false, _pcAgain=false, _pcFailed=0, _pcBlocked=false, _pcWaits=false;
 // true: joined. 'off': switched off. Anything else: not joined yet, and at the app's own address it joins by itself
 function pcJoined(){ return LS.get(lk('pcCopy'),null)===true; }
 function pcCopyOn(){ return pcJoined()||location.origin==='https://mattdchilds.github.io'&&LS.get(lk('pcCopy'),null)!=='off'; }
-async function pcFetch(opts, ms, query=''){
-  const r=await fetch(PC_COPY_URL+query,{...opts, signal:AbortSignal.timeout(ms)}), j=await r.json();
+// With a body it is a POST. An answer that is a no throws the PC's own words, as a plain Error
+async function pcFetch(path, ms, body, {stop, keepalive}={}){
+  const post=body&&{method:'POST', headers:{'Content-Type':'application/json'}, body, keepalive};
+  const r=await fetch(PC+path,{...post, signal:AbortSignal.any([AbortSignal.timeout(ms),stop].filter(Boolean))}), j=await r.json();
   if(!j.ok) throw Object.assign(new Error(j.error||'refused'),{status:r.status});
   if(j.lib){ if(!isLibrary(j.lib)) throw new Error(NOT_A_LIBRARY); onlyNumbers(j.lib); }
   return j;
@@ -1307,8 +1311,7 @@ async function sendPcCopy(){
   _pcBusy=true; _pcAgain=false;
   try{
     // One window at a time: they share lk('sync')
-    if(navigator.locks) await navigator.locks.request('meals-pc',{ifAvailable:true},lock=>{ if(lock) return syncPc(); _pcAgain=true; });
-    else await syncPc();
+    await navigator.locks.request('meals-pc',{ifAvailable:true},lock=>{ if(lock) return syncPc(); _pcAgain=true; });
     _pcFailed=0; _pcBlocked=false;
     if(pcJoined()&&Date.now()-LS.get(lk('pcHeard'),0)>36e5) LS.set(lk('pcHeard'),Date.now());
   }catch(e){
@@ -1329,12 +1332,12 @@ function upToDate(){ if(rolloverIfNeeded()) render(); if(_unsaved.size) throw ne
 const PHONE=/Android/.test(navigator.userAgent);
 async function joinIn(){
   if(!syncKept()&&!(PHONE&&haveLocalLibrary()&&Object.keys(HIST).length>2)){
-    const got=await pcFetch({}, 60000);   // long: a permission prompt may be waiting on the user
+    const got=await pcFetch('/copy', 60000);   // long: a permission prompt may be waiting on the user
     _pcWaits=PHONE ? !got.lib&&!haveLocalLibrary() : !got.rev;
     if(_pcWaits||!pcCopyOn()) return false;
     const mine=upToDate(), whole=!PHONE&&haveLocalLibrary();
     if(whole){
-      await pcFetch({method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({aside:mine})}, 15000);
+      await pcFetch('/copy', 15000, JSON.stringify({aside:mine}));
       if(!pcCopyOn()||changedSince(mine,upToDate())) return false;
     }
     if(got.lib) takeCopy(got, whole);
@@ -1358,9 +1361,9 @@ async function syncPc(){
       if(!kept.sent&&!keepSync(rev,doc,sent)) return;
       const body=JSON.stringify({rev, by:me, id:sent.id, lib:sent.doc});
       // keepalive lets it finish after the app is closed; browsers cap that at 64 KB
-      try{ got=await pcFetch({method:'POST', headers:{'Content-Type':'application/json'}, body, keepalive:new Blob([body]).size<60000}, 15000); }
+      try{ got=await pcFetch('/copy', 15000, body, {keepalive:new Blob([body]).size<60000}); }
       catch(e){ if(e.status===400) keepSync(rev,doc); throw e; } // never taken, however often it goes: the next one is made anew
-    } else got=await pcFetch({}, kept?15000:60000, kept?'?have='+kept.rev:'');
+    } else got=await (kept ? pcFetch('/copy?have='+kept.rev, 15000) : pcFetch('/copy', 60000));
     if(!pcCopyOn()) return;
     mine=upToDate(); kept=syncKept();
     LS.set(lk('pcCopyAt'), got.saved);
@@ -1452,8 +1455,7 @@ function joinDay(b,m,t,mineLast,hasBase){
     if(n) servings[id]=n;
   }
   const mx=m.exCals||0, tx=t.exCals||0;
-  const day={...join(b,m,t,mineLast), servings, exCals:mx===tx?mx:sum(mx,tx,b?.exCals||0), relaxSteps:pick(b?.relaxSteps,m.relaxSteps,t.relaxSteps,mineLast)};
-  return day;
+  return {...join(b,m,t,mineLast), servings, exCals:mx===tx?mx:sum(mx,tx,b?.exCals||0), relaxSteps:pick(b?.relaxSteps,m.relaxSteps,t.relaxSteps,mineLast)};
 }
 // A day that is over: its score and what goes with it come from one of the two, the one whose plate it is
 function joinPast(b,m,t,mineLast,hasBase){
@@ -1512,7 +1514,6 @@ function takeDoc(doc, mine, got){
   }
   keepSync(got.rev, got.lib);
 }
-// The switch. Returns the line to show under it.
 // Chrome lets a page reach the PC only when he said yes to it, and can take that back by itself. The
 // permission has had two names; a browser without it knows neither
 async function pcBlocked(){
@@ -1520,10 +1521,11 @@ async function pcBlocked(){
   return false;
 }
 const PC_ALLOW=`In Chrome open Settings, Site settings, All sites, ${location.hostname}, allow local network access`;
+// The switch. Returns the line to show under it.
 async function setPcCopy(on){
   if(!on){ LS.set(lk('pcCopy'),'off'); markPcSilent(); return ''; }
   let got;
-  try{ got=await pcFetch({}, 60000); }   // long: a permission prompt may be waiting on the user
+  try{ got=await pcFetch('/copy', 60000); }   // long: a permission prompt may be waiting on the user
   catch(e){
     return await pcBlocked()
       ? `Chrome is blocking this app from devices on your network, so this is still off. ${PC_ALLOW}, then tick this again.`
@@ -1610,12 +1612,10 @@ function loadState(){
 // reset" bug).
 function loadDayState(){
   const today = todayStr(), nth = slatesIn(LS.get(lk('hist'),null)?.[today])||undefined;
-  // One-time migration from UTC day keys: an evening's entries may sit under
-  // tomorrow's date. Adopt them as today if today has nothing of its own.
+  // A slate under a later date: a flight west, or an ended day whose shift is gone. Adopt it as today's
+  // if today has nothing of its own.
   if(LS.get(dayKeyFor(today), null)===null){
-    const re = new RegExp('^'+PFX+'day_(\\d{4}-\\d{2}-\\d{2})$');
-    const keys=[]; try{ for(let i=0;i<localStorage.length;i++) keys.push(localStorage.key(i)); }catch{}
-    const future = keys.map(k=>k&&k.match(re)).filter(m=>m&&m[1]>today).map(m=>m[1]).sort();
+    const future = slateDates().filter(d=>d>today).sort();
     if(future.length&&LS.set(dayKeyFor(today), {...LS.get(dayKeyFor(future[0]),{}), nth})) for(const d of future) LS.del(dayKeyFor(d));
   }
   const day   = LS.get(dayKeyFor(today), {servings:{}, exCals:0, excluded:{}, trackingMode:false, nth});
@@ -1905,18 +1905,10 @@ function pastDay(was, day, s){
 // weekly budgets can re-price the day against the current library.
 function finalizeHistory(){
   const today = todayStr();
-  const re = new RegExp('^'+PFX+'day_(\\d{4}-\\d{2}-\\d{2})$');
   let changed = false;
-  const next = {...HIST}, folded = [];
-  const keys = [];
-  try{ for(let i=0;i<localStorage.length;i++) keys.push(localStorage.key(i)); }catch{}
-  for(const k of keys){
-    const m = k && k.match(re);
-    if(!m) continue;
-    const date = m[1];
-    if(date >= today) continue;
-    const day = LS.get(k, null), was = HIST[date];
-    folded.push(k);
+  const next = {...HIST}, folded = slateDates().filter(d=>d<today);
+  for(const date of folded){
+    const day = LS.get(dayKeyFor(date), null), was = HIST[date];
     if(!day || typeof day !== 'object') continue;
     const rec = pastDay(was, day, S.body.days[date]?.s);
     next[date] = {...rec,
@@ -1931,7 +1923,7 @@ function finalizeHistory(){
     if(!LS.set(lk('hist'), next)){ _histDay = null; return; } // no room: the days keep their own keys until there is
     HIST = next; _trailCache = null;
   }
-  for(const k of folded) LS.del(k);
+  for(const d of folded) LS.del(dayKeyFor(d));
   syncBodyDays();   // freeze each finished day's calories for the weight model
 }
 
@@ -4283,6 +4275,17 @@ function aiNoNumbers(it){
   return bad.length?'not a number: '+bad.join(', '):'';
 }
 
+// What it said of a food, past that check, as a food holds it: only the fields it named
+function aiFields(it){
+  const o={}, extras={}, most=parseInt(it.maxServings), tags=Array.isArray(it.vtags)?parseVtags(it.vtags.join(',')):[];
+  if(it.cal!=null) o.cal=Math.max(0,Math.round(it.cal));
+  if(most) o.maxServings=Math.max(1,most);
+  if(tags.length) o.vtags=tags;
+  for(const g of metricGoals()){ const v=it.extras?.[g.id]; if(v!=null) extras[g.id]=Math.max(0,+v); }
+  if(Object.keys(extras).length) o.extras=extras;
+  return o;
+}
+
 function aiExecTool(name,args){
   rolloverIfNeeded(); // an answer can take a while: midnight, or a save in another window, may have come first
   if(name==='update_foods') return aiUpdateFoods(args);
@@ -4294,17 +4297,11 @@ function aiExecTool(name,args){
   const food={
     id:'custom-'+Date.now()+'-'+Math.floor(Math.random()*1e4),
     name:foodName,
-    cal:Math.max(0,Math.round(+args.cal||0)),
-    maxServings:Math.max(1,parseInt(args.maxServings)||2),
+    maxServings:2,
     category:S.categories.some(c=>c.id===args.category)?args.category:'',
     extras:{},
+    ...aiFields(args),
   };
-  for(const g of metricGoals()){
-    const v=args.extras?.[g.id];
-    if(v!==undefined&&v!==null) food.extras[g.id]=Math.max(0,+v||0);
-  }
-  const vt=Array.isArray(args.vtags)?parseVtags(args.vtags.join(',')):[];
-  if(vt.length) food.vtags=vt;
   if(args.permanent) S.custom.push(food); else S.temp.push(food);
   const added=aiFoods().find(x=>x.f.id===food.id).name;
   saveState(); render();
@@ -4323,22 +4320,9 @@ function aiUpdateFoods(args){
     if(!f){ missed.push(it?.food||'(blank)'); if(near.length) similar[it.food]=near; continue; }
     const bad=aiNoNumbers(it);
     if(bad){ missed.push(`${f.name} (${bad})`); continue; }
-    const upd={};
-    if(it.cal!==undefined&&it.cal!==null) upd.cal=Math.max(0,Math.round(+it.cal||0));
-    if(it.maxServings!==undefined&&it.maxServings!==null) upd.maxServings=Math.max(1,parseInt(it.maxServings)||f.maxServings||2);
-    if(Array.isArray(it.vtags)){
-      const vt=parseVtags(it.vtags.join(','));
-      if(vt.length) upd.vtags=vt;
-    }
-    const ex={};
-    if(it.extras&&typeof it.extras==='object')
-      for(const g of metricGoals()){
-        const v=it.extras[g.id];
-        if(v!==undefined&&v!==null) ex[g.id]=Math.max(0,+v||0);
-      }
-    const hasEx=Object.keys(ex).length>0;
-    if(!Object.keys(upd).length&&!hasEx){ missed.push(f.name+' (no recognized fields)'); continue; }
-    patchFood(f.id, o=>({...o,...upd,...(hasEx?{extras:{...o.extras,...ex}}:{})}));
+    const {extras,...upd}=aiFields(it);
+    if(!extras&&!Object.keys(upd).length){ missed.push(f.name+' (no recognized fields)'); continue; }
+    patchFood(f.id, o=>({...o,...upd,...(extras&&{extras:{...o.extras,...extras}})}));
     updated.push(f.name);
   }
   saveState(); render();
@@ -4375,16 +4359,12 @@ function aiWhole(mine){
   return [{role:'user',content:[{type:'input_text',text},...talk.flatMap(t=>t.photos||[]).map(url=>({type:'input_image',image_url:url}))]}];
 }
 // His Claude plan costs nothing more than it does, the OpenAI key costs by the question (his ask): so the PC first, if it is there
-const PC=PC_COPY_URL.replace('/copy','');
 async function aiOnPc(){
   if(!pcJoined()) return false;
-  try{ const j=await (await fetch(PC+'/status',{signal:AbortSignal.timeout(4000)})).json(); return !!j.ai; }catch(e){ return false; }
+  try{ return !!(await pcFetch('/status',4000)).ai; }catch{ return false; }
 }
-async function aiAskPc(mine, signal){
-  const body=JSON.stringify({instructions:aiSystemPrompt(),tools:aiTools().filter(t=>t.type==='function'),talk:aiTalk(mine)});
-  const j=await (await fetch(PC+'/ask',{method:'POST',headers:{'Content-Type':'application/json'},body,signal})).json();
-  if(!j.ok) throw new Error(j.error||'refused');
-  return j;
+function aiAskPc(mine, stop){
+  return pcFetch('/ask', PC_WAIT, JSON.stringify({instructions:aiSystemPrompt(),tools:aiTools().filter(t=>t.type==='function'),talk:aiTalk(mine)}), {stop});
 }
 
 async function aiSend(text){
@@ -4403,7 +4383,7 @@ async function aiSend(text){
     for(let round=0; round<6; round++){
       if(pc){
         try{
-          const data=await aiAskPc(mine,AbortSignal.any([ask.signal,AbortSignal.timeout(PC_WAIT)]));
+          const data=await aiAskPc(mine,ask.signal);
           if(AI.ask!==ask) return;
           arrived=true; AI.via='pc'; aiForget(); thread=AI.thread; // what OpenAI has of this chat is not all of it any more
           const did=aiTake(data.output); outs=[];
