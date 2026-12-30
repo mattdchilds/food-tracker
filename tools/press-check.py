@@ -132,6 +132,24 @@ window.__step = async (rnd) => {
   if (press && !/^(Ask the assistant: (New chat|Send|Take a photo)|Weight: (Log|Save))$/.test(said) && asked === __asked && at === document.activeElement && before === __state() && dom === document.body.innerHTML) out.push('press does nothing: ' + said);
   return {said, out, where: title0 + (said.endsWith(send && ', ' + send.innerText || '\0') ? ' (sent)' : '')};
 };
+window.__untouched = () => {                                               // Save in a form where nothing was changed changes nothing, one number changed only that
+  const out = [], kinds = ['goals', 'overrides', 'custom', 'temp', 'categories', 'exercisePresets', 'body'], snap = () => JSON.parse(JSON.stringify(kinds.map(k => S[k])));
+  const send = () => document.querySelector('#mbox form').dispatchEvent(new Event('submit', {cancelable: true}));
+  const holds = (what, open) => { const was = snap(); open(); send(); snap().forEach((now, i) => { if (!same(was[i], now)) out.push(`Save with nothing changed changes ${kinds[i]}: ${what}`); }); closeModal(); };
+  const odd = {id: 'z1', name: 'Its group is gone', cal: 200, extras: {}, category: 'cat-gone'}, goal = {id: 'cg_z', name: 'Its group is gone', unit: '', type: 'count_min', threshold: 0, default: 0, targetCategory: 'cat-gone'};
+  S.custom.push(odd); S.goals.push(goal);
+  for (const gone of ['', 'snacks']) {                                       // a group deleted here, or on the other device while a food was put in it
+    S.categories = S.categories.filter(c => c.id !== gone);
+    for (const f of allFoods({includeArchived: true})) holds(f.name, () => openEditModal(f.id));
+    for (const g of [...S.goals]) holds(g.name, () => openGoalEditModal(g.id));
+    for (const c of [...S.categories]) holds(c.name, () => openCategoryModal(c.id));
+    holds('Weight', openBodyModal); holds('Variety', openVarietyModal); holds('Edit activities', showPresetEditor);
+  }
+  const one = (open, field, get, should) => { open(); document.querySelector(`#mbox [name=${field}]`).value = 3; send(); const is = JSON.stringify(get()); closeModal(); if (is !== should) out.push(`only ${field} changed to 3, but now ${is}`); };
+  one(() => openEditModal('z1'), 'cal', () => S.custom.find(f => f.id === 'z1'), JSON.stringify({...odd, cal: 3}));
+  one(() => openGoalEditModal('cg_z'), 'gparam1', () => { const {threshold, targetCategory} = S.goals.find(g => g.id === 'cg_z'); return [threshold, targetCategory]; }, '[3,"cat-gone"]');
+  return out;
+};
 window.__rest = () => new Promise(done => {                                  // the day has come to rest: is it right?
   const out = [];
   if (S.trackingMode) return done(out);
@@ -224,6 +242,9 @@ def main():
         if a.wide and a.seed % 2:
             pg.evaluate("LS.set(lk('view'), 'table')")
         pg.evaluate("d => { LS.set(lk('ai_key'), 'none'); if (d) { applyLibrary(d); saveState(); } render(); }", lib)
+        for what in pg.evaluate('__untouched()'):
+            fault(what)
+        pg.evaluate("d => { S.custom = []; S.goals = mergeGoals([]); S.categories = DEF_CATEGORIES.map(c => ({...c})); if (d) applyLibrary(d); saveState(); render(); }", lib)
         start, n, reloads = time.time(), 0, 0
         while time.time() - start < a.seconds:
             r = pg.evaluate('() => __step(__r)')

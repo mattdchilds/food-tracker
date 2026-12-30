@@ -1711,7 +1711,13 @@ function getFoodCategory(f){
   if(f.category && S.categories.some(c=>c.id===f.category)) return f.category;
   return f.meal ? 'meals' : 'snacks';
 }
-function getCategoryName(catId){ return S.categories.find(c=>c.id===catId)?.name || catId; }
+// Without its group (deleted on the other device, say) a food stands under Other, and a goal counts nothing
+function getCategoryName(catId){ return S.categories.find(c=>c.id===catId)?.name || (['meals','snacks'].includes(catId)?'Other':'a deleted group'); }
+// The groups to pick from. One that is gone stays the one picked: the first of the list would say what is not so, and be saved
+function catOpts(id){
+  const gone=id&&!S.categories.some(c=>c.id===id)?[{id,name:getCategoryName(id)}]:[];
+  return [...gone,...S.categories].map(c=>`<option value="${esc(c.id)}"${c.id===id?' selected':''}>${esc(c.name)}</option>`).join('');
+}
 
 function sortFoods(arr){
   const s = S.sort || 'name', {id,g,up} = sortCol();
@@ -3706,10 +3712,9 @@ function openGoalEditModal(id){
     } else if(type==='count_min'){
       // Only the foods the app came with are marked as a meal, so the choice is there only for a goal that has it
       const meals=g.type==='count_min'&&!g.targetCategory;
-      const catOpts=S.categories.map(c=>`<option value="${esc(c.id)}"${held.group===c.id?' selected':''}>${esc(c.name)}</option>`).join('');
       el.innerHTML=`<div class="two">
         ${fg('At least',`<input type="number" name="gparam1" value="${oneNumber()}" step="1" min="0" required>`)}
-        ${fg('from this food group',`<select name="targetCategory">${meals?'<option value="">Any marked as a meal</option>':''}${catOpts}</select>`)}</div>`;
+        ${fg('from this food group',`<select name="targetCategory">${meals?'<option value="">Any marked as a meal</option>':''}${catOpts(held.group)}</select>`)}</div>`;
     } else {
       const lbl=g.weekly
         ?`At most, a week <small>the rolling seven days share it</small>`
@@ -3761,7 +3766,7 @@ function foodFields(f){
   const val=g=>+(f.extras?.[g.id]??g.default??0);
   return `${fg('Name',`<input type="text" name="name" value="${esc(f.name||'')}" ${NAMED}>`)}
     <div class="two">
-      ${fg('Food group',`<select name="category">${S.categories.map(c=>`<option value="${esc(c.id)}"${c.id===getFoodCategory(f)?' selected':''}>${esc(c.name)}</option>`).join('')}</select>`)}
+      ${fg('Food group',`<select name="category">${catOpts(getFoodCategory(f))}</select>`)}
       ${fg('Most servings a day',`<input type="number" name="maxServings" value="${f.maxServings||2}" min="1" max="${Math.max(10,f.maxServings||0)}" step="1" inputmode="numeric">`)}
     </div>
     <h3>One serving has</h3>
@@ -3829,11 +3834,12 @@ function openEditModal(id){
     </form>`,
     form=>{
       // Only what he changed: the assistant or another device may have changed the rest while this was open
-      const had={extras:{},...f}, news=(a,b)=>Object.fromEntries(Object.entries(a).filter(([k,v])=>!same(v,b[k])));
-      const {extras,...upd}=news(foodFromForm(form,had),had), ex=extras?news(extras,had.extras):{};
+      const only=(o,is)=>Object.fromEntries(Object.entries(o).filter(([k,v])=>is(k,v))), had=f.extras||{};
+      const {extras,...all}=foodFromForm(form,{extras:had}), upd=only(all,k=>changed(k)), ex=only(extras,(k,v)=>v!==had[k]);
       patchFood(id, o=>({...o,...upd,...(some(ex)?{extras:{...o.extras,...ex}}:{})}));
       saveState(); closeModal(); render();
     });
+  const changed=changes(document.querySelector('#mbox form'));
   document.getElementById('btn-rfood')?.addEventListener('click',()=>{
     if(!confirm(`Put "${f.name}" back to the numbers it came with?`)) return;
     if(f.archived) S.overrides[id]={archived:f.archived}; else delete S.overrides[id];

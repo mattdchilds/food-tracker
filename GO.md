@@ -47,6 +47,14 @@ Candidate free-time work, one line each.
 
 Newest first: date, item, what came of it. Older than these: **In short**, below.
 
+- **2026-12-30, Check, bugs: Save in every form with nothing changed. Edit food changed something all the same: mended, `CACHE_VERSION` v117.** From the oddity of the go before.
+  (1) A food whose group is gone (deleted on the other device while a food went into it, or Snacks deleted with archived foods in it) stands under Other, but its Edit showed the first group, Meals, and any Save made it a meal, for a goal that counts meals too.
+  Edit says Other now, and leaves it so until another group is picked. (2) Edit goal had the same with a goal whose group is gone: a new number quietly moved it to Meals. It says "a deleted group" now, as Goals does, where the bare id stood.
+  (3) Any Save in Edit food also wrote a group and a most-servings the food had never been given, which could go over what the other device had just set. Only what was changed is written now.
+  Proof: 47 of his foods, all goals, groups, Weight, Variety and activities opened and saved untouched, with and without the Snacks group: v116 changed foods in both, v117 nothing. `press-check` begins with that now; looked at on the phone's size.
+  All once, clean: `press-check` 702 and 703 `--wide`, `plan-check` 721 and 722, `days-check` 501 and 502, `ai-check` 141 and 142, `check.py` 531 and 532, `both-check` 371 and 372, `file-check`, `open-check`, `names-check`, `body-sim`, `solver-check`.
+  Left: calories with a decimal (357.5) cannot be saved in Edit food; only a file edited by hand can hold them. Not covered: his phone.
+
 - **2026-12-29, Check, bugs: do goals, groups and the rest survive three devices at once? No fault found, nothing in the app changed.**
   The random sharing run knew only taps, one number of a food, exercise, weigh-ins, new foods and To buy. New in `pc-copy/check.py` (`own_things`): three devices, out of reach or unheard now and then, over ended days, each with goals, groups,
   activities, foods, changed built-in foods, settings of Weight, skipped days and temporary foods of its own, made, changed and deleted. All of it must be there at the end as last left, on all three.
@@ -133,7 +141,7 @@ What the entries before those say that still counts. The whole story: `git show 
 - The sleep snack is 200, counts on yesterday and is a loss, never taken back (ba96). A day can be skipped, afterwards too (8ce8, 483e). Pace is a number he types, 0 to 2 lb a week (4d7a). The first automatic target looked good to him (ad09).
 - Temporary foods go in one tap (5ca8); To buy stands beside Archive (e88a); health of .20 and under is red (9acd). To-dos are on the Go page, not in this app (3d67).
 
-**Last checks of each kind:** bugs 12-29, security 12-28, 12-29 (Claude on the PC); speed 12-27, 12-28 (the planner with more foods; taps, dialogs, opening); stranger 12-27; design 12-25 (daily screens), 12-28 (the rest; long names, small and wide screens, larger letters; the Menu's ideas put to him); simplify 12-24 (planner), 12-25 (dialogs, assistant, saving), 12-28 (Weight, the styles): all of the app once.
+**Last checks of each kind:** bugs 12-30, security 12-28, 12-29 (Claude on the PC); speed 12-27, 12-28 (the planner with more foods; taps, dialogs, opening); stranger 12-27; design 12-25 (daily screens), 12-28 (the rest; long names, small and wide screens, larger letters; the Menu's ideas put to him); simplify 12-24 (planner), 12-25 (dialogs, assistant, saving), 12-28 (Weight, the styles): all of the app once.
 
 **Never looked at, or not tried**
 - His phone: nothing here was seen or measured on it. Nor the real OpenAI (always a stand-in; Claude was tried for real) and what a web page it reads could talk it into (at worst wrong numbers on his foods).
