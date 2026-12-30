@@ -377,7 +377,8 @@ def together(phone, up, down, data):
         pg, do = dev[i], rnd.random()
         if do < .5:
             f = rnd.choice(foods)
-            on = pg.evaluate("id => { rolloverIfNeeded(); forceAddServing(id); return S.dayDate; }", f)
+            steps = rnd.randrange(1, 9) if rnd.random() < .3 else 0  # what its planner would have loosened by now
+            on = pg.evaluate("([id, n]) => { rolloverIfNeeded(); if (n) S.relaxSteps = {protein: n}; forceAddServing(id); return S.dayDate; }", [f, steps])
             book.setdefault(on, {})[f] = book.get(on, {}).get(f, 0) + 1
         elif do < .6:                                             # each takes off only its own foods: two that take off the same serving are one
             f = rnd.choice(foods[i::3])
@@ -455,6 +456,19 @@ def together(phone, up, down, data):
         pg.evaluate(SETTLE)
     ended = dev[1].evaluate("d => addDays(d, 1)", was)           # the clock of the first can be further on than that: it stays there
     same('but End the day does', [pg.evaluate(day) for pg in dev], [max(ahead, ended), ended, ended])
+
+    a, b = dev[1:]                                               # one ends the day before the other has told it what it loosened
+    a.evaluate("() => { S.relaxSteps = {}; forceAddServing('c1'); }")
+    for pg in (a, b):
+        pg.evaluate(SETTLE)
+    nets[2]['is'] = 'off'
+    b.evaluate("() => { S.relaxSteps = {protein: 2}; saveState(); }")
+    a.evaluate("() => endDayNow()")
+    a.evaluate(SETTLE)
+    nets[2]['is'] = 'on'
+    for pg in (b, a, b):
+        pg.evaluate(SETTLE)
+    same('a day that is over has one score on both', [pg.evaluate("d => [S.dayDate > d, HIST[d].relaxScore]", ended) for pg in (a, b)], [[True, 2]] * 2)
 
 
 def main():

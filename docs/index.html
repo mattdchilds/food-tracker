@@ -1426,6 +1426,7 @@ function asOf(doc, today){
 }
 // Did anybody do something here since that copy? What each device works out by itself at a new day does
 // not count: a PC left on would else end the day of a phone that is still on yesterday's. "End the day" does.
+// The score of a day that was over in that copy already can end nobody's day: it counts, or each keeps its own.
 function changedSince(base, doc){
   if(!base||doc.day.date>base.day?.date&&todayStr()>localDateStr(new Date())) return true;
   const today=[base.day?.date||'',doc.day.date].sort()[1];
@@ -1435,7 +1436,7 @@ function changedSince(base, doc){
     b.days=Object.fromEntries(Object.entries(b.days).filter(([,r])=>r.x||r.s).map(([k,r])=>[k,{x:r.x,s:r.s}]));
     return {...rest, body:b, slate, steps:some(day.servings)||some(day.excluded)?relaxSteps:null,
       goals:goals.map(g=>g.id==='cal'&&body.on?{...g,goal:0}:g),
-      past:Object.fromEntries(Object.entries(hist).filter(([,r])=>dayUsed(r)).map(([k,r])=>[k,ate(r)]))};
+      past:Object.fromEntries(Object.entries(hist).filter(([,r])=>dayUsed(r)).map(([k,r])=>[k,{...ate(r), score:k<base.day?.date&&r.relaxScore||0}]))};
   };
   return !same(did(base),did(doc));
 }
@@ -1452,7 +1453,14 @@ function joinDay(b,m,t,mineLast,hasBase){
   }
   const mx=m.exCals||0, tx=t.exCals||0;
   const day={...join(b,m,t,mineLast), servings, exCals:mx===tx?mx:sum(mx,tx,b?.exCals||0), relaxSteps:pick(b?.relaxSteps,m.relaxSteps,t.relaxSteps,mineLast)};
-  day.completionPct=[t,m].find(x=>same(ate(x),ate(day)))?.completionPct; // none: takeDoc() works it out
+  return day;
+}
+// A day that is over: its score and what goes with it come from one of the two, the one whose plate it is
+function joinPast(b,m,t,mineLast,hasBase){
+  const day=joinDay(b,m,t,mineLast,hasBase), had=[t,m].filter(x=>same(ate(x),ate(day)));
+  const one=had.length<2 ? had[0] : pick(b?.relaxScore,m.relaxScore,t.relaxScore,mineLast)===t.relaxScore ? t : m;
+  day.completionPct=one?.completionPct; // none: takeDoc() works it out
+  if(one){ day.relaxScore=one.relaxScore; day.relaxSteps=one.relaxSteps; }
   return day;
 }
 // Two copies in one, on the later of their two days. base null: they never shared one, and what is here goes first.
@@ -1463,11 +1471,11 @@ function joinDocs(base, mine, theirs, mineLast=!base||(mine.at||0)>(theirs.at||0
   const out=join(rest(b),rest(m),rest(t),mineLast), hist={};
   for(const d in {...t.hist,...m.hist}){
     const x=m.hist[d], y=t.hist[d];
-    hist[d]=!x||!y ? x||y : base ? joinDay(b.hist[d],x,y,mineLast,true)
-      : !dayUsed(x) ? y : !dayUsed(y) ? x : joinDay(undefined,x,y,mineLast,false); // an empty day here, ended early there: what was eaten stays
+    hist[d]=!x||!y ? x||y : base ? joinPast(b.hist[d],x,y,mineLast,true)
+      : !dayUsed(x) ? y : !dayUsed(y) ? x : joinPast(undefined,x,y,mineLast,false); // an empty day here, ended early there: what was eaten stays
   }
   const day=joinDay(b?.day,m.day,t.day,mineLast,!!base);
-  delete day.completionPct; day.nth=slatesIn(hist[today])||undefined;
+  day.nth=slatesIn(hist[today])||undefined;
   day.excluded={...day.excluded}; // it may be the very one of `mine`, which takeDoc() compares with
   tidyDay([...BASE_FOODS.map(f=>({...f,...out.overrides?.[f.id]})),...out.custom,...day.temp], day);
   day.relaxSteps=Object.fromEntries(Object.entries(day.relaxSteps||{}).filter(([id])=>out.goals.some(g=>g.id===id&&g.enabled!==false)));
