@@ -7,7 +7,7 @@ Every go reads most of this. Past ten entries, fold the oldest into **In short**
 
 What waits on your eyes or a decision. Delete an entry once answered.
 
-- **Two foods you use have no fiber, saturated fat or sodium yet, so the day counts them as 0.** The Casa Mamita burrito and the Apple, in the copy of Dec 28 (they show dashes); three foods to buy have the same gap. Tell the assistant "fill in what is missing" and look over its numbers, one minute. Only you can, it runs on your key.
+Nothing now.
 
 ## Projects
 
@@ -46,6 +46,13 @@ Candidate free-time work, one line each.
 ## Done and dead ends
 
 Newest first: date, item, what came of it. Older than these: **In short**, below.
+
+- **2026-12-29, his to-do d47d: could the app learn what each kind of exercise burns? Not from the scale; asked him for the minutes instead.** Nothing in the app changed, so no checks were run.
+  Worked out with the app's own weight model, each of the four burns added as an unknown, 120 calories unsure at the start, 3 sessions a week: after a year 117, after three 113. Weighed daily on a steadier scale with a better food log, three years: 90.
+  So **do not build a learner, nor keep the kind of exercise per day for one**. A made-up man through the real `bodyFilter`, twice the true burn entered for each session: he still loses 0.77 lb a week from week 5 and 0.80 from week 13, of 0.80 asked: the error goes into the burn.
+  What can be known: MET × kg an hour, less resting burn × 1.25 / 24, which the burn holds already. 2024 Compendium, METs: gym 3.5 to 5, gymnastics 3.8, hitting balls 5, tennis 6.8, doubles 4.5 to 6, singles 8. What that is for him stands in the question.
+  Next, once he has said the minutes: what each session comes to, beside what he has set. He types them in Edit activities, or a field for minutes there works it out: only if his answer asks for it.
+  **Lead from Tumble Trainer, true:** its Coach uses `/ask` and `/status` of the server here. Read in its code; a line in `CLAUDE.md` now.
 
 - **2026-12-29, his words to this go: "It would be nice if on tailscale it could be replaced with the same ai as this: Cheaper with subscriptions".** Live, `CACHE_VERSION` v114, the PC's server restarted.
   The assistant is Claude on the PC (`/ask` in `serve.py`, as Lights' `wish.py` does it) whenever the PC answers; OpenAI goes on when it does not, with one grey line. Without a key the chat opens too.
