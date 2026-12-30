@@ -1478,7 +1478,10 @@ function joinDocs(base, mine, theirs, mineLast=!base||(mine.at||0)>(theirs.at||0
   }
   const day=joinDay(b?.day,m.day,t.day,mineLast,!!base);
   day.nth=slatesIn(hist[today])||undefined;
-  day.temp=day.temp.filter(f=>!out.custom.some(c=>c.id===f.id)); // saved for good on one, changed on the other
+  day.temp=day.temp.filter(f=>{ // saved for good on one, changed on the other: one food, with both
+    const i=out.custom.findIndex(c=>c.id===f.id), was=b?.day.temp.find(x=>x.id===f.id); if(i<0) return true;
+    out.custom[i]=m.custom.some(c=>c.id===f.id)?join(was,out.custom[i],f,mineLast):join(was,f,out.custom[i],mineLast);
+  });
   day.excluded={...day.excluded}; // it may be the very one of `mine`, which takeDoc() compares with
   tidyDay([...BASE_FOODS.map(f=>({...f,...out.overrides?.[f.id]})),...out.custom,...day.temp], day);
   day.relaxSteps=Object.fromEntries(Object.entries(day.relaxSteps||{}).filter(([id])=>out.goals.some(g=>g.id===id&&g.enabled!==false)));

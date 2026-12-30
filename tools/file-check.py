@@ -212,7 +212,7 @@ def main():
         g.evaluate("() => { openLibraryModal(); document.getElementById('lbtn-reauth2').click(); }")
         file_is(g, 'permission again, and the other wrote', 'Egg,Lime,Kiwi')
         check('and here too, by permission', here(g), 'Egg,Lime,Kiwi')
-        g.evaluate("async () => { await __until(() => !_libSaveTimer); await __write('{half'); __add('c10', 'Milk'); }")
+        g.evaluate("async () => { await __until(() => !_libSaveTimer); await writeLibraryFile(); await __write('{half'); __add('c10', 'Milk'); }")
         g.wait_for_timeout(1500)
         file_is(g, 'damaged while open: left alone', '{half')
         g.evaluate("newLibFile()")

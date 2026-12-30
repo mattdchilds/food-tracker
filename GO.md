@@ -59,7 +59,9 @@ Newest first: date, item, what came of it. Older than these: **In short**, below
   "Save it to my library", of a food it had added for today: `add_food` made a second one. The list held both, and what was eaten stayed on the one gone tomorrow. Nor could it tell which foods are only for today ("I can't tell for sure").
   Now the prompt marks them, `update_foods` has `permanent`, and `add_food` with the name of a temporary food does the same: that very food moves to the library, eaten servings and all. Saved on one device and changed on the other: once, in the library (`joinDocs`).
   Right already: sums of the day, a dinner that fits, brands looked up, "fill in what is missing" (30 foods, no number touched), corrections, a name it does not know, "add another" adds no second one. What it cannot do it says: a question under For Matthew.
-  Proof: the same six chats before and after, wrong and right; twins of one name and both joins by hand in a hidden browser; `ai-check` and `pc-copy/check.py` save temporary foods for good now. `all-check` 77038: all 17 clean. @@CODEX@@
+  Proof: the same six chats before and after, wrong and right; twins of one name and both joins by hand in a hidden browser; `ai-check` and `pc-copy/check.py` save temporary foods for good now. `all-check` 77038: 16 of 17 clean, `file-check` with one fault, the check's own.
+  It damaged the linked file while a write of the app was still on its way, which a full PC makes long; a write slowed on purpose shows the very same. It waits now.
+  Codex: one find, true: a number changed on the other device meanwhile was lost at that join; both stay now. After that mend, clean: `file-check`, `check.py`, `both-check`, `days-check`, `ai-check` 77046 and 77047, `names-check`; the rest not run again.
   Not covered: his phone, OpenAI for real (same tools, same words), photos.
 
 - **2026-12-30, free time: the whole test is one command now, `python tools/all-check.py`.** Nothing in the app changed.
