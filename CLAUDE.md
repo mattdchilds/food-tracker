@@ -229,7 +229,7 @@ every 15 s. Silent when the PC is away. The PC's file is the backup too, older o
   Field by field the later change; servings and exercise **add up**, so a wrong base counts food twice. Without one the larger number counts, past days too, and an empty day never wins.
 - So a save on its way is kept (`sent`), the server names the last it took of each device (`acks`), and one not answered goes again unchanged under the same `id`: a new `id` would count its food twice.
   No room for the base: the window holds it (`_sync`); read it through `syncKept()`.
-- Copies are compared as seen from the same day (`asOf`). What a device works out by itself (`SETTLED`, frozen calories, scores) is no change (`changedSince`), or an idle PC would end the phone's day.
+- Copies are compared as seen from the same day (`asOf`). What a device works out by itself (`SETTLED`, frozen calories, scores) is no change (`changedSince`), or an idle PC would end the phone's day; only the score of a day over in both is.
   A new field that is worked out and not entered belongs in that list.
 - `takeDoc()` saves the outcome as another window would, and `rolloverIfNeeded()` loads it: dialogs, workers and waiting taps need nothing of their own.
 - **Joining: the phone goes first** (his ask: nothing on it may be lost). One in use (`HIST` over 2 days) puts its own before the copy, a new one adds to it. Any other browser waits for a copy with a `rev` (0: from before sharing,
