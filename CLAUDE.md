@@ -260,7 +260,7 @@ OpenAI Responses API, key and model in localStorage; `prevId` chains turns. Tool
 
 ## Testing
 
-Run what the change touches, the ones with a SEED with two seeds. Some use his foods from the PC copy.
+While you work, run what the change touches. At the end once `python tools/all-check.py`: all of these, two seeds each, three side by side, 4 minutes (`--only press,plan` for some).
 
 | check | time | run it after a change to |
 |---|---|---|
@@ -276,7 +276,7 @@ Run what the change touches, the ones with a SEED with two seeds. Some use his f
 | `python tools/pc-copy/check.py SEED` | 40 s | the server, `libraryData`, `applyLibrary`, the day's fields, the day boundary, sharing: three devices at random, no planner |
 | `python tools/pc-copy/both-check.py SEED` | 45 s | waiting taps, `settleSteps`, what a day holds: two devices on one day, with the planner |
 
-`solver-check` and `body-sim` cut functions out of the HTML by name: a renamed one stops them with "not found". A new button or dialog is in `press-check` by itself.
+`solver-check` and `body-sim` cut functions out of the HTML by name: a renamed one stops them with "not found". A new button or dialog is in `press-check` by itself, a new check goes in `jobs()`.
 
 For anything else: Playwright for Python. Serve `docs/` from a thread (a worker needs a real server and real time), open it with `service_workers='block'`, and wait in `page.evaluate` for
 `!_computing && !_incComputing && !_restrictWorker` (top-level `let`s are visible there). `wait_for_function` uses `eval`, which the page refuses: poll in `page.evaluate`.
