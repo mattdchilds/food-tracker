@@ -314,6 +314,54 @@ def open_meanwhile(phone):
         pg.evaluate(SETTLE)
 
 
+def brought_back(phone, post, kept):
+    """An older copy of the PC's (data/days/) through Import: foods and goals as they were then, on every device, and no day or weigh-in lost.
+    Those Import leaves alone, so a lost weigh-in or a wrong past day is mended as one more device would: GET /copy, POST it on its rev."""
+    p, q = phone(), phone()
+    for pg in (p, q):
+        pg.on('dialog', lambda d: d.accept())
+        pg.evaluate('() => setPcCopy(true)')
+    for pg in (p, q, p, q):
+        pg.evaluate(SETTLE)
+    p.evaluate(SEND)
+    q.evaluate(SETTLE)
+    with open(kept, 'rb') as f:
+        old = f.read()
+    was, lists = json.loads(old), ('goals', 'overrides', 'custom', 'exercisePresets', 'categories')
+    q.evaluate("""() => { S.custom = S.custom.filter(f => f.id !== 'c12'); S.custom.push({id: 'later', name: 'Later', cal: 100, extras: {}}); S.categories.push({id: 'cat_x', name: 'Later'});
+      patchFood('c1', f => ({...f, cal: 9})); patchFood(BASE_FOODS[0].id, f => ({...f, name: 'Wrong'})); S.goals.find(g => g.type === 'min').rate = 9;
+      logWeight(addDays(todayStr(), -2), 175); forceAddServing('c1'); }""")
+    for pg in (q, p):
+        pg.evaluate(SETTLE)
+    before = p.evaluate(ALL)
+    p.evaluate('() => openLibraryModal()')
+    with p.expect_file_chooser() as f:
+        p.click('#lbtn-import')
+    f.value.set_files({'name': 'food-library-2026-01-01.json', 'mimeType': 'application/json', 'buffer': old})
+    for _ in range(50):
+        if p.evaluate("() => !S.custom.some(f => f.id === 'later')"):
+            break
+        p.wait_for_timeout(100)
+    p.evaluate('() => closeModal()')
+    for pg in (p, q, p, q):
+        pg.evaluate(SETTLE)
+    got = [pg.evaluate(ALL) for pg in (p, q)]
+    same('an older copy brought back with Import: its foods and goals, on both', [[g[k] for k in lists] for g in got], [[was[k] for k in lists]] * 2)
+    same('  today, the past days and the weigh-ins stay as they were', [[g[k] for k in ('day', 'hist', 'body')] for g in got], [[before[k] for k in ('day', 'hist', 'body')]] * 2)
+
+    now = json.loads(post(None, 'GET')[1])
+    lib, day = now['lib'], sorted(now['lib']['hist'])[-3]
+    lib['body']['weights'] = [w for w in lib['body']['weights'] if w['d'] != day] + [{'d': day, 'lb': 174}]
+    lib['hist'][day]['servings'] = {'c3': 1}
+    del lib['hist'][day]['completionPct'], lib['body']['days'][day]['r']
+    code = post(json.dumps({'rev': now['rev'], 'by': 'repair', 'id': 'repair', 'lib': lib}).encode())[0]
+    for pg in (p, q, p, q):
+        pg.evaluate(SETTLE)
+    see = """d => [S.body.weights.find(w => w.d === d)?.lb, HIST[d].servings, HIST[d].completionPct > 0, S.body.days[d].r]"""
+    same('a weigh-in and a past day put right in the copy on the PC: both devices take them', [code] + [pg.evaluate(see, day) for pg in (p, q)], [200] + [[174, {'c3': 1}, True, 160]] * 2)
+    same('  and hold the same', p.evaluate(ALL), q.evaluate(ALL))
+
+
 def forms_meanwhile(phone):
     """A form open and half filled in on one device while the other changes something else in the same thing: both changes stay."""
     p, q = phone(), phone()
@@ -776,6 +824,7 @@ def main():
         put_away(phone)
         open_meanwhile(phone)
         forms_meanwhile(phone)
+        brought_back(phone, post, kept)
 
         with open(kept, encoding='utf-8') as f:
             was = {k: v for k, v in json.load(f).items() if k not in ('rev', 'acks', 'day', 'at')}

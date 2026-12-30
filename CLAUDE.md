@@ -225,6 +225,7 @@ Every browser of his holds the same foods, goals, weigh-ins, past days and day, 
 `lk('pcCopy')`: `true` joined, `'off'` switched off in Library and backup, else it joins (`joinIn`), only at the Pages address, so a test on another one never does.
 `shareDoc()` (`libraryData()` plus the day) goes to `tools/pc-copy/serve.py` through `tailscale serve` on https port 8445: 1 s after a change, on leaving or returning, at launch; in view it looks
 every 15 s. Silent when the PC is away. The PC's file is the backup too, older ones in `tools/pc-copy/data/days/` (gitignored).
+  Import of one brings its foods and goals back on every device, nothing else; a weigh-in or a past day goes back in as `brought_back` in `check.py` does it.
 
 - The server takes a save only on top of the newest `rev`; else the app gets the other copy and `joinDocs(base, mine, theirs)` joins them, `base` being the last common copy (`lk('sync')`).
   Field by field the later change; servings and exercise **add up**, so a wrong base counts food twice. Without one the larger number counts, past days too, and an empty day never wins.
@@ -237,7 +238,7 @@ every 15 s. Silent when the PC is away. The PC's file is the backup too, older o
   the phone's goes over it), then takes it whole; what it had goes to `data/aside/` first. Ticked by hand, it asks first. While shared, a linked file is only written.
 - `pcSilent()`: two days without the PC (never reached: from the first try, `pcTried`), or Chrome in the way, is a dot on the menu button and words in the menu, where nothing moves the cards.
 - **The server** answers only the Pages origin and, over Tailscale, only the user's own login: keep both checks. No request may wait for `tailscale status` (30 s on a full PC): `data/tailnet.json` keeps its answer (`Owner`).
-  A damaged copy is answered with the newest older one that reads (`Store.newest`). Opened in a browser it shows words, no data. New code comes with a restart. `tools/pc-copy/setup.cmd`, the one-time switch-on, he runs himself.
+  A damaged copy is answered with the newest older one that reads (`Store.newest`). New code comes with a restart. `tools/pc-copy/setup.cmd`, the one-time switch-on, he runs himself.
 - **No new copy for days?** `data/asked.json` says when a phone or a PC last asked and what came of it (what is not Android counts as PC); no line of the phone's: it never got here.
   Chrome asks before the app may reach the PC, and once refused it fails like a PC that is off: `pcBlocked` and `setPcCopy()` look the permission up, and the line in Library and backup says so.
 
