@@ -271,7 +271,7 @@ Run what the change touches, the ones with a SEED with two seeds. Some use his f
 | `python tools/ai-check.py SEED` | 20 s | the assistant, against a stand-in as strict as OpenAI's server; an odd seed has Claude on the PC too |
 | `python tools/open-check.py` | 40 s | `docs/sw.js`: opens the app without network, on a slow or broken one, and over updates. The other checks shut the service worker out |
 | `python tools/file-check.py` | 15 s | Export, Import, the linked file: the real download and file chooser, a second window or browser saving meanwhile |
-| `python tools/pc-copy/check.py SEED` | 20 s | the server, `libraryData`, `applyLibrary`, the day's fields, the day boundary, sharing: three devices at random, without the planner |
+| `python tools/pc-copy/check.py SEED` | 40 s | the server, `libraryData`, `applyLibrary`, the day's fields, the day boundary, sharing: three devices at random, no planner |
 | `python tools/pc-copy/both-check.py SEED` | 45 s | waiting taps, `settleSteps`, what a day holds: two devices on one day, with the planner |
 
 `solver-check` and `body-sim` cut functions out of the HTML by name: a renamed one stops them with "not found". A new button or dialog is in `press-check` by itself.

@@ -471,6 +471,104 @@ def together(phone, up, down, data):
     same('a day that is over has one score on both', [pg.evaluate("d => [S.dayDate > d, HIST[d].relaxScore]", ended) for pg in (a, b)], [[True, 2]] * 2)
 
 
+def own_things(phone, up, down, data):
+    """Three devices at once, each with goals, groups, activities, foods and past days of its own that no other touches: so all of it must be there at the end as it was last left."""
+    seed = int(sys.argv[1]) if len(sys.argv) > 1 else 1
+    rnd = random.Random(seed * 7 + 3)
+    for folder in (data, os.path.join(data, 'days')):
+        for n in os.listdir(folder) if os.path.isdir(folder) else ():
+            if n.endswith('.json'):
+                os.remove(os.path.join(folder, n))
+    nets = [{'is': 'on'} for _ in range(3)]
+    dev = [phone(n) for n in nets]
+    for pg in dev:
+        pg.on('dialog', lambda q: q.accept())
+    dev[0].evaluate(FILL)
+    for pg in dev:
+        pg.evaluate('() => setPcCopy(true)')
+        pg.evaluate("""() => { window.put = (list, o) => { const at = S[list].findIndex(x => x.id === o.id); if (at < 0) S[list].push(o); else S[list][at] = {...S[list][at], ...o}; };
+          window.drop = (list, id) => { S[list] = S[list].filter(x => x.id !== id); }; }""")
+    base = dev[0].evaluate("() => BASE_FOODS.map(f => f.id)")
+    lists = {k: {} for k in ('goals', 'categories', 'exercisePresets', 'custom')}
+    over, skips, body, eaten, days = {}, {}, {}, {}, 0
+    made = {'goals': "{id: 'g%s', name: 'Goal %s', type: 'max', unit: 'mg', threshold: %d, per: '', default: 0, builtin: false}", 'categories': "{id: 'k%s', name: 'Group %s %d', collapsed: false}",
+            'exercisePresets': "{id: 'e%s', name: 'Sport %s', cal: %d}", 'custom': "{id: 'f%s', name: 'Own %s', cal: %d, extras: {}}"}
+    for turn in range(int(sys.argv[2]) if len(sys.argv) > 2 else 120):
+        i = rnd.randrange(3)
+        pg, do, one = dev[i], rnd.random(), '%d%d' % (i, rnd.randrange(3))
+
+        def on(js):
+            return pg.evaluate("() => { rolloverIfNeeded(); const got = (() => { %s })(); dayChanged(); return got; }" % js)
+        if do < .4:
+            kind = rnd.choice(list(lists))
+            book, now = lists[kind], lists[kind].get(one)
+            if now and rnd.random() < .3:
+                on("drop('%s', '%s');" % (kind, now['id']))
+                del book[one]
+            else:
+                book[one] = on("const o = %s; put('%s', o); return o;" % (made[kind] % (one, one, turn + 1), kind))
+        elif do < .5:
+            f = base[i + 3 * rnd.randrange(3)]
+            over[f] = None if over.get(f) and rnd.random() < .4 else turn + 100
+            on("delete S.overrides['%s'];" % f if over[f] is None else "patchFood('%s', o => ({...o, cal: %d}));" % (f, turn + 100))
+        elif do < .6:
+            d = pg.evaluate("n => { rolloverIfNeeded(); return addDays(todayStr(), -n); }", 8 + i + 3 * rnd.randrange(3))
+            # the days move on: a date is the device's that skipped it first
+            if skips.get(d, (i,))[0] == i:
+                skips[d] = (i, on("toggleSkipDay('%s'); return !!HIST['%s'].skip;" % (d, d)))
+        elif do < .66:
+            k = ['rate', 'floor', 'snack'][i]
+            body[k] = [.5 + turn / 1000, 1000 + turn, 100 + turn][i]
+            on("S.body.%s = %s; saveBody();" % (k, body[k]))
+        elif do < .74:
+            f = 't%s-%d' % (one, turn)
+            d = on("S.temp.push({id: '%s', name: 'Temp %s', cal: 90, maxServings: 2, category: '', extras: {}}); forceAddServing('%s'); return S.dayDate;" % (f, f, f))
+            eaten.setdefault(d, {})[f] = 1
+        elif do < .78:
+            f, d = pg.evaluate("i => { rolloverIfNeeded(); return [S.temp.find(f => f.id.startsWith('t' + i))?.id, S.dayDate]; }", i)
+            if f:
+                on("deleteTempFood('%s');" % f)
+                eaten[d].pop(f)
+        elif do < .84:
+            f = 'c%d' % (1 + i)
+            d = on("forceAddServing('%s'); return S.dayDate;" % f)
+            eaten.setdefault(d, {})[f] = eaten.get(d, {}).get(f, 0) + 1
+        elif do < .86 and days < 4:
+            days += 1
+            if rnd.random() < .5:
+                pg.evaluate("() => endDayNow()")
+            else:
+                for other in dev:
+                    other.evaluate("n => { daysOn(n); }", days)
+        elif do < .94:
+            nets[i]['is'] = rnd.choice(['on', 'on', 'off', 'deaf', 'late'])
+        else:
+            for other in dev:
+                other.evaluate("() => { _pcFailed = 0; sendPcCopy(); }")
+        if rnd.random() < .3:
+            pg.evaluate(SETTLE)
+    for n in nets:
+        n['is'] = 'on'
+    for _ in range(3):
+        for pg in dev:
+            pg.evaluate(SETTLE)
+    end = [pg.evaluate(ALL) for pg in dev]
+    for k in end[0]:
+        same('own things, seed %d: the same on all: %s' % (seed, k), [e.get(k) for e in end[1:]], [end[0][k]] * 2)
+    e = end[0]
+    for kind, book in lists.items():
+        ids = {'goals': 'g', 'categories': 'k', 'exercisePresets': 'e', 'custom': 'f'}[kind]
+        got = {o['id'][1:]: o for o in e[kind] if o['id'][0] == ids and o['id'][1:].isdigit()}
+        same('  each has its own: ' + kind, got, book)
+    same('  and foods that came with the app', {f: (e['overrides'].get(f) or {}).get('cal') for f in over}, over)
+    same('  settings of Weight', {k: e['body'][k] for k in body}, body)
+    same('  days skipped', {d: [bool(e['hist'].get(d, {}).get('skip')), bool(e['body']['days'].get(d, {}).get('s'))] for d in skips}, {d: [v[1]] * 2 for d, v in skips.items()})
+    ate = {d: r for d, r in list(e['hist'].items()) + [(e['day']['date'], e['day'])]}
+    same('  temporary foods, eaten and there', {d: {f: (ate[d]['servings'].get(f), f[0] != 't' or any(t['id'] == f for t in ate[d]['temp'])) for f in b} for d, b in eaten.items() if d in ate},
+         {d: {f: (n, True) for f, n in b.items()} for d, b in eaten.items()})
+    same('  and none that was deleted', [f for d, r in ate.items() for f in r['servings'] if f[0] == 't' and f not in eaten.get(d, {})], [])
+
+
 def main():
     sys.stdout.reconfigure(encoding='utf-8')
     from playwright.sync_api import sync_playwright
@@ -690,7 +788,7 @@ def main():
         arrives('switched on before there was sharing, the copy from then too: the phone goes on, and over it', e)
         with open(os.path.join(data, 'asked.json'), encoding='utf-8') as f:
             same('the PC notes who asked and what came of it', {'PC: GET, answered', 'PC: POST, saved'} <= set(json.load(f)))
-        for part in (by_itself, together):
+        for part in (by_itself, together, own_things):
             for c in browser.contexts:                               # one still open looks again a second later, and puts its old plate where these begin anew
                 c.close()
             part(phone, up, down, data)
