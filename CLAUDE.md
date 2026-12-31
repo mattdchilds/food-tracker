@@ -45,13 +45,14 @@ without it, because `onlyNumbers()` in `applyLibrary` makes them numbers when a 
 | `count_min` | at least N foods from `targetCategory` |
 | `variety_min` / `variety_max` | weekly food-family diversity, from per-food `vtags` |
 
-`enabled === false` means off, `undefined` means on. `effGoals()` drops what is off, and so takes it out of the workers, the estimate and `precompHash()`.
+`enabled === false` means off, `undefined` means on. `goalsPlanned()` drops what is off, and a floor (`min`, `avg_min`) that over half of the foods have no number for: that one is
+counted and shown ("not planned yet") but neither planned nor loosened. `effGoals()`, the workers, `allGoalsMet` and the past days go by it; `goalsOn()` is only for what is shown.
 
 **Health and Sugar Equivalent are a pair.** `sugar` is a `max` goal (35 points a day): the grams of sugar a sweetener stands in for, times a badness
 weight (`SUGAR_RUBRIC`, which the assistant gets too). `health` is the catch-all for what no other goal measures, scored as if the other enabled goals' metrics
 didn't exist; `aiHealthNote()` builds that ignore-list. His library has Fiber, Saturated Fat and Sodium as goals (`fiber`, `satfat`, `sodium`),
 so health there means processing, whole-food content and micronutrients. Add a goal like that, and the foods need new health scores: stored ones stay.
-Snacks built from protein isolates and added fibre anchor with candy (0.15–0.20): agreed with the user.
+Snacks of protein isolate and added fibre anchor with candy (0.15–0.20): agreed with him.
 
 **A min/max goal can follow the day** (`per`, `rate`): `'weight'` is `rate` per kg of body weight (protein, 1.5), `'cal'` is `rate` per 1,000 calories of
 the day's target **plus logged exercise** (fiber 14, saturated fat 11), `''` is one number (sodium 2,300). `baseThr(g)` is today's number; `g.threshold` is only
@@ -166,7 +167,7 @@ Nothing on the screen says so. Tab in a dialog makes `#app` `inert` (never the o
 
 **To buy** is a second kind of put away: `f.archived` is `'shop'` (`toBuy(f)`), `true` for archived, so whatever hides an archived food hides it too. He marks a food when he
 has just eaten the last of it, so what was eaten stays: `allFoods()` still gives it, `archiveFood` marks it skipped for the day. Archive does take a food off
-today's plate. `tidyDay()` holds the same two rules for a library that comes in (shared, file, Import). It stays in its group: `foodsIn()` counts it. `openToBuy` keeps a bought food's row until it closes.
+today's plate, with Undo (`unarchive`, `backToday`; the assistant's too). `tidyDay()` holds the same two rules for a library that comes in (shared, file, Import). It stays in its group: `foodsIn()` counts it. `openToBuy` keeps a bought food's row until it closes.
 
 **Temporary foods** (`isTemp(f)`) carry `tempTag(f)` wherever their name shows, and a 🗑 on the card, bright on a dimmed one too. `deleteTempFood()` asks nothing and leaves an 8 s Undo (`showUndo`).
 
@@ -271,7 +272,7 @@ While you work, run what the change touches. At the end once `python tools/all-c
 | `node tools/body-sim.js` | 7 s | the weight estimate: made-up dieters |
 | `node tools/solver-check.js` | 9 s; 30 on a full PC | the worker, a goal type, a step rule, the rough estimate: 1,500 made-up days, half with odd numbers, against every possible plate |
 | `python tools/press-check.py SEED` | 1 min | a screen, a form or saving: Save in every form untouched, then presses at random. With `--wide` too (an odd seed starts in the table) |
-| `python tools/plan-check.py SEED` | 35 s | tapping, loosening, `settleSteps`, `goalInfo`, the food page, the week's lines, the worker: eats days by the cards, some with parked or self-made goals, and holds the page to its word |
+| `python tools/plan-check.py SEED` | 35 s | tapping, loosening, `settleSteps`, `goalInfo`, the food page, the week's lines, the worker: eats days by the cards, some with parked, self-made or half-filled goals, and holds the page to its word |
 | `python tools/days-check.py SEED` | 40 s | the day boundary, `HIST`, the week, `syncBodyDays`, `applyAutoGoal`, the backup: lives through months, without the planner |
 | `python tools/ai-check.py SEED` | 20 s | the assistant, against a stand-in as strict as OpenAI's server; an odd seed has Claude on the PC too |
 | `python tools/open-check.py` | 40 s | `docs/sw.js`: opens the app without network, on a slow or broken one, and over updates. The other checks shut the service worker out |

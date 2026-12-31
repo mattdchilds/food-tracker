@@ -7,7 +7,8 @@ taps what fits ends the day with every goal met. Before each tap the food's page
 the goals it loosens have to be what comes of it, and no goal's words may go against its own numbers. The first tap often comes before the planner has answered. In between a food is taken off or skipped, exercise typed. Each day has a calorie
 target, goals and food values of its own, made up around his library (the PC copy, when it is there); a third have the variety and cost
 goals on, over a made-up week, and there the lines under the week have to say what the goals do; a third have goals he would add himself, typed into the
-dialog, of every kind and size. Real taps on the real page: solver-check looks at
+dialog, of every kind and size, some with numbers for a few foods only: those wait, unloosened, until half of the foods have one. Now and then a food
+is archived in its Edit and brought back with Undo. Real taps on the real page: solver-check looks at
 the planner by itself. Two seeds at a time, each a process of its own.
 """
 import argparse
@@ -87,6 +88,25 @@ window.__clash = () => {                                // the words of a goal a
   return goalsOn().map(g => [g, goalInfo(g, st)]).filter(([g, i]) => i.now !== '–' && (g.type === 'range' ? / to go|over/.test(i.say) && /^0 /.test(i.say)
     : i.cap ? (i.tone === 'bad') !== (n(i.now) > n(i.aim)) : (i.tone === 'ok') !== (n(i.now) >= n(i.aim)))).map(([g, i]) => `${g.name} ${i.now} / ${i.aim}: ${i.say}`);
 };
+window.__waits = () => {                                // a floor most foods have no number for: not planned, not loosened, and the day says how many are missing
+  renderDay(computeStats());                            // drawn only while it is open
+  const all = allFoods(), rows = [...document.querySelectorAll('#day-goals .a-line')], out = [];
+  for (const g of S.goals) {
+    if (g.enabled === false || !['min', 'avg_min'].includes(g.type) || g.default) continue;
+    const none = all.filter(f => f.extras?.[g.id] === undefined).length, waits = none > all.length / 2;
+    const row = rows.find(l => l.firstChild.textContent.startsWith(g.name + ' ')), say = row?.querySelector('button')?.textContent || '';
+    if (say !== (waits ? `Fill in ${none} foods` : '') || dayQuestion().goals.some(x => x.id === g.id) === waits || waits && S.relaxSteps[g.id]) out.push(`${g.name}, ${none} of ${all.length} without: "${say}", ${S.relaxSteps[g.id] || 0} steps`);
+  }
+  return out;
+};
+window.__putBack = id => {                              // Archive in Edit food, then Undo
+  const now = () => JSON.stringify([Object.entries(S.servings).sort(), Object.keys(S.excluded).sort(), S.custom.find(f => f.id === id), S.overrides[id]]), was = now();
+  openEditModal(id);
+  document.getElementById('btn-archfood').click();
+  const gone = !servingsOf(id) && !!getFoodById(id).archived, bar = document.getElementById('undo');
+  bar?.querySelector('button').click();
+  return gone && bar && now() === was ? '' : `${gone ? '' : 'still there; '}${was} / ${now()}`.slice(0, 400);
+};
 window.__week = () => {                                 // the lines under the week, red or amber just when that goal is missed as it stands today
   if (S.skipDay) return [];
   const box = document.createElement('div'); box.innerHTML = weekHtml(computeStats());
@@ -152,6 +172,8 @@ def main():
                 fault('never settles')
             for c in pg.evaluate('__clash()'):
                 fault('a goal’s words do not go with its numbers', c)
+            for c in pg.evaluate('__waits()'):
+                fault('a goal that waits for numbers, or should not', c)
             for c in pg.evaluate('__week()'):
                 fault('a line under the week does not go with its goal', c)
             return pg.evaluate('__look()')
@@ -208,6 +230,10 @@ def main():
                     day['own'].append({'name': 'Own %d' % n, 'unit': rng.choice(['', 'mg', 'g']), 'type': kind, 'v': v, 'per': per,
                                        'group': rng.choice(pg.evaluate('S.categories.map(c => c.id)')) if kind == 'count_min' else '',
                                        'foods': {} if kind == 'count_min' else {i: rng.choice([0, 1, 1, 1]) * float('%.2g' % (size / 5 * rng.uniform(.2, 2))) for i in ids}})
+                    if kind in ('min', 'avg_min') and rng.random() < .6:
+                        few, own = rng.random(), day['own'][-1]
+                        own['foods'] = {i: v for i, v in own['foods'].items() if rng.random() < few}
+                        did['goals with gaps'] += 1
                 did['own goals'] += len(day['own'])
             for c in pg.evaluate('([l, d]) => __day(l, d)', [lib, day]):
                 fault('a step is far more than a tenth of its goal', c)
@@ -250,6 +276,14 @@ def main():
                     now = rest()
                     if now['score'] > was['score'] and not any(c['id'] == i and (c['over'] or c['skip']) for c in was['cards']):   # those no plan can put back
                         fault('a food taken off, and the score went up', '%d to %d' % (was['score'], now['score']))
+                elif not tame and r < .08 and was['plate']:
+                    i = rng.choice(was['plate'])
+                    trail.append('archived and back: ' + i)
+                    said = pg.evaluate('id => __putBack(id)', i)
+                    did['archived and back'] += 1
+                    if said:
+                        fault('Undo of Archive leaves another day', said)
+                    now = rest()
                 elif not tame and r < .12:
                     if rng.random() < .5 and fit:
                         c = rng.choice(fit)

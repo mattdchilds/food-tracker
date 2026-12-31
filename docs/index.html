@@ -1841,8 +1841,7 @@ function computeStats(goals=S.goals){
 
 function allGoalsMet(sums, avgs){
   let vs=null; // varietyStats memo — only computed when a variety goal is on
-  for(const g of S.goals){
-    if(g.enabled===false) continue;
+  for(const g of goalsPlanned()){
     if(isVarietyGoal(g)){
       if(!vs) vs=varietyStats();
       if(g.type==='variety_min'){
@@ -1948,7 +1947,7 @@ function plateOf(day){
 // and dropping it from the window would erase its spend from the budget.
 function completionPctFor(day){
   const steps = day.relaxSteps || {};
-  const goals = S.goals.filter(g=>g.enabled!==false && !g.weekly && !isVarietyGoal(g));
+  const goals = goalsPlanned().filter(g=>!g.weekly && !isVarietyGoal(g));
   if(!goals.length) return 0;
   const {sums, avgs, rawCal} = addUp(plateOf(day), goals);
   const netCal = rawCal - (day.exCals||0);
@@ -2714,7 +2713,7 @@ function ensurePushCosts(feas){
 }
 // The goals as the worker's push mode wants them: unrelaxed, with the size of their steps
 function goalsWithRungs(){
-  return S.goals.filter(g=>g.enabled!==false).map(g=>({...g, base:g.type==='range'?g.range:baseThr(g), step:relaxStep(g)}));
+  return goalsPlanned().map(g=>({...g, base:g.type==='range'?g.range:baseThr(g), step:relaxStep(g)}));
 }
 function pushQuestion(ids, goals){ return {mode:'push', ids, ...dayQuestion(goals)}; }
 function fillPush(el){
@@ -2905,12 +2904,13 @@ function renderTop(st){
 }
 
 function renderDay(st){
-  const gs=goalsOn(), cal=goalInfo(gs.find(g=>g.type==='range'),st);
+  const gs=goalsOn(), cal=goalInfo(gs.find(g=>g.type==='range'),st), planned=goalsPlanned();
   const win=r=>`${num(cal.t-r)} to ${num(cal.t+r)}`;
   const line=(i,now,was)=>`<div class="a-line${i.g===cal.g&&!i.steps?' top':''}"><span>${esc(i.g.name)}${i.steps?' 🔓':''} <span class="mut">${now}${i.g.unit?' '+esc(i.g.unit):''}${i.steps?`, was ${was}`:''}${
     i.g.weekly?` (${fmtBig(i.g.threshold,i.g)} a week)`:''}</span></span><b class="c-${i.tone}">${i.say}</b></div>`;
   document.getElementById('day-goals').innerHTML=S.skipDay?'':line(cal,win(effRange(cal.g)),win(cal.g.range))
-    +gs.filter(g=>g!==cal.g).map(g=>goalInfo(g,st)).map(i=>line(i,i.now+(isAvg(i.g)?'':` of ${i.aim}`),fmtBig(baseThr(i.g),i.g))).join('');
+    +gs.filter(g=>g!==cal.g).map(g=>goalInfo(g,st)).map(i=>planned.includes(i.g)?line(i,i.now+(isAvg(i.g)?'':` of ${i.aim}`),fmtBig(baseThr(i.g),i.g))
+      :`<div class="a-line" style="align-items:center"><span>${esc(i.g.name)} <span class="mut">not planned yet</span></span><button type="button" class="btn btn-sm" style="background:var(--raise)" data-act="fill" data-id="${esc(i.g.id)}">Fill in ${gapsOf(i.g)} foods</button></div>`).join('');
 
   const d=addDays(todayStr(),-1), x=S.body.days[d]?.x||0, sl=document.getElementById('btn-sleep');
   sl.classList.toggle('on',!!x);
@@ -3108,8 +3108,12 @@ function effRange(g){ return applySteps(g,stepsOf(g)).range; } // the window wid
 // precompHash in one place. 'cal' can never be disabled: the
 // solver enumerates plans inside the calorie window.
 function goalsWithSteps(steps){
-  return S.goals.filter(g=>g.enabled!==false).map(g=>applySteps(g, steps[g.id]||0));
+  return goalsPlanned().map(g=>applySteps(g, steps[g.id]||0));
 }
+// A floor that most foods have no number for yet (a goal just added): every one of them counts as nothing, so no
+// day could reach it. It is counted and shown, and planned for once half of the foods have a number.
+function gapsOf(g, foods=allFoods()){ return (g.type==='min'||g.type==='avg_min')&&!g.default ? foods.filter(f=>isGap(f,g)).length : 0; }
+function goalsPlanned(){ const foods=allFoods(); return S.goals.filter(g=>g.enabled!==false&&gapsOf(g,foods)*2<=foods.length); }
 function effGoals(){ return goalsWithSteps(S.relaxSteps||{}); }
 
 // The day's score is simply the steps held RIGHT NOW: try a food, back it out,
@@ -3501,6 +3505,16 @@ function restoreFood(id){
   delete S.excluded[id];
   saveState();
 }
+// Undo of an archive: f as it was before, which may have been to buy
+function unarchive(f){
+  if(toBuy(f)) patchFood(f.id,o=>({...o,archived:'shop'})); else restoreFood(f.id);
+}
+// What today had of a food that was put away: n servings, or skipped. It may have been deleted elsewhere meanwhile
+function backToday(id, n, skip){
+  if(!getFoodById(id)) return;
+  if(n&&!servingsOf(id)) S.servings[id]=n;
+  if(skip) S.excluded[id]=true;
+}
 
 // ── To buy ────────────────────────────────────
 function setToBuy(ids, on){
@@ -3695,6 +3709,7 @@ function openGoalEditModal(id){
       if(isNew){ updated.id='cg_'+Date.now(); updated.builtin=false; }
       if(at()<0) S.goals.push(updated); else S.goals[at()]=updated;
       back();
+      document.querySelector(`#mbox [data-edit-g="${CSS.escape(updated.id)}"]`)?.scrollIntoView({block:'center'});
     });
   document.getElementById('btn-goal-back').addEventListener('click',openSettings);
   document.getElementById('btn-del-goal')?.addEventListener('click',()=>{
@@ -3857,7 +3872,14 @@ function openEditModal(id){
     saveState(); closeModal(); render();
   });
   document.getElementById('btn-archfood')?.addEventListener('click',()=>{
+    const was=getFoodById(id), n=servingsOf(id), skip=isExcluded(id), day=S.dayDate;
+    if(!was) return;
     archiveFood(id); closeModal(); render();
+    showUndo(`Archived: ${was.name}`,()=>{
+      unarchive(was);
+      if(S.dayDate===day) backToday(id,n,skip);
+      dayChanged();
+    });
   });
 }
 
@@ -3902,7 +3924,7 @@ function openLibraryModal(){
     await reauthLibFile(_lapsedHandle);
     openLibraryModal();
   });
-  document.getElementById('lbtn-export')?.addEventListener('click',exportLibraryJSON);
+  document.getElementById('lbtn-export')?.addEventListener('click',ev=>{ exportLibraryJSON(); ev.target.textContent='✓ In Downloads'; });
   document.getElementById('lbtn-import')?.addEventListener('click',importLibraryJSON);
   document.getElementById('pc-copy').addEventListener('change',async ev=>{
     const box=ev.target, note=document.getElementById('pc-copy-note');
@@ -4177,7 +4199,7 @@ function aiFindFood(name){
 }
 
 function aiSystemPrompt(){
-  const vOn=aiVarietyOn();
+  const vOn=aiVarietyOn(), planned=goalsPlanned();
   const goalLines=S.goals.filter(g=>g.enabled!==false).map(g=>{
     if(g.type==='range') return `- ${g.name} (id "${g.id}"): target ${g.goal} ± ${effRange(g)}${g.unit?' '+g.unit:''} (as set: ${goalSay(g)})`;
     if(isVarietyGoal(g)){
@@ -4189,7 +4211,7 @@ function aiSystemPrompt(){
     const dir=isCap(g)?'at most':'at least';
     const kind=isAvg(g)?'calorie-weighted average ':'';
     const cnt=g.type==='count_min'?' (count of qualifying foods eaten)':'';
-    return `- ${g.name} (id "${g.id}"): ${kind}${dir} ${effThr(g)}${g.unit?' '+g.unit:''}${cnt} (as set: ${goalSay(g)})`;
+    return `- ${g.name} (id "${g.id}"): ${kind}${dir} ${effThr(g)}${g.unit?' '+g.unit:''}${cnt} (as set: ${goalSay(g)})${planned.includes(g)?'':'; not planned for until half of the foods have a number for it'}`;
   }).join('\n');
 
   const foods=aiFoods();
@@ -4452,11 +4474,9 @@ function aiPutAway(args){
   const undo=()=>{
     const today=S.dayDate===day;
     for(const {f,n,skip,kept} of gone){
-      if(!del){ if(toBuy(f)) patchFood(f.id,o=>({...o,archived:'shop'})); else restoreFood(f.id); }
+      if(!del) unarchive(f);
       else if(!getFoodById(f.id)){ if(!isTemp(f)) S.custom.push(kept); else if(today) S.temp.push(kept); }
-      if(!today||!getFoodById(f.id)) continue;
-      if(n&&!servingsOf(f.id)) S.servings[f.id]=n;
-      if(skip) S.excluded[f.id]=true;
+      if(today) backToday(f.id,n,skip);
     }
   };
   return aiDayDone({[del?'deleted':'archived']:gone.map(x=>x.name),eatenToday:gone.filter(x=>x.n).map(x=>({food:x.name,servings:x.n})),...(gone.length&&{undo}),...more()});
@@ -4714,6 +4734,7 @@ const ACT={
   add:tapFood, less:removeServing, skip:toggleExclude, edit:openEditModal, del:deleteTempFood, sheet:openFoodSheet,
   buy:needToBuy, bought:id=>setToBuy([id],false), tobuy:openToBuy,
   fold:toggleCategory, sort:sortBy, view:switchView, day:()=>{ _dayOpen=!_dayOpen; render(); if(_dayOpen) scrollTo(0,0); },
+  fill:id=>{ openAIModal(); const inp=document.getElementById('chat-inp'), g=S.goals.find(x=>x.id===id); if(inp&&g&&!inp.value) inp.value=`Fill in ${g.name} for every food that has no number`; },
   presets:showPresetPicker, sleep:toggleSleepSnack, skipdays:openSkipDays, variety:openVarietyModal,
   plan:()=>{ S.trackingMode=false; saveState(); render(); },
   track:()=>{ if(S.skipDay) toggleSkipDay(todayStr()); },
