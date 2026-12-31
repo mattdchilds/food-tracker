@@ -3111,9 +3111,11 @@ function goalsWithSteps(steps){
   return goalsPlanned().map(g=>applySteps(g, steps[g.id]||0));
 }
 // A floor that most foods have no number for yet (a goal just added): every one of them counts as nothing, so no
-// day could reach it. It is counted and shown, and planned for once half of the foods have a number.
-function gapsOf(g, foods=allFoods()){ return (g.type==='min'||g.type==='avg_min')&&!g.default ? foods.filter(f=>isGap(f,g)).length : 0; }
-function goalsPlanned(){ const foods=allFoods(); return S.goals.filter(g=>g.enabled!==false&&gapsOf(g,foods)*2<=foods.length); }
+// day could reach it. It is counted and shown, and planned for once half of the foods have a number. Judged by the
+// library alone, not by today's temporary foods or what is to buy: the day has to have the same goals once it is over.
+function libFoods(){ return allFoods().filter(f=>!f.archived&&!isTemp(f)); }
+function gapsOf(g, foods=libFoods()){ return (g.type==='min'||g.type==='avg_min')&&!g.default ? foods.filter(f=>isGap(f,g)).length : 0; }
+function goalsPlanned(){ const foods=libFoods(); return S.goals.filter(g=>g.enabled!==false&&gapsOf(g,foods)*2<=foods.length); }
 function effGoals(){ return goalsWithSteps(S.relaxSteps||{}); }
 
 // The day's score is simply the steps held RIGHT NOW: try a food, back it out,

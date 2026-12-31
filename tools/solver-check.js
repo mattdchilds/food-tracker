@@ -33,6 +33,8 @@ const app = new Function(`
   const REPEAT_FLOOR = 3, isVarietyGoal = g => g.type.startsWith('variety');
   const isExcluded = id => !!S.excluded[id];
   ${cut('function maxServingsOf(', '\n')}
+  ${cut('function isTemp(', '\n')}
+  ${cut('function isGap(', '\n')}
   ${cut('function getMetric(', 'function sortFoods(')}
   ${cut('function computeFeasibilityDP(', '// ═══')}
   ${cut('function addUp(', '// ═══')}

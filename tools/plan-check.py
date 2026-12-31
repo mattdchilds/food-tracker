@@ -90,13 +90,17 @@ window.__clash = () => {                                // the words of a goal a
 };
 window.__waits = () => {                                // a floor most foods have no number for: not planned, not loosened, and the day says how many are missing
   renderDay(computeStats());                            // drawn only while it is open
-  const all = allFoods(), rows = [...document.querySelectorAll('#day-goals .a-line')], out = [];
+  const all = allFoods().filter(f => !f.archived && (f.isBase || f.isPerm)), rows = [...document.querySelectorAll('#day-goals .a-line')], out = [];
   for (const g of S.goals) {
     if (g.enabled === false || !['min', 'avg_min'].includes(g.type) || g.default) continue;
     const none = all.filter(f => f.extras?.[g.id] === undefined).length, waits = none > all.length / 2;
     const row = rows.find(l => l.firstChild.textContent.startsWith(g.name + ' ')), say = row?.querySelector('button')?.textContent || '';
     if (say !== (waits ? `Fill in ${none} foods` : '') || dayQuestion().goals.some(x => x.id === g.id) === waits || waits && S.relaxSteps[g.id]) out.push(`${g.name}, ${none} of ${all.length} without: "${say}", ${S.relaxSteps[g.id] || 0} steps`);
   }
+  const was = goalsPlanned().length, temp = S.temp;        // foods of today are gone when the day is judged: they decide nothing
+  S.temp = [...temp, ...all.map(f => ({id: 'gap ' + f.id, name: 'x', cal: 100, extras: {}}))];
+  if (goalsPlanned().length !== was) out.push('foods for today only change which goals are planned');
+  S.temp = temp;
   return out;
 };
 window.__putBack = id => {                              // Archive in Edit food, then Undo

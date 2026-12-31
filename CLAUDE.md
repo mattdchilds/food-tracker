@@ -45,7 +45,7 @@ without it, because `onlyNumbers()` in `applyLibrary` makes them numbers when a 
 | `count_min` | at least N foods from `targetCategory` |
 | `variety_min` / `variety_max` | weekly food-family diversity, from per-food `vtags` |
 
-`enabled === false` means off, `undefined` means on. `goalsPlanned()` drops what is off, and a floor (`min`, `avg_min`) that over half of the foods have no number for: that one is
+`enabled === false` means off, `undefined` means on. `goalsPlanned()` drops what is off, and a floor (`min`, `avg_min`) that over half of the library has no number for (temporary foods and To buy decide nothing: a day over is judged by the same goals): that one is
 counted and shown ("not planned yet") but neither planned nor loosened. `effGoals()`, the workers, `allGoalsMet` and the past days go by it; `goalsOn()` is only for what is shown.
 
 **Health and Sugar Equivalent are a pair.** `sugar` is a `max` goal (35 points a day): the grams of sugar a sweetener stands in for, times a badness
