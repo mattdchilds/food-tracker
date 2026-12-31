@@ -2278,6 +2278,13 @@ function bodyEstimate(){
   return _bodyEst={today, ...f, deficit, floored:raw<b.floor, target:Math.max(b.floor||0, Math.round(raw/10)*10)};
 }
 
+// The heaviest he has been, by the estimate: one odd reading of the scale is no peak.
+// Weigh-ins from before the estimate's year count as the scale had them.
+function bodyPeak(est){
+  const old=S.body.weights.filter(m=>m.d<est.trace[0].d).map(m=>({d:m.d, w:m.lb}));
+  return [...old, ...est.trace].reduce((a,p)=>p.w>a.w?p:a);
+}
+
 // Writes the automatic target into the calorie goal. The target is settled when
 // a day starts and then left alone: `band` is how far it may sit from the
 // previous day's (SLEW cal per day elapsed), so one odd weigh-in nudges the goal
@@ -2442,16 +2449,18 @@ function openBodyModal(){
   if(!est){
     sum=`<p class="say">Give your height and age and a first weigh-in, and the app works out your calorie target for you. After that, log a weigh-in whenever you happen to step on a scale; between them your weight is estimated from what you logged eating.</p>`;
   } else {
-    const lastW=b.weights[b.weights.length-1];
+    const peak=bodyPeak(est), lost=(peak.w.toFixed(1)-est.w.toFixed(1)).toFixed(1);  // as the two numbers beside it are shown
+    const when=peak.d<addDays(est.today,-BODY.KEEP)?peak.d.slice(0,4):fmtDay(peak.d);
     const todayLine=!b.on
       ? `The automatic target is off: yours stays where you set it (${num(g.goal)}).`
       : b.goal===est.target ? ''
       : `Today’s target is ${cal(b.goal)}: it moves toward ${cal(est.target)} by up to ${BODY.SLEW} a day.`;
     sum=line('Weight now, estimated',`${est.w.toFixed(1)} lb`,`±${est.sdW.toFixed(1)}`)
+      +(lost>0?line('Lost since peak',`${lost} lb`,`from ${peak.w.toFixed(1)}, ${when}`):'')
       +line('You burn a day, before exercise',`${cal(est.T)} cal`,`±${cal(est.sdT)}`)
       +line(b.rate>0?`To lose ${b.rate} lb a week`:'Holding your weight',b.rate>0?`−${cal(est.deficit)}`:'0')
       +line(`Calorie target${est.floored?' <span class="mut">(your lowest allowed)</span>':''}`,`${cal(est.target)} cal`)
-      +`<p class="say">${todayLine} Learned from ${few(est.logged,'logged day')} and ${few(b.weights.length,'weigh-in')}, the last ${lastW.lb} lb on ${fmtDay(lastW.d)}.</p>`;
+      +`<p class="say">${todayLine} Learned from ${few(est.logged,'logged day')} and ${few(b.weights.length,'weigh-in')}.</p>`;
   }
   const chart=bodyChart(est);
   const estBy={}; if(est) for(const p of est.trace) estBy[p.d]=p.w;
