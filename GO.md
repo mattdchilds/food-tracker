@@ -52,7 +52,7 @@ Newest first: date, item, what came of it. Older than these: **In short**, below
   One line under "Weight now, estimated": the pounds lost, the peak and its day (`bodyPeak`). By the estimate on both sides, so one odd reading is no peak; that is why it can differ from the highest weigh-in.
   A heavier day from before the app counts once it is logged there under its date; one over a year before the last weigh-in as the scale had it, with the year only. At the peak itself there is no line.
   In its place went "the last ... lb on ..." below it: the list of weigh-ins starts with that.
-  Proof: his own weigh-ins on a copy, phone and PC size, each on one line; a single weigh-in, heaviest today, a peak in summer, one of 2023, one typed in with Log. `all-check` 78978: all 17 clean.
+  Proof: his own weigh-ins on a copy, phone and PC size, each on one line; a single weigh-in, heaviest today, a peak in summer, one of 2023, one typed in with Log. `all-check` 78978: all 17 clean. Codex: nothing found.
   Not covered: his phone.
 
 - **2026-12-30, his to-do 9579: a new goal waits for numbers, Archive has Undo, Export says where the copy is** ("All approved"). `CACHE_VERSION` v121.
