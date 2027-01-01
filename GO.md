@@ -55,6 +55,7 @@ Newest first: date, item, what came of it. Older than these: **In short**, below
   A food deleted after its day was over, before both halves of that day met: its calories and the score left it out. Undo of a temporary food on both devices: it stood there twice and counted double.
   Proof: `no_room` and `gone_meanwhile` in `pc-copy/check.py`, 5 wrong on v122, none now. `all-check` 99864: 16 of 17 clean. The other, `ai-check` 99864, was a fault of v122 too, mended:
   a food the assistant adds just after midnight, under the name of one that went with the day, was not found by the next call of the same answer. After that line `ai-check` 99864 and 99865 and `names-check`: clean; the rest not run again.
+  Codex on this commit: one find, true, played before and after: the same food deleted on both devices; the last common copy still has it. After that `check.py` 99866 and 99867, `names-check`: clean.
   Left: Undo on both while they are apart, within its 8 s, still adds up to two servings (two taps, as far as anybody can tell). Not covered: his phone.
 
 - **2026-12-31, his to-do aba2: Weight says how much he lost since his peak** ("Show weight lost since peak"). `CACHE_VERSION` v122.

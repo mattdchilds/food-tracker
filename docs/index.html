@@ -1498,11 +1498,11 @@ function joinDocs(base, mine, theirs, mineLast=!base||(mine.at||0)>(theirs.at||0
   const was=settled(b), here=settled(m), own=!same(here,was)&&(same(settled(t),was)||m.body.goalDate>t.body.goalDate); // both changed, for the same day: the shared one
   for(const k of SETTLED) body[k]=(own?m:t).body[k];
   // The calories frozen for a past day belong to what was eaten: another plate than either had is frozen again,
-  // with a food that only one of the two still has in its library
+  // with a food deleted since, as long as one of the copies still has it
   for(const d in hist){
     const {r,e,g,...o}=body.days[d]||{};
     const has=[t,m].find(x=>x.hist[d]&&x.body.days[d]?.r!==undefined&&same(ate(x.hist[d]),ate(hist[d])))?.body.days[d];
-    Object.assign(o,has?{r:has.r,e:has.e,g:has.g}:frozen(hist[d],[...t.custom||[],...m.custom||[],...foods]));
+    Object.assign(o,has?{r:has.r,e:has.e,g:has.g}:frozen(hist[d],[...b?.custom||[],...t.custom||[],...m.custom||[],...foods]));
     if(Object.keys(o).length) body.days[d]=o; else delete body.days[d];
   }
   const weekReset=[m.weekReset||'',t.weekReset||''].sort()[1];
@@ -1528,7 +1528,7 @@ function takeDoc(doc, mine, got){
     _mark=null; rolloverIfNeeded();
     let open=false;
     for(const r of Object.values(HIST)) if(r.relaxSteps||r.completionPct===undefined){
-      r.completionPct??=completionPctFor(r,[...got.lib.custom,...mine.custom]); delete r.relaxSteps; open=true;
+      r.completionPct??=completionPctFor(r,[...syncKept()?.doc?.custom||[],...got.lib.custom,...mine.custom]); delete r.relaxSteps; open=true;
     }
     if(open){ LS.set(lk('hist'),HIST); _trailCache=null; }
     render(); saveLibraryToFile();

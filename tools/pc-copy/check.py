@@ -184,21 +184,23 @@ def gone_meanwhile(phone):
     for pg in (p, q):
         pg.on('dialog', lambda d: d.accept())
         pg.evaluate('() => setPcCopy(true)')
-    p.evaluate("() => { S.custom.push({id: 'soup', name: 'Soup', cal: 1000, extras: {}}, {id: 'roll', name: 'Roll', cal: 330, extras: {}}); S.servings = {}; S.temp = []; S.excluded = {}; S.exCals = 0; S.relaxSteps = {}; dayChanged(); }")
-    for pg in (p, q, p):
-        pg.evaluate(SETTLE)
-    for n in nets:
-        n['is'] = 'off'
-    day = p.evaluate("() => { const d = S.dayDate; forceAddServing('soup'); endDayNow(); S.custom = S.custom.filter(f => f.id !== 'soup'); dayChanged(); return d; }")
-    q.evaluate("() => { forceAddServing('roll'); endDayNow(); }")
-    for n in nets:
-        n['is'] = 'on'
-    for pg in (p, q, p, q):
-        pg.evaluate(SETTLE)
     see = """d => { S.custom.push({id: 'soup', name: 'Soup', cal: 1000, extras: {}}); const whole = completionPctFor({...HIST[d], relaxSteps: {}}); S.custom.pop();
       return [HIST[d].servings, S.body.days[d].r, HIST[d].completionPct === whole, !!getFoodById('soup')]; }"""
-    same('a food deleted after its day, before both halves of that day met: its calories and the score still count it',
-         [pg.evaluate(see, day) for pg in (p, q)], [[{'soup': 1, 'roll': 1}, 1330, True, False]] * 2)
+    for both in (False, True):
+        p.evaluate("""() => { S.custom.push(...[['soup', 1000], ['roll', 330]].filter(([id]) => !getFoodById(id)).map(([id, cal]) => ({id, name: id, cal, extras: {}})));
+          S.servings = {}; S.temp = []; S.excluded = {}; S.exCals = 0; S.relaxSteps = {}; dayChanged(); }""")
+        for pg in (p, q, p):
+            pg.evaluate(SETTLE)
+        for n in nets:
+            n['is'] = 'off'
+        day = p.evaluate("() => { const d = S.dayDate; forceAddServing('soup'); endDayNow(); S.custom = S.custom.filter(f => f.id !== 'soup'); dayChanged(); return d; }")
+        q.evaluate("both => { forceAddServing('roll'); endDayNow(); if (both) S.custom = S.custom.filter(f => f.id !== 'soup'); dayChanged(); }", both)
+        for n in nets:
+            n['is'] = 'on'
+        for pg in (p, q, p, q):
+            pg.evaluate(SETTLE)
+        same('a food deleted %s after its day, before both halves of that day met: its calories and the score still count it' % ('on both' if both else 'on one'),
+             [pg.evaluate(see, day) for pg in (p, q)], [[{'soup': 1, 'roll': 1}, 1330, True, False]] * 2)
 
     p.evaluate("() => { S.temp.push({id: 'cake', name: 'Cake', cal: 500, category: '', extras: {}}); forceAddServing('cake'); }")
     for pg in (p, q):
