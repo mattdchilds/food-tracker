@@ -376,6 +376,59 @@ def closed_waiting(phone):
     same('  also when it was the first food of that day', p.evaluate("d => { const r = HIST[addDays(d, 1)]; return [r?.servings.c1, r?.calGoal > 0, servingsOf('c1')]; }", day), [1, True, 0])
 
 
+def ended_in_the_other_window(phone):
+    """A tap waits in one window while the other ends the day: it counts on the day it was tapped, a temporary food too, and not on the next."""
+    p = phone()
+    p.evaluate(FILL)
+    p.evaluate("() => { S.temp.push({id: 'stew', name: 'Stew', cal: 500, category: '', extras: {}}); dayChanged(); }")
+    w = p.context.new_page()
+    w.goto(p.url)
+    w.on('dialog', lambda d: d.accept())
+    see = "d => [HIST[d].servings, S.body.days[d].r, S.servings, _waiting.length]"
+    p.evaluate("() => { patchFood('c1', f => ({...f, cal: 100})); dayChanged(); }")
+    w.evaluate("() => { rolloverIfNeeded(); forceAddServing('c1'); }")
+    day = p.evaluate("() => { rolloverIfNeeded(); for (const id of ['stew', 'c1', 'stew']) tapFood(id); return S.dayDate; }")
+    w.evaluate("() => endDayNow()")
+    p.evaluate("() => { if (rolloverIfNeeded()) render(); }")
+    w.evaluate("() => { if (rolloverIfNeeded()) render(); }")
+    same('taps that wait here, the day ended in the other window: they count on their own day, once', [pg.evaluate(see, day) for pg in (p, w)], [[{'c1': 2, 'stew': 2}, 1200, {}, 0]] * 2)
+    day = p.evaluate("() => { tapFood('c1'); return S.dayDate; }")
+    w.evaluate("() => { tapFood('c2'); dayChanged(); }")
+    p.evaluate("() => { if (rolloverIfNeeded()) render(); }")
+    same('  the other window only saved: both wait on, each in its own', [pg.evaluate("() => _waiting") for pg in (p, w)], [['c1'], ['c2']])
+    for pg in (p, w):
+        pg.evaluate("() => daysOn(2)")
+    for pg in (w, p, w):
+        pg.evaluate("() => { if (rolloverIfNeeded()) render(); }")
+    same('  midnight, the other window first: each counts on its own day', [pg.evaluate("d => [HIST[d].servings, S.servings, _waiting.length]", day) for pg in (p, w)], [[{'c1': 1, 'c2': 1}, {}, 0]] * 2)
+
+
+def target_of_both(phone):
+    """The target settled anew on both while apart, a weigh-in there and another setting here: the one they end with is made of both."""
+    nets = [{'is': 'on'}, {'is': 'on'}]
+    p, q = [phone(n) for n in nets]
+    for pg in (p, q):
+        pg.on('dialog', lambda d: d.accept())
+        pg.evaluate('() => setPcCopy(true)')
+    see = "() => [S.body.floor, S.body.weights.at(-1).lb, S.body.goal, S.goals.find(g => g.id === 'cal').goal, S.body.goal === bodyEstimate().target]"
+    form = """v => { openBodyModal(); document.querySelector('#mbox [name=floor]').value = v; document.querySelector('#mbox form').requestSubmit(); closeModal(); }"""
+    for first, floor in ((p, 2200), (q, 2400)):
+        p.evaluate("""() => { S.servings = {}; Object.assign(S.body, {on: true, sex: 'm', age: 40, heightIn: 70, activity: 1.25, rate: .5, floor: 1500, weights: [], days: {}, goal: 0, goalDate: '', wtDate: '', band: null});
+          logWeight(todayStr(), 180); bodyChanged(); }""")
+        for pg in (p, q, p):
+            pg.evaluate(SETTLE)
+        for n in nets:
+            n['is'] = 'off'
+        p.evaluate(form, floor)
+        q.evaluate("() => { logWeight(todayStr(), 179); bodyChanged(); }")
+        for n in nets:
+            n['is'] = 'on'
+        other = q if first is p else p
+        for pg in (other, first, other, first):                  # the one that comes second joins them
+            pg.evaluate(SETTLE)
+        same('the lowest target raised here, a weigh-in there, joined %s: the target keeps to both' % ('here' if first is p else 'there'), [pg.evaluate(see) for pg in (p, q)], [[floor, 179, floor, floor, True]] * 2)
+
+
 def put_away(phone):
     """Eaten on one device while the other, apart, archives the food or marks it to buy: as when one device did both."""
     p, q = phone(), phone()
@@ -942,6 +995,8 @@ def main():
         gone_meanwhile(phone)
         still_waiting(phone)
         closed_waiting(phone)
+        ended_in_the_other_window(phone)
+        target_of_both(phone)
         put_away(phone)
         open_meanwhile(phone)
         forms_meanwhile(phone)

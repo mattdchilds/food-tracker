@@ -1427,6 +1427,9 @@ function join(b,m,t,mineLast){
 }
 // The target and weight a device settles for the day by itself: they go together
 const SETTLED=['goal','goalDate','band','wt','wtDate'];
+// The settings it is made of. Another one: it jumps straight to the new estimate, the next time applyAutoGoal() looks
+const SETTINGS=['on','heightIn','age','sex','activity','rate','floor'];
+function unsettle(b){ b.goal=0; b.goalDate=b.wtDate=''; b.band=null; }
 // A copy seen from the given day: a day that is over by then is among the past ones, as finalizeHistory() does it
 function asOf(doc, today){
   const hist=normHist(doc.hist), day=doc.day||{}, over=day.date<today;
@@ -1497,6 +1500,7 @@ function joinDocs(base, mine, theirs, mineLast=!base||(mine.at||0)>(theirs.at||0
   const body=normBody(out.body), settled=o=>o&&SETTLED.map(k=>o.body[k]);
   const was=settled(b), here=settled(m), own=!same(here,was)&&(same(settled(t),was)||m.body.goalDate>t.body.goalDate); // both changed, for the same day: the shared one
   for(const k of SETTLED) body[k]=(own?m:t).body[k];
+  if(SETTINGS.some(k=>body[k]!==(own?m:t).body[k])) unsettle(body); // settled without a setting that the other one changed
   // The calories frozen for a past day belong to what was eaten: another plate than either had is frozen again,
   // with a food deleted since, as long as one of the copies still has it
   for(const d in hist){
@@ -1607,7 +1611,7 @@ function importLibraryJSON(){
 }
 
 function loadState(){
-  const opened = !S.dayDate; // the app was just opened
+  const was = S.dayDate; // none: the app was just opened
   _mark = LS.get(lk('mark'), null);
   // Library: goals + overrides + custom from localStorage (fast sync load; may be overridden by file)
   const saved = LS.get(lk('goals'), null);
@@ -1622,7 +1626,7 @@ function loadState(){
   // Daily state stays in localStorage (ephemeral)
   loadDayState();
   HIST = LS.get(lk('hist'), {}) || {};
-  if(opened) takeWaiting();
+  if(S.dayDate!==was) takeWaiting(was);
   _histDay = null; _trailCache = null;
   ensureHistory();   // finalize any past day keys into HIST
   loadPrecomp();
@@ -2516,7 +2520,7 @@ function openBodyModal(){
     </form>`,
     form=>{
       const b=S.body, d=new FormData(form), n=k=>parseFloat(d.get(k))||0;
-      const sets=()=>JSON.stringify([b.on,b.heightIn,b.age,b.sex,b.activity,b.rate,b.floor]), was=sets(); // what the target is made of
+      const sets=()=>JSON.stringify(SETTINGS.map(k=>b[k])), was=sets();
       if(!b.heightIn||changed('on')) b.on=!!d.get('on'); // the first time it stands ticked before it is on
       if(changed('ft','inch')) b.heightIn=n('ft')&&n('ft')*12+n('inch');
       if(changed('age')) b.age=n('age');
@@ -2526,7 +2530,7 @@ function openBodyModal(){
       if(changed('floor')) b.floor=Math.max(0,n('floor'));
       if(changed('snack')) b.snack=Math.max(0,n('snack'))||BODY_DEF.snack;
       takeWeight();                          // a weigh-in typed but not yet logged goes in with the save
-      if(sets()!==was){ b.goal=0; b.goalDate=b.wtDate=''; b.band=null; }  // the target jumps straight to the new estimate
+      if(sets()!==was) unsettle(b);
       settle();                             // nothing but a weigh-in typed, it is Log: Enter in the weight field lands here
     });
   const changed=changes(document.querySelector('#mbox form'));
@@ -3429,11 +3433,17 @@ function waiting(){
   if(_waitingKept&&!LS.get(lk('waiting'),{})[_window]){ _waiting=[]; _waitingKept=false; }
   return _waiting;
 }
-// The app is opened: what was tapped today waits on, what was tapped on a day before counts there
-function takeWaiting(){
-  const all=LS.get(lk('waiting'),{}), today=[];
-  if(!Object.keys(all).length) return;
+// The app is opened: what was tapped today waits on, what was tapped on a day before counts there.
+// Or another window ended the day `was` under this one: the same for its own taps, not for those of a window still open
+function takeWaiting(was){
+  const all=LS.get(lk('waiting'),{}), today=[], own=was+_window;
+  if(was){
+    const ids=waiting().filter(id=>id!==_asking);
+    delete all[_window]; if(ids.length) all[own]={date:was,ids};
+  }
+  if(!was&&!Object.keys(all).length) return;
   for(const [w,{date,ids}] of Object.entries(all)){
+    if(was&&w!==own) continue;
     if(date>=S.dayDate) today.push(...ids);
     else{
       const day=LS.get(dayKeyFor(date),null)||{servings:{},nth:slatesIn(HIST[date])||undefined,calGoal:HIST[date]?.calGoal||dayState().calGoal};

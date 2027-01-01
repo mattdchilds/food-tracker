@@ -151,8 +151,8 @@ list, and asks first; only a temporary food goes unasked, with Undo. A dialog is
 
 **Taps that wait.** A tap made while the check runs, the first food of a day too, is kept in `_waiting`, named in the banner, and taken as a fresh tap after (`nextTap`).
 Cancel in the loosen dialog (`_asking`) drops that food's other taps; a food deleted or archived meanwhile is passed over. A day that ends meanwhile, here or on the
-other device, counts them on that day, unasked (`countWaiting`). They are in `lk('waiting')` too, and the next window takes over what a closed one left, on the day of the
-tap (`takeWaiting`). Change the list only through `keepWaiting()` and read it through `waiting()`, or a tap counts twice.
+other device, counts them on that day, unasked (`countWaiting`). They are in `lk('waiting')` too: `takeWaiting` counts on the day of the tap what a closed window
+left, and a window's own when another one ended the day. Change the list only through `keepWaiting()` and read it through `waiting()`, or a tap counts twice.
 
 **A quick second press** (under `TWICE_MS`, 0.4 s) at the same place counts only on the same thing: Close pressed twice ate the food behind it. One capture listener knows
 a thing by its dialog's title and its `data-` id, so a button a list draws again carries an id, never its place. `.click()` and keys pass (`detail` 0): only a real press tries it.
@@ -225,7 +225,7 @@ A slate is `servings`, `exCals`, `excluded`, `trackingMode`, `skipDay`, `relaxSt
 Every browser of his holds the same foods, goals, weigh-ins, past days and day, by itself; the sort, the bar's question and the AI key stay each one's own. The PC's copy is the shared one, localStorage what works offline.
 `lk('pcCopy')`: `true` joined, `'off'` switched off in Library and backup, else it joins (`joinIn`), only at the Pages address, so a test on another one never does.
 `shareDoc()` (`libraryData()` plus the day) goes to `tools/pc-copy/serve.py` through `tailscale serve` on https port 8445: 1 s after a change, on leaving or returning, at launch; in view it looks
-every 15 s. Silent when the PC is away. The PC's file is the backup too, older ones in `tools/pc-copy/data/days/` (gitignored).
+every 15 s. Silent when the PC is away. That file is the backup too, older ones in `tools/pc-copy/data/days/` (gitignored).
   Import of one brings foods and goals back on every device; a weigh-in or a past day goes back in as `brought_back` in `check.py` does it.
 
 - The server takes a save only on top of the newest `rev`; else the app gets the other copy and `joinDocs(base, mine, theirs)` joins them, `base` being the last common copy (`lk('sync')`).
@@ -233,7 +233,7 @@ every 15 s. Silent when the PC is away. The PC's file is the backup too, older o
 - So a save on its way is kept (`sent`), the server names the last it took of each device (`acks`), and one not answered goes again unchanged under the same `id`: a new one would count its food twice.
   No room for the base: IndexedDB holds it, its name stays in `lk('sync')`; `await findSync()`, then read it through `syncKept()`.
 - Copies are compared as seen from the same day (`asOf`). What a device works out by itself (`SETTLED`, frozen calories, scores) is no change (`changedSince`), or an idle PC would end the phone's day; only the score of a day over in both is.
-  A new field that is worked out and not entered belongs in that list.
+  A new field that is worked out and not entered belongs in that list. A setting of the target (`SETTINGS`) from the other copy: `unsettle()`, and it is worked out anew.
 - `takeDoc()` saves the outcome as another window would, and `rolloverIfNeeded()` loads it. All of it or nothing: a key it writes goes in `before` too.
 - **Joining: the phone goes first** (his ask: nothing on it may be lost). One in use (`HIST` over 2 days) puts its own before the copy, a new one adds to it. Any other browser waits for a copy with a `rev` (0: from before sharing,
   the phone's goes over it), then takes it whole; what it had goes to `data/aside/` first. Ticked by hand, it asks first. While shared, a linked file is only written.
