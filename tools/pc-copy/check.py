@@ -45,6 +45,8 @@ SEND = "async () => { patchFood('c2', f => ({...f, cal: f.cal + 1})); saveState(
 CLOCK = """{ const D = Date; let add = +(localStorage.getItem('test-days') || 0);
   window.daysOn = n => { add = n; localStorage.setItem('test-days', n); };
   window.Date = class extends D { constructor(...a) { if (a.length) super(...a); else super(D.now() + add * 864e5); } static now() { return D.now() + add * 864e5; } }; }"""
+FULL = """left => { const put = n => { try { localStorage.setItem('other-app', 'x'.repeat(n)); return true; } catch { return false; } };
+  localStorage.removeItem('other-app'); let has = 0; for (let step = 4 << 20; step > 0; step >>= 1) if (put(has + step)) has += step; put(has - left); }"""
 SETTLE = """async () => { for (let i = 0; i < 2; i++) { _pcFailed = 0; await sendPcCopy(); while (_pcBusy) await new Promise(r => setTimeout(r, 20)); } }"""
 ALL = """() => { const {at, ...d} = shareDoc(), order = o => Array.isArray(o) ? o.map(order) : o && typeof o === 'object'
   ? Object.fromEntries(Object.keys(o).sort().map(k => [k, order(o[k])])) : o; return order(JSON.parse(JSON.stringify(d))); }"""
@@ -102,6 +104,117 @@ def slow_and_full(phone, back):
         pg.evaluate(SETTLE)
     same('a clock put right again: it shares', [q.evaluate("() => servingsOf('c2')"), q.evaluate(ate)], [p.evaluate("() => servingsOf('c2')"), p.evaluate(ate)])
     same('  and nothing is left waiting', 'Newer changes' in p.evaluate('() => pcCopyLine()'), False)
+
+
+def no_room(phone):
+    """A browser without room, closed for good in the middle: what was eaten or taken off stays so. Opened again is a second page on the same storage, as the first would still save."""
+    net = {'is': 'on'}
+    p, q = phone(net), phone()
+    for pg in (p, q):
+        pg.on('dialog', lambda d: d.accept())
+        pg.evaluate('() => setPcCopy(true)')
+    p.evaluate("""() => { S.servings = {}; dayChanged(); }""")
+    once, ate = "async () => { _pcFailed = 0; await sendPcCopy(); while (_pcBusy) await new Promise(r => setTimeout(r, 20)); }", "() => ['c1', 'c2', 'c3'].map(servingsOf)"
+
+    def settle(*pages):
+        for pg in pages:
+            pg.evaluate(SETTLE)
+
+    def again(pg):
+        new = pg.context.new_page()
+        new.on('pageerror', lambda e: same('no error on the page: %s' % e, False))
+        new.goto(PAGE)
+        pg.close()
+        return new
+    settle(p, q)
+    p.evaluate(FULL, 200)
+    net['is'] = 'off'
+    p.evaluate("() => { S.exCals = 10; dayChanged(); }")
+    p.evaluate(once)
+    p.evaluate(FULL, 200)                                 # another app took what the common copy left free
+    net['is'] = 'on'
+    got = []
+    for f in ('c1', 'c2', 'c1'):
+        p.evaluate('id => forceAddServing(id)', f)
+        settle(p, q)
+        got.append(q.evaluate(ate))
+    same('no room for the common copy: each tap reaches the other device', got, [[1, 0, 0], [1, 1, 0], [2, 1, 0]])
+    net['is'] = 'off'
+    p.evaluate("() => { removeServing('c1'); removeServing('c2'); }")
+    p.evaluate(once)
+    same('  the common copy is not in localStorage', p.evaluate("() => !!LS.get(lk('sync'), null).name"))
+    p = again(p)
+    net['is'] = 'on'
+    settle(p, q, p, q)
+    same('  taken off without the PC, closed and opened: it stays off', [pg.evaluate(ate) for pg in (p, q)], [[1, 0, 0]] * 2)
+
+    p.evaluate("() => localStorage.removeItem('other-app')")
+    settle(p, q)
+    net['is'] = 'off'
+    day, had = p.evaluate("() => { forceAddServing('c1'); forceAddServing('c3'); const h = HIST[S.dayDate]?.servings || {}; return [S.dayDate, [h.c1 || 0, h.c3 || 0]]; }")
+    q.evaluate("""() => { for (let i = 0; i < 10; i++) { S.temp.push({id: 'big' + i, name: 'Big ' + 'x'.repeat(200), cal: 100, extras: {}}); S.servings['big' + i] = 1; }
+      forceAddServing('c3'); endDayNow(); }""")
+    settle(q)
+    for _ in range(2):                                            # the second time without the common copy, which makes room as it goes
+        p.evaluate(FULL, 200)
+        p.evaluate(once)
+    p.evaluate(FULL, 600)
+    net['is'] = 'on'
+    was = p.evaluate(ALL)
+    p.evaluate(once)
+    p = again(p)
+    same('no room for the past days that come in, and closed: all is as it was', p.evaluate(ALL), was)
+    p.evaluate("() => localStorage.removeItem('other-app')")
+    settle(p, q, p)
+    see = "d => { const s = HIST[d]?.servings || {}; return [S.dayDate > d, s.c1, s.c3, Object.keys(s).filter(k => k.startsWith('big')).length]; }"
+    same('  room again: what both ate is there, once', [pg.evaluate(see, day) for pg in (p, q)], [[True, had[0] + 2, had[1] + 2, 10]] * 2)
+    q.evaluate("() => { for (let i = 0; i < 10; i++) S.temp.push({id: 'more' + i, name: 'More ' + 'x'.repeat(200), cal: 100, extras: {}}); forceAddServing('more1'); }")
+    settle(q)
+    p.evaluate(FULL, 600)
+    settle(p)
+    same('no room for what comes in beside the common copy: that one makes room', p.evaluate("() => [S.temp.length, servingsOf('more1'), !!LS.get(lk('sync'), null).name]"), [10, 1, True])
+    p.evaluate("() => localStorage.removeItem('other-app')")
+    settle(p, q)
+
+
+def gone_meanwhile(phone):
+    """A food deleted after its day was over, before the other device's half of that day came in; and a temporary food brought back with Undo on both."""
+    nets = [{'is': 'on'}, {'is': 'on'}]
+    p, q = [phone(n) for n in nets]
+    for pg in (p, q):
+        pg.on('dialog', lambda d: d.accept())
+        pg.evaluate('() => setPcCopy(true)')
+    p.evaluate("() => { S.custom.push({id: 'soup', name: 'Soup', cal: 1000, extras: {}}, {id: 'roll', name: 'Roll', cal: 330, extras: {}}); S.servings = {}; S.temp = []; S.excluded = {}; S.exCals = 0; S.relaxSteps = {}; dayChanged(); }")
+    for pg in (p, q, p):
+        pg.evaluate(SETTLE)
+    for n in nets:
+        n['is'] = 'off'
+    day = p.evaluate("() => { const d = S.dayDate; forceAddServing('soup'); endDayNow(); S.custom = S.custom.filter(f => f.id !== 'soup'); dayChanged(); return d; }")
+    q.evaluate("() => { forceAddServing('roll'); endDayNow(); }")
+    for n in nets:
+        n['is'] = 'on'
+    for pg in (p, q, p, q):
+        pg.evaluate(SETTLE)
+    see = """d => { S.custom.push({id: 'soup', name: 'Soup', cal: 1000, extras: {}}); const whole = completionPctFor({...HIST[d], relaxSteps: {}}); S.custom.pop();
+      return [HIST[d].servings, S.body.days[d].r, HIST[d].completionPct === whole, !!getFoodById('soup')]; }"""
+    same('a food deleted after its day, before both halves of that day met: its calories and the score still count it',
+         [pg.evaluate(see, day) for pg in (p, q)], [[{'soup': 1, 'roll': 1}, 1330, True, False]] * 2)
+
+    p.evaluate("() => { S.temp.push({id: 'cake', name: 'Cake', cal: 500, category: '', extras: {}}); forceAddServing('cake'); }")
+    for pg in (p, q):
+        pg.evaluate(SETTLE)
+    for pg in (p, q):
+        pg.evaluate("() => { deleteTempFood('cake'); clearTimeout(_undoTimer); }")
+    for pg in (p, q, p):
+        pg.evaluate(SETTLE)
+    undo = "() => document.querySelector('#undo button').click()"
+    p.evaluate(undo)
+    for pg in (p, q):
+        pg.evaluate(SETTLE)
+    q.evaluate(undo)
+    for pg in (q, p):
+        pg.evaluate(SETTLE)
+    same('a temporary food deleted on both, Undo on both: it is back once', [pg.evaluate("() => [S.temp.filter(f => f.id === 'cake').length, servingsOf('cake'), computeStats().rawCal]") for pg in (p, q)], [[1, 1, 500]] * 2)
 
 
 def still_waiting(phone):
@@ -823,6 +936,8 @@ def main():
         same('cut off in the middle of a save: no copy in place', os.path.exists(kept), False)
         back('  and still a wiped phone gets its foods back')
         slow_and_full(phone, back)
+        no_room(phone)
+        gone_meanwhile(phone)
         still_waiting(phone)
         closed_waiting(phone)
         put_away(phone)

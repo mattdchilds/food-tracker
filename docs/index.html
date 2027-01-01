@@ -1353,6 +1353,7 @@ function takeCopy(got, whole){
   LS.set(lk('pcCopyAt'), got.saved); hideLibBanner();
 }
 async function syncPc(){
+  await findSync();
   if(!pcJoined()&&!await joinIn()) return;
   for(let turn=0; turn<5; turn++){
     let mine=upToDate(), kept=syncKept(), got;
@@ -1382,16 +1383,22 @@ async function syncPc(){
     }
   }
 }
-// No room for it in the browser: this window remembers it and leaves only its name there, because
-// once another window has shared something since, what this one remembers is the common copy no more
+// No room for it in localStorage: it goes to IndexedDB, and only its name stays there, because once
+// another window has shared something since, what is kept under an older name is the common copy no more
 let _sync=null;
+async function findSync(){
+  const k=LS.get(lk('sync'),null);
+  if(k?.name&&_sync?.name!==k.name) try{ _sync=await IDB.get('sync')||null; }catch(e){}
+}
 function syncKept(){ const k=LS.get(lk('sync'),null); return !k?.name ? k : _sync?.name===k.name ? _sync : null; }
 function keepSync(rev, doc, sent){
   _sync=null;
-  if(LS.set(lk('sync'),{rev,doc,sent})) return true;
+  return LS.set(lk('sync'),{rev,doc,sent})||parkSync({rev,doc,sent});
+}
+function parkSync(kept){
   LS.del(lk('sync'));
   const name=Date.now()+'-'+Math.random(), ok=LS.set(lk('sync'),{name});
-  if(ok) _sync={name,rev,doc,sent};
+  if(ok){ _sync=JSON.parse(JSON.stringify({...kept,name})); IDB.set('sync',_sync).catch(()=>{}); } // a copy: `sent` is the very day he goes on tapping in
   _unsaved.delete(lk('sync')); return ok;
 }
 
@@ -1484,16 +1491,18 @@ function joinDocs(base, mine, theirs, mineLast=!base||(mine.at||0)>(theirs.at||0
     out.custom[i]=m.custom.some(c=>c.id===f.id)?join(was,out.custom[i],f,mineLast):join(was,f,out.custom[i],mineLast);
   });
   day.excluded={...day.excluded}; // it may be the very one of `mine`, which takeDoc() compares with
-  tidyDay([...BASE_FOODS.map(f=>({...f,...out.overrides?.[f.id]})),...out.custom,...day.temp], day);
+  const foods=[...BASE_FOODS.map(f=>({...f,...out.overrides?.[f.id]})),...out.custom];
+  tidyDay([...foods,...day.temp], day);
   day.relaxSteps=Object.fromEntries(Object.entries(day.relaxSteps||{}).filter(([id])=>out.goals.some(g=>g.id===id&&g.enabled!==false)));
   const body=normBody(out.body), settled=o=>o&&SETTLED.map(k=>o.body[k]);
   const was=settled(b), here=settled(m), own=!same(here,was)&&(same(settled(t),was)||m.body.goalDate>t.body.goalDate); // both changed, for the same day: the shared one
   for(const k of SETTLED) body[k]=(own?m:t).body[k];
-  // The calories frozen for a past day belong to what was eaten: another plate than either had is frozen again
+  // The calories frozen for a past day belong to what was eaten: another plate than either had is frozen again,
+  // with a food that only one of the two still has in its library
   for(const d in hist){
     const {r,e,g,...o}=body.days[d]||{};
     const has=[t,m].find(x=>x.hist[d]&&x.body.days[d]?.r!==undefined&&same(ate(x.hist[d]),ate(hist[d])))?.body.days[d];
-    if(has) Object.assign(o,{r:has.r,e:has.e,g:has.g});
+    Object.assign(o,has?{r:has.r,e:has.e,g:has.g}:frozen(hist[d],[...t.custom||[],...m.custom||[],...foods]));
     if(Object.keys(o).length) body.days[d]=o; else delete body.days[d];
   }
   const weekReset=[m.weekReset||'',t.weekReset||''].sort()[1];
@@ -1503,16 +1512,23 @@ function joinDocs(base, mine, theirs, mineLast=!base||(mine.at||0)>(theirs.at||0
 function takeDoc(doc, mine, got){
   const {date,...day}=doc.day;
   if(date!==S.dayDate||!same(doc,{...asOf(mine,date),at:undefined})){
+    const was=S.dayDate, before=['dayShift','goals','overrides','custom','exPresets','categories','body','hist','week_reset'].map(lk).concat(dayKeyFor(was),dayKeyFor(date)).map(k=>[k,localStorage.getItem(k)]);
     if(date>todayStr()) LS.set(lk('dayShift'),{from:localDateStr(new Date()), to:date}); // the day was ended on the other device
-    if(date!==S.dayDate){ LS.del(dayKeyFor(S.dayDate)); keepWaiting([]); }
+    if(date!==was) LS.del(dayKeyFor(was));
     for(const [k,v] of Object.entries({goals:doc.goals, overrides:doc.overrides||{}, custom:doc.custom, exPresets:doc.exercisePresets, categories:doc.categories, body:doc.body, hist:doc.hist})) LS.set(lk(k),v);
     if(doc.weekReset) LS.set(lk('week_reset'),doc.weekReset);
     LS.set(dayKeyFor(date),day);
-    if(_unsaved.size){ LS.del(lk('sync')); throw new Error('not saved'); }
+    if(_unsaved.size){ // no room for all of it: everything as it was, which did fit. The common copy makes room, and the next look tries again
+      for(const [k] of before) localStorage.removeItem(k);
+      for(const [k,v] of before) if(v!==null) localStorage.setItem(k,v);
+      const kept=LS.get(lk('sync'),null); if(kept?.doc) parkSync(kept);
+      _unsaved.clear(); leaveMark(); throw new Error('not saved');
+    }
+    if(date!==was) keepWaiting([]);
     _mark=null; rolloverIfNeeded();
     let open=false;
     for(const r of Object.values(HIST)) if(r.relaxSteps||r.completionPct===undefined){
-      r.completionPct??=completionPctFor(r); delete r.relaxSteps; open=true;
+      r.completionPct??=completionPctFor(r,[...got.lib.custom,...mine.custom]); delete r.relaxSteps; open=true;
     }
     if(open){ LS.set(lk('hist'),HIST); _trailCache=null; }
     render(); saveLibraryToFile();
@@ -1537,6 +1553,7 @@ async function setPcCopy(on){
       : 'The PC did not answer, so this is still off. Is it on, is Tailscale on here, and has setup been run on the PC?';
   }
   const at=()=>new Date(got.saved).toLocaleString([],{dateStyle:'medium',timeStyle:'short'});
+  await findSync();
   const take=got.lib&&!syncKept(), own=haveLocalLibrary();
   if(take&&own&&!confirm(`Your PC has your foods and days, last saved ${at()}. Use those here? They replace what is in this browser.`)) return 'Still off. Nothing here changed.';
   if(take) try{ takeCopy(got, own); }catch(e){ return 'No room in this browser, so this is still off.'; }
@@ -1932,10 +1949,10 @@ function finalizeHistory(){
 }
 
 // What a day ate, [[food, servings]], by the current library (archived foods still
-// count, they were real when eaten) plus that day's temp foods. A food deleted since is skipped.
-function plateOf(day){
+// count, they were real when eaten) plus that day's temp foods. A food deleted since is skipped, unless it is in `gone`.
+function plateOf(day, gone=[], lib=allFoods({includeArchived:true})){
   const foods = {};
-  for(const f of [...allFoods({includeArchived:true}), ...(day.temp||[])]) if(f && f.id) foods[f.id] = f;
+  for(const f of [...gone, ...lib, ...(day.temp||[])]) if(f && f.id) foods[f.id] = f;
   return Object.entries(day.servings||{}).filter(([id,s])=>s && foods[id]).map(([id,s])=>[foods[id],s]);
 }
 
@@ -1945,11 +1962,11 @@ function plateOf(day){
 // relaxed goals still qualifies; the relaxScore chip keeps that honest).
 // weekly-budget goals are excluded: an expensive day is still a tracked day,
 // and dropping it from the window would erase its spend from the budget.
-function completionPctFor(day){
+function completionPctFor(day, gone){
   const steps = day.relaxSteps || {};
   const goals = goalsPlanned().filter(g=>!g.weekly && !isVarietyGoal(g));
   if(!goals.length) return 0;
-  const {sums, avgs, rawCal} = addUp(plateOf(day), goals);
+  const {sums, avgs, rawCal} = addUp(plateOf(day,gone), goals);
   const netCal = rawCal - (day.exCals||0);
   const calDay = (day.calGoal||dayCal(0)) + (day.exCals||0);
   let tot = 0;
@@ -2249,6 +2266,8 @@ function bodyFilter(b, today){
   return {w, T, sdW:Math.sqrt(Pww), sdT:Math.sqrt(PTT), trace, logged};
 }
 
+// What body.days keeps of a finished day: eaten, exercise, goal, skipped. lib: the foods, when they are not this window's
+function frozen(rec, lib){ return {r:Math.round(addUp(plateOf(rec,[],lib),[]).rawCal), e:rec.exCals||0, g:rec.calGoal||0, ...(rec.skip?{s:1}:{})}; }
 // Copy each finalized day's calories out of HIST, once. Runs after every
 // finalize whether or not the automatic goal is on, so turning it on later
 // finds the history already there.
@@ -2257,7 +2276,7 @@ function syncBodyDays(){
   let changed=false;
   for(const [d,rec] of Object.entries(HIST)){
     const had=b.days[d]; if(had&&had.r!==undefined) continue;
-    b.days[d]={r:Math.round(addUp(plateOf(rec),[]).rawCal), e:rec.exCals||0, g:rec.calGoal||0, ...(had&&had.x?{x:had.x}:{}), ...(rec.skip||had&&had.s?{s:1}:{})};
+    b.days[d]={...frozen(rec), ...(had&&had.x?{x:had.x}:{}), ...(had&&had.s?{s:1}:{})};
     changed=true;
   }
   const cutoff=bodyFrom(b,todayStr());
@@ -3473,9 +3492,8 @@ function deleteTempFood(id){
   dayChanged();
   showUndo(`Deleted ${food.name}${n?`, ${n}× eaten today`:''}`,()=>{
     if(S.dayDate!==day) return; // it was yesterday's food
-    S.temp.splice(i,0,food);
-    if(n) S.servings[id]=n;
-    if(skip) S.excluded[id]=true;
+    if(!getFoodById(id)) S.temp.splice(i,0,food); // Undo on the other device may have brought it back already
+    backToday(id,n,skip);
     S.relaxSteps={...steps}; // settleSteps() may have given some back meanwhile
     dayChanged();
   });
@@ -4402,6 +4420,7 @@ function aiAddFood(args){
   };
   if(args.permanent) S.custom.push(food); else S.temp.push(food);
   const added=aiFoods().find(x=>x.f.id===food.id).name;
+  AI.told.set(added.toLowerCase(),food.id); // one of that name may have gone with the day, and the next call means this one
   const r={ok:true,added,cal:food.cal,permanent:!!args.permanent,extras:food.extras,vtags:food.vtags};
   if(ate&&aiServe(food.id,ate)) return aiDayDone({...r,eaten:[{food:added,servings:ate}]});
   saveState(); render();

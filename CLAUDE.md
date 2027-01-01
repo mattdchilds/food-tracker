@@ -230,16 +230,16 @@ every 15 s. Silent when the PC is away. The PC's file is the backup too, older o
 
 - The server takes a save only on top of the newest `rev`; else the app gets the other copy and `joinDocs(base, mine, theirs)` joins them, `base` being the last common copy (`lk('sync')`).
   Field by field the later change; servings and exercise **add up**, so a wrong base counts food twice. Without one the larger number counts, past days too, and an empty day never wins.
-- So a save on its way is kept (`sent`), the server names the last it took of each device (`acks`), and one not answered goes again unchanged under the same `id`: a new `id` would count its food twice.
-  No room for the base: the window holds it (`_sync`); read it through `syncKept()`.
+- So a save on its way is kept (`sent`), the server names the last it took of each device (`acks`), and one not answered goes again unchanged under the same `id`: a new one would count its food twice.
+  No room for the base: IndexedDB holds it, its name stays in `lk('sync')`; `await findSync()`, then read it through `syncKept()`.
 - Copies are compared as seen from the same day (`asOf`). What a device works out by itself (`SETTLED`, frozen calories, scores) is no change (`changedSince`), or an idle PC would end the phone's day; only the score of a day over in both is.
   A new field that is worked out and not entered belongs in that list.
-- `takeDoc()` saves the outcome as another window would, and `rolloverIfNeeded()` loads it: dialogs, workers and waiting taps need nothing of their own.
+- `takeDoc()` saves the outcome as another window would, and `rolloverIfNeeded()` loads it. All of it or nothing: a key it writes goes in `before` too.
 - **Joining: the phone goes first** (his ask: nothing on it may be lost). One in use (`HIST` over 2 days) puts its own before the copy, a new one adds to it. Any other browser waits for a copy with a `rev` (0: from before sharing,
   the phone's goes over it), then takes it whole; what it had goes to `data/aside/` first. Ticked by hand, it asks first. While shared, a linked file is only written.
 - `pcSilent()`: two days without the PC (never reached: from the first try, `pcTried`), or Chrome in the way, is a dot on the menu button and words in the menu, where nothing moves the cards.
 - **The server** answers only the Pages origin and, over Tailscale, only the user's own login: keep both checks. No request may wait for `tailscale status` (30 s on a full PC): `data/tailnet.json` keeps its answer (`Owner`).
-  A damaged copy is answered with the newest older one that reads (`Store.newest`). New code comes with a restart. `tools/pc-copy/setup.cmd`, the one-time switch-on, he runs himself.
+  A damaged copy is answered with the newest older one that reads (`Store.newest`). New code comes with a restart. `setup.cmd` there he runs himself, once.
 - **No new copy for days?** `data/asked.json` says when a phone or a PC last asked and what came of it (what is not Android counts as PC); no line of the phone's: it never got here.
   Chrome asks before the app may reach the PC, and once refused it fails like a PC that is off: `pcBlocked` and `setPcCopy()` look the permission up, and the line in Library and backup says so.
 
@@ -277,7 +277,7 @@ While you work, run what the change touches. At the end once `python tools/all-c
 | `python tools/ai-check.py SEED` | 20 s | the assistant, against a stand-in as strict as OpenAI's server; an odd seed has Claude on the PC too |
 | `python tools/open-check.py` | 40 s | `docs/sw.js`: opens the app without network, on a slow or broken one, and over updates. The other checks shut the service worker out |
 | `python tools/file-check.py` | 15 s | Export, Import, the linked file: the real download and file chooser, a second window or browser saving meanwhile |
-| `python tools/pc-copy/check.py SEED` | 40 s | the server, `libraryData`, `applyLibrary`, the day's fields, the day boundary, sharing: three devices at random, no planner |
+| `python tools/pc-copy/check.py SEED` | 40 s | the server, `libraryData`, `applyLibrary`, the day's fields, the day boundary, sharing: three devices at random, a full browser, no planner |
 | `python tools/pc-copy/both-check.py SEED` | 45 s | waiting taps, `settleSteps`, what a day holds: two devices on one day, with the planner |
 
 `solver-check` and `body-sim` cut functions out of the HTML by name: a renamed one stops them with "not found". A new button or dialog is in `press-check` by itself, a new check goes in `jobs()`.
