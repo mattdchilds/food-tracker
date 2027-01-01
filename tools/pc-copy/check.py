@@ -380,27 +380,38 @@ def ended_in_the_other_window(phone):
     """A tap waits in one window while the other ends the day: it counts on the day it was tapped, a temporary food too, and not on the next."""
     p = phone()
     p.evaluate(FILL)
-    p.evaluate("() => { S.temp.push({id: 'stew', name: 'Stew', cal: 500, category: '', extras: {}}); dayChanged(); }")
     w = p.context.new_page()
     w.goto(p.url)
     w.on('dialog', lambda d: d.accept())
-    see = "d => [HIST[d].servings, S.body.days[d].r, S.servings, _waiting.length]"
-    p.evaluate("() => { patchFood('c1', f => ({...f, cal: 100})); dayChanged(); }")
-    w.evaluate("() => { rolloverIfNeeded(); forceAddServing('c1'); }")
-    day = p.evaluate("() => { rolloverIfNeeded(); for (const id of ['stew', 'c1', 'stew']) tapFood(id); return S.dayDate; }")
-    w.evaluate("() => endDayNow()")
-    p.evaluate("() => { if (rolloverIfNeeded()) render(); }")
-    w.evaluate("() => { if (rolloverIfNeeded()) render(); }")
-    same('taps that wait here, the day ended in the other window: they count on their own day, once', [pg.evaluate(see, day) for pg in (p, w)], [[{'c1': 2, 'stew': 2}, 1200, {}, 0]] * 2)
-    day = p.evaluate("() => { tapFood('c1'); return S.dayDate; }")
-    w.evaluate("() => { tapFood('c2'); dayChanged(); }")
-    p.evaluate("() => { if (rolloverIfNeeded()) render(); }")
-    same('  the other window only saved: both wait on, each in its own', [pg.evaluate("() => _waiting") for pg in (p, w)], [['c1'], ['c2']])
+    has = "() => ['mark', 'waiting'].map(k => localStorage.getItem(lk(k)))"
+
+    def do(pg, what, *arg):
+        """Chrome tells one window of the other's save some 20 ms late: closer than a hand can come, so it waits for that first."""
+        for _ in range(200):
+            if p.evaluate(has) == w.evaluate(has):
+                break
+            p.wait_for_timeout(15)
+        return pg.evaluate(what, *arg)
+    look = "() => { if (rolloverIfNeeded()) render(); }"
+    do(p, """() => { S.temp.push({id: 'stew', name: 'Stew', cal: 500, category: '', extras: {}}); patchFood('c1', f => ({...f, cal: 100, extras: {sugar: 45}})); dayChanged(); }""")
+    do(w, "() => { rolloverIfNeeded(); forceAddServing('c1'); }")
+    day = do(p, "() => { rolloverIfNeeded(); S.relaxSteps = {sugar: 12}; saveState(); for (const id of ['stew', 'c1', 'stew']) tapFood(id); return S.dayDate; }")
+    do(w, "() => { rolloverIfNeeded(); endDayNow(); }")
+    for pg in (p, w):
+        do(pg, look)
+    same('taps that wait here, the day ended in the other window: they count on their own day, once',
+         [do(pg, "d => [HIST[d].servings, S.body.days[d].r, S.servings, _waiting.length]", day) for pg in (p, w)], [[{'c1': 2, 'stew': 2}, 1200, {}, 0]] * 2)
+    same('  and it is judged by the goals as they were loosened', do(p, """d => { const r = HIST[d], by = relaxSteps => completionPctFor({...r, relaxSteps});
+      return [r.completionPct === by({sugar: 12}), by({sugar: 12}) > by({}), r.relaxScore]; }""", day), [True, True, 12])
+    day = do(p, "() => { tapFood('c3'); return S.dayDate; }")
+    do(w, "() => { tapFood('c2'); dayChanged(); }")
+    do(p, look)
+    same('  the other window only saved: both wait on, each in its own', [do(pg, "() => waiting()") for pg in (p, w)], [['c3'], ['c2']])
     for pg in (p, w):
         pg.evaluate("() => daysOn(2)")
     for pg in (w, p, w):
-        pg.evaluate("() => { if (rolloverIfNeeded()) render(); }")
-    same('  midnight, the other window first: each counts on its own day', [pg.evaluate("d => [HIST[d].servings, S.servings, _waiting.length]", day) for pg in (p, w)], [[{'c1': 1, 'c2': 1}, {}, 0]] * 2)
+        do(pg, look)
+    same('  midnight, the other window first: each counts on its own day', [do(pg, "d => [HIST[d].servings, S.servings, _waiting.length]", day) for pg in (p, w)], [[{'c2': 1, 'c3': 1}, {}, 0]] * 2)
 
 
 def target_of_both(phone):

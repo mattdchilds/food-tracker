@@ -1611,7 +1611,7 @@ function importLibraryJSON(){
 }
 
 function loadState(){
-  const was = S.dayDate; // none: the app was just opened
+  const was = S.dayDate, steps = S.relaxSteps; // no date: the app was just opened
   _mark = LS.get(lk('mark'), null);
   // Library: goals + overrides + custom from localStorage (fast sync load; may be overridden by file)
   const saved = LS.get(lk('goals'), null);
@@ -1626,7 +1626,7 @@ function loadState(){
   // Daily state stays in localStorage (ephemeral)
   loadDayState();
   HIST = LS.get(lk('hist'), {}) || {};
-  if(S.dayDate!==was) takeWaiting(was);
+  if(S.dayDate!==was) takeWaiting(was, steps);
   _histDay = null; _trailCache = null;
   ensureHistory();   // finalize any past day keys into HIST
   loadPrecomp();
@@ -3425,7 +3425,7 @@ let _waitingKept=false;
 function keepWaiting(ids){
   const all=LS.get(lk('waiting'),{});
   _waiting=ids;
-  if(ids.length) all[_window]={date:S.dayDate,ids}; else if(all[_window]) delete all[_window]; else return;
+  if(ids.length) all[_window]={date:S.dayDate,ids,steps:S.relaxSteps}; else if(all[_window]) delete all[_window]; else return;
   _waitingKept=LS.set(lk('waiting'),all)&&ids.length>0;
   _unsaved.delete(lk('waiting')); // no room: this window still has them
 }
@@ -3434,19 +3434,20 @@ function waiting(){
   return _waiting;
 }
 // The app is opened: what was tapped today waits on, what was tapped on a day before counts there.
-// Or another window ended the day `was` under this one: the same for its own taps, not for those of a window still open
-function takeWaiting(was){
+// Or another window ended the day `was` under this one: the same for its own taps, not for those of a window still open.
+// The steps go along, as a day that is over no longer has them, and its score goes by them
+function takeWaiting(was, steps){
   const all=LS.get(lk('waiting'),{}), today=[], own=was+_window;
   if(was){
     const ids=waiting().filter(id=>id!==_asking);
-    delete all[_window]; if(ids.length) all[own]={date:was,ids};
+    delete all[_window]; if(ids.length) all[own]={date:was,ids,steps};
   }
   if(!was&&!Object.keys(all).length) return;
-  for(const [w,{date,ids}] of Object.entries(all)){
+  for(const [w,{date,ids,steps}] of Object.entries(all)){
     if(was&&w!==own) continue;
     if(date>=S.dayDate) today.push(...ids);
     else{
-      const day=LS.get(dayKeyFor(date),null)||{servings:{},nth:slatesIn(HIST[date])||undefined,calGoal:HIST[date]?.calGoal||dayState().calGoal};
+      const day=LS.get(dayKeyFor(date),null)||{servings:{},relaxSteps:steps,nth:slatesIn(HIST[date])||undefined,calGoal:HIST[date]?.calGoal||dayState().calGoal};
       const foods=[...allFoods(),...(day.temp||HIST[date]?.temp||[])].filter(f=>!f.archived);
       for(const id of ids) if(!day.excluded?.[id]&&foods.some(f=>f.id===id)) day.servings[id]=(day.servings[id]||0)+1;
       if(!LS.set(dayKeyFor(date),day)) continue; // no room: next time

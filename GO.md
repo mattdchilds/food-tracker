@@ -56,7 +56,8 @@ Newest first: date, item, what came of it. Older than these: **In short**, below
   Left, read in the code: with a weigh-in on each while apart the shared target stands, and the other weigh-in moves it only the next morning.
   Proof: `ended_in_the_other_window` and `target_of_both` in `pc-copy/check.py`, wrong on v123, right now. `all-check` 124: 16 of 17 clean.
   The other, `ai-check` 124: two foods gone right after a second window saved. Not explained; not seen again in three runs of the same seed here, nor in three on v123. That seed shares with no PC and has no waiting tap, so the two mends do no work in it. On the Menu.
-  CODEX
+  Codex on this commit: one find, true, played before and after: the tap counted, but the day that was over was then judged without the steps it had loosened, and could drop out of the week. The steps go along with the waiting taps now.
+  After that `all-check` 324 with `--only` check, both, days, ai, names: all clean; the rest not run again.
   Not covered: his phone.
 
 - **2027-01-01, lead of the search for faults in what is saved: food lost or counted twice when phone and PC share.** `CACHE_VERSION` v123.
