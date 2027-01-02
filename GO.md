@@ -54,7 +54,7 @@ Newest first: date, item, what came of it. Older than these: **In short**, below
   12-24, 12-25 and 12-29 to 01-01 come out at the very score the app kept then (2, 27, 8, 6, 5, 40); older days do not, as goals and foods have changed since. Nothing to mend; a next go need not repeat it.
   His foods' numbers looked through as well: no slip seen; only archived foods lack numbers.
   **The mend:** a browser that had never held the last day, and took the PC's copy after more than 60 days, lost that day's calories in Weight. `asOf` hands them to `body.days` now, as `finalizeHistory` does.
-  Proof: `two_months_away` in `pc-copy/check.py`, wrong on v127, right now. `all-check` 60674: all 17 clean. @@CODEX@@
+  Proof: `two_months_away` in `pc-copy/check.py`, wrong on v127, right now. `all-check` 60674: all 17 clean. Codex: nothing found.
   Not covered: his phone.
 
 - **2027-01-02, free time: a second open window no longer puts its old plate over a food just tapped** (from the Menu). `CACHE_VERSION` v127.
