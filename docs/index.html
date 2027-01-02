@@ -3371,10 +3371,11 @@ function describeRelaxChange(g, n){
 }
 
 let _asking=null; // the food the dialog asks about, until it is answered
+let _askDay='', _askAgain=false; // the day it asks of, and whether that day has changed since: nextTap() asks anew
 // p = {n, steps}: what adding f does to the score and the day's whole new step
 // set, as in S.push. Without it the dialog asks, and draws itself again.
-function openRelaxDialog(f, p){
-  _asking=f.id;
+function openRelaxDialog(f, p, later){
+  _asking=f.id; _askDay=S.dayDate; _askAgain=!!later;
   cancelFewest(); // the day's own question waits until this closes
   const rows=p?Object.entries(stepChanges(p.steps)).map(([gid,n])=>{ const g=S.goals.find(x=>x.id===gid); return g?describeRelaxChange(g,n):''; }).join(''):'';
   openModal(`<h2>${esc(f.name)}${tempTag(f)}</h2>
@@ -3385,14 +3386,15 @@ function openRelaxDialog(f, p){
       <button type="button" class="btn" id="btn-track-add">Only track today</button>
       <button type="button" class="btn btn-cancel">Cancel</button>
     </div>`);
-  const yes=(id,first)=>document.getElementById(id).addEventListener('click',()=>{
-    if(_asking!==f.id){ tapFood(f.id); return; } // the day changed under the question and closed it: asked of the day it is now
+  const yes=(id,first)=>document.getElementById(id).addEventListener('click',ev=>{
+    if(_asking!==f.id){ tapFood(f.id); return; } // another day began under the question and closed it: asked of the day it is now
+    if(!ev.currentTarget.isConnected) return; // this very press found another window's save: the question is drawn anew
     _asking=null; closeModal();
     first(); forceAddServing(f.id);
   });
   yes('btn-relax-add',()=>{ S.relaxSteps={...p.steps}; }); // the whole set: it may hand steps back too
   yes('btn-track-add',enterTrackingMode);
-  if(!p) askFewest(f.id, m=>{
+  if(!p&&!later) askFewest(f.id, m=>{
     const el=document.getElementById('relax-wait'); if(!el) return; // another dialog took its place
     if(m) openRelaxDialog(f, {n:m.total-totalSteps(S.relaxSteps), steps:m.steps});
     else document.getElementById('btn-relax-add').remove(), el.textContent='It does not fit even with every goal loosened. “Only track today” adds it and stops planning for today.';
@@ -3475,6 +3477,12 @@ function takeWaiting(was, steps){
   keepWaiting(today);
 }
 function nextTap(){
+  if(_askAgain&&!_computing&&!_incComputing){ // the open question, of the day as it is now: a fresh tap too
+    const id=_asking, fits=S.trackingMode||isExcluded(id)||computeFeasibility()[id]!==false;
+    _askAgain=false;
+    if(fits){ _asking=null; closeModal(); }
+    tapFood(id); return;
+  }
   let ids=waiting();
   while(ids.length&&!allFoods().some(f=>f.id===ids[0]&&!f.archived)) keepWaiting(ids=ids.slice(1)); // deleted or put away meanwhile
   if(!ids.length||_computing||_incComputing||dialogOpen()) return;
@@ -3657,12 +3665,12 @@ function closeModal(){
   _closer?.destroy(); _closer=null;
   document.getElementById('overlay').classList.add('h');
   document.getElementById('app').inert=false;
-  _back?.focus({preventScroll:true}); _back=null;
+  _back?.focus({preventScroll:true}); _back=null; _askAgain=false;
   if(_asking){ keepWaiting(waiting().filter(id=>id!==_asking)); _asking=null; } // no to a food is no to its other taps too
   cancelFewest(); setTimeout(render);
 }
 // The day changed, or another window saved, under an open dialog (the phone was put away with
-// it): one that speaks of the day is drawn again, a question about the day before is dropped.
+// it): one that speaks of the day is drawn again, a question about the day before is dropped, one of today asked anew.
 // What was typed stays.
 function refreshDialog(){
   const box=document.getElementById('mbox'), has=q=>box.querySelector(q), sheet=has('#sheet-say'), date=has('#wt-date');
@@ -3673,7 +3681,11 @@ function refreshDialog(){
   else if(has('[data-skip]')) openSkipDays();
   else if(has('[data-edit-g]')) openSettings();
   else if(has('[data-cat-edit]')) openCategoriesModal();
-  else if(has('#btn-track-add,.cmp,[data-cmp-cat]')) closeModal(); // does not fit, Compare
+  else if(has('#btn-track-add')){ // does not fit
+    const f=_askDay===S.dayDate&&getFoodById(_asking);
+    if(f&&!f.archived){ openRelaxDialog(f,null,true); setTimeout(render); } else closeModal();
+  }
+  else if(has('.cmp,[data-cmp-cat]')) closeModal(); // Compare
 }
 document.getElementById('mbox').addEventListener('input',ev=>{
   _typed=true;

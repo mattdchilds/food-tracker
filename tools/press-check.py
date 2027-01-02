@@ -2,7 +2,7 @@
 
     python tools/press-check.py [SEED] [--seconds 50] [--wide] [--page docs/index.html] [--lib FILE]
 
-A press, a number or name typed, a day that goes by, a reload; the assistant is a stand-in. After each: no error, what
+A press, a number or name typed, a day that goes by, a reload; the assistant is a stand-in that uses every tool, and its answers come while other things are pressed. After each: no error, what
 is on the screen reads as words and numbers and fits the window, what is changed in place is as if drawn anew, a redraw takes nothing from under the finger, what is in memory is saved, a finished day keeps its
 calories, a reload brings back the same day, and the steps held are the fewest that will do. What it reports is a lead, with the
 presses before it: on a full PC "never settles" may only be slow. Two seeds at a time, each a process of its own.
@@ -187,19 +187,28 @@ window.__looks = () => { const h = id => { const c = document.getElementById(id)
 """
 
 
-def assistant(rng):
-    """Stands in for the assistant's server: a tool to use first, then a few words."""
+def assistant(rng, late):
+    """Stands in for the assistant's server: a tool or two to use first, then a few words. Its answers go in `late`: the day goes on meanwhile."""
     def answer(route):
         body = json.loads(route.request.post_data or '{}')
         done = any(i.get('type') == 'function_call_output' for i in body.get('input', []))
         names = re.findall(r'^- (.+?): \d+ cal,', body.get('instructions', ''), re.M) or ['Chili']
-        call = rng.choice([
-            ('add_food', {'name': rng.choice(['Chili', 'Taco <b>', names[0]]), 'cal': rng.choice([250, 611.4]), 'extras': {'pro': 12.5, 'sugar': rng.choice([4, -3])}, 'maxServings': rng.choice([2, 12]), 'permanent': rng.random() < .4}),
+        some = lambda: rng.sample(names, min(len(names), rng.choice([1, 1, 2])))
+        calls = rng.sample([
+            ('add_food', {'name': rng.choice(['Chili', 'Taco <b>', names[0]]), 'cal': rng.choice([250, 611.4]), 'extras': {'pro': 12.5, 'sugar': rng.choice([4, -3])}, 'maxServings': rng.choice([2, 12]), 'permanent': rng.random() < .4,
+                          'eaten': rng.choice([0, 0, 1, 3])}),
             ('update_foods', {'updates': [{'food': rng.choice(names), 'cal': rng.choice([320, 5200]), 'extras': {'pro': 9, 'health': .5}}, {'food': 'No such food', 'cal': 3}]}),
-            ('add_food', {'name': '', 'cal': 'x', 'extras': None})])
+            ('log_eaten', {'foods': [{'food': f, 'servings': rng.choice([1, 1, 2, -1])} for f in some()]}),
+            ('log_eaten', {'foods': [{'food': f} for f in some()]}),
+            ('log_exercise', {'cal': rng.choice([150, 320, -100])}),
+            ('log_weight', {'lb': rng.choice([171.4, 176])}),
+            ('put_away', {'foods': some(), 'how': rng.choice(['archive', 'delete', 'delete'])}),
+            ('set_goal', rng.choice([{'goal': 'pro', 'number': 1.5, 'per': 'weight'}, {'goal': 'pro', 'number': 90, 'per': 'day'}, {'goal': 'sodium', 'number': 1900, 'per': 'day'}, {'goal': 'cal', 'number': 1900, 'per': 'day'}])),
+            ('add_food', {'name': '', 'cal': 'x', 'extras': None})], rng.choice([1, 1, 2, 3]))
         out = [{'type': 'message', 'content': [{'type': 'output_text', 'text': 'Done.'}]}] if done else \
-              [{'type': 'function_call', 'name': call[0], 'call_id': 'c1', 'arguments': json.dumps(call[1])}]
-        route.fulfill(json={'id': 'r%d' % rng.randrange(10**6), 'output': out}, headers={'Access-Control-Allow-Origin': '*'})
+              [{'type': 'function_call', 'name': n, 'call_id': 'c%d' % i, 'arguments': json.dumps(c)} for i, (n, c) in enumerate(calls)]
+        said = '' if done else 'the assistant: ' + '; '.join('%s %s' % (n, json.dumps(c)[:110]) for n, c in calls)
+        late.append((said, lambda: route.fulfill(json={'id': 'r%d' % rng.randrange(10**6), 'output': out}, headers={'Access-Control-Allow-Origin': '*'})))
     return answer
 
 
@@ -223,6 +232,35 @@ def real_presses(pg, fault):
         fault(what)
 
 
+def asked_anew(pg, idle, fault):
+    """A food that does not fit asks, and the day changes under the question: by the assistant, or another window. It asks anew, and no tap is lost or taken by the old numbers."""
+    for how in ('weigh-in', 'more eaten', 'taken off', 'another window'):
+        pg.evaluate("""() => { closeModal(); HIST = {}; S.goals = mergeGoals([]); S.servings = {}; S.excluded = {}; S.relaxSteps = {}; S.temp = []; S.custom = []; S.trackingMode = S.skipDay = false; S.exCals = 0; S.body.on = false;
+          for (const [id, cal] of [['qa', 300], ['qb', 300], ['qbig', 1500], ['qc', 400], ['qd', 200]]) S.custom.push({id, name: id, cal, maxServings: 9, extras: {pro: cal / 10, health: .8, sugar: 0}, category: ''});
+          S.goals.find(g => g.id === 'cal').goal = 2000; S.goals.forEach(g => { if (g.id !== 'cal') g.enabled = false; }); S.servings = {qa: 1, qb: 1}; dayChanged(); }""")
+        idle()
+        pg.evaluate("tapFood('qbig')")
+        pg.wait_for_timeout(100)
+        if not pg.evaluate("!!document.getElementById('btn-relax-add')"):
+            fault('the food that does not fit asks nothing')
+            continue
+        pg.evaluate("""how => { AI.day = S.dayDate; AI.date = S.dayDate; window.__sure = document.getElementById('btn-relax-add');
+          if (how === 'weigh-in') aiExecTool('log_weight', {lb: 171}); else if (how !== 'another window') aiExecTool('log_eaten', {foods: [{food: 'qa', servings: how === 'taken off' ? -1 : 1}]});
+          else { const k = dayKeyFor(S.dayDate), d = JSON.parse(localStorage.getItem(k)); d.servings.qa = 2; localStorage.setItem(k, JSON.stringify(d)); localStorage.setItem(lk('mark'), '"elsewhere"'); __sure.click(); } }""", how)
+        now = pg.evaluate('[S.servings.qbig || 0, totalSteps(S.relaxSteps), dialogOpen()]')
+        if how != 'taken off' and now != [0, 0, True]:
+            fault('the day changed by %s under a question: %s, and it should still ask' % (how, now))
+        for _ in range(100):
+            if pg.evaluate("!_askAgain && !_computing && !_incComputing && !document.getElementById('relax-wait')"):
+                break
+            pg.wait_for_timeout(20)
+        n = pg.evaluate("() => { const b = dialogOpen() && document.getElementById('btn-relax-add'); if (!b) return null; const n = +b.innerText.match(/[(](.*)[)]/)?.[1]; b.click(); return n; }")
+        idle()
+        big, held = pg.evaluate('[S.servings.qbig || 0, totalSteps(S.relaxSteps)]')
+        if big != 1 or held != (n or 0) or (n is None) != (how == 'taken off'):
+            fault('the day changed by %s under a question: %d added, %d steps held, the button said %s' % (how, big, held, n))
+
+
 def main():
     a = argparse.ArgumentParser()
     a.add_argument('seed', nargs='?', type=int, default=1)
@@ -235,7 +273,7 @@ def main():
     html = open(a.page, encoding='utf-8').read()
 
     from playwright.sync_api import sync_playwright
-    rng, trail, found, been = random.Random(a.seed), [], {}, Counter()
+    rng, trail, found, been, late = random.Random(a.seed), [], {}, Counter(), []
 
     def fault(what):
         if what not in found:
@@ -245,13 +283,27 @@ def main():
         b = p.chromium.launch()
         ctx = b.new_context(viewport={'width': 1600, 'height': 900} if a.wide else {'width': 412, 'height': 840}, service_workers='block')
         ctx.route('**/*', lambda r: r.fulfill(body=html, content_type='text/html; charset=utf-8') if r.request.url == URL else r.abort())
-        ctx.route('https://api.openai.com/**', assistant(rng))
+        ctx.route('https://api.openai.com/**', assistant(rng, late))
         ctx.add_init_script(INIT)
         pg = ctx.new_page()
         pg.on('pageerror', lambda e: fault('error: ' + str(e)[:200]))
         pg.on('console', lambda m: m.type == 'error' and 'Failed to load' not in m.text and fault('console: ' + m.text[:200]))
 
+        def answers():                                           # what the assistant was asked comes now
+            while late:
+                said, go = late.pop(0)
+                if said:
+                    trail.append(said)
+                    been['the assistant'] += 1
+                go()
+                pg.wait_for_timeout(rng.choice([0, 5, 30]))
+
         def settle():
+            for _ in range(8):                                   # a tool, then its words
+                answers()
+                if not pg.evaluate('AI.busy'):
+                    break
+                pg.wait_for_timeout(50)
             try:
                 # not wait_for_function: it uses eval, which the page's own rules (its Content-Security-Policy) refuse
                 assert pg.evaluate('async () => { const end = performance.now() + 40000; while (!__idle()) { if (performance.now() > end) return false; await new Promise(r => setTimeout(r, 50)); } return true; }')
@@ -277,6 +329,8 @@ def main():
             fault(what)
         pg.evaluate("d => { S.custom = []; S.goals = mergeGoals([]); S.categories = DEF_CATEGORIES.map(c => ({...c})); if (d) applyLibrary(d); saveState(); render(); }", lib)
         real_presses(pg, fault)
+        asked_anew(pg, settle, fault)
+        pg.evaluate("d => { S.custom = []; S.goals = mergeGoals([]); S.body.weights = []; if (d) applyLibrary(d); saveState(); }", lib)
         pg.evaluate("t => { S.servings = {}; S.trackingMode = t; saveState(); render(); document.activeElement.blur(); scrollTo(0, 0); }", pg.evaluate('__tracked'))
         start, n, reloads = time.time(), 0, 0
         while time.time() - start < a.seconds:
@@ -288,6 +342,10 @@ def main():
                 fault(what)
             if rng.random() < .3:
                 pg.wait_for_timeout(rng.choice([20, 100, 400]))
+            if rng.random() < .2 and pg.evaluate("() => { if (AI.busy || dialogOpen()) return false; if (!aiKey()) LS.set(lk('ai_key'), 'none'); openAIModal(); document.getElementById('chat-inp').value = 'I ate'; document.getElementById('chat-send').click(); if (__r() < .8) closeModal(); return true; }"):
+                trail.append('asks the assistant')
+            if rng.random() < .4:
+                answers()
             if n % 25 == 0:
                 if not settle():
                     continue

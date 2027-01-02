@@ -150,7 +150,8 @@ list, and asks first; only a temporary food goes unasked, with Undo. A dialog is
 - `settleSteps()` waits while one is open, so `closeModal()` ends with a `render()`.
 
 **Taps that wait.** A tap made while the check runs, the first food of a day too, is kept in `_waiting`, named in the banner, and taken as a fresh tap after (`nextTap`).
-Cancel in the loosen dialog (`_asking`) drops that food's other taps; a food deleted or archived meanwhile is passed over. A day that ends meanwhile, here or on the
+Cancel in the loosen dialog (`_asking`) drops that food's other taps; a food deleted or archived meanwhile is passed over. The day changed under that question
+(the assistant, another device): it stays open and is asked anew (`_askAgain`), and a press on its old button does nothing. A day that ends meanwhile, here or on the
 other device, counts them on that day, unasked (`countWaiting`). They are in `lk('waiting')` too: `takeWaiting` counts on the day of the tap what a closed window
 left, and a window's own when another one ended the day. Change the list only through `keepWaiting()` and read it through `waiting()`, or a tap counts twice.
 
@@ -275,7 +276,7 @@ While you work, run what the change touches. At the end once `python tools/all-c
 | `node tools/names-check.js` | 1 s | anything: it finds calls to functions that no longer exist, which kill only the screens that call them |
 | `node tools/body-sim.js` | 7 s | the weight estimate: made-up dieters |
 | `node tools/solver-check.js` | 9 s; 30 on a full PC | the worker, a goal type, a step rule, the rough estimate: 1,500 made-up days, half with odd numbers, against every possible plate |
-| `python tools/press-check.py SEED` | 1 min | a screen, a form or saving: Save in every form untouched, then presses at random. With `--wide` too (an odd seed starts in the table) |
+| `python tools/press-check.py SEED` | 1 min | a screen, a form or saving: Save in every form untouched, then presses at random while the assistant answers late. `--wide` too (odd seed: the table) |
 | `python tools/plan-check.py SEED` | 35 s | tapping, loosening, `settleSteps`, `goalInfo`, the food page, the week's lines, the worker: eats days by the cards, some with parked, self-made or half-filled goals, and holds the page to its word |
 | `python tools/days-check.py SEED` | 40 s | the day boundary, `HIST`, the week, `syncBodyDays`, `applyAutoGoal`, the backup: lives through months, without the planner |
 | `python tools/ai-check.py SEED` | 20 s | the assistant, against a stand-in as strict as OpenAI's server; an odd seed has Claude on the PC too |
