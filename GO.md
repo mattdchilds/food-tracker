@@ -46,6 +46,15 @@ Candidate free-time work, one line each.
 
 Newest first: date, item, what came of it. Older than these: **In short**, below.
 
+- **2027-01-02, Check, bugs: the PC's window with the real mouse and real keys** (cards and table). `CACHE_VERSION` v134.
+  Some 150 presses a run, three runs: cards, + and −, heads, folds, names typed and Enter, a press held while the page draws; each had to reach its own food, once.
+  **One fault, on the phone too, mended:** a dialog closed by a press beside it left the whole window deaf for 0.4 s, and each press lost in that time began it anew. The guard against a quick second press took "the same place" for all that lay behind the dialog.
+  Lost on v133: 19 presses in three runs; after the mend none. Close, and the same spot pressed twice, are guarded as before.
+  **A small one beside it, mended:** with Shift+Tab the ⋯ and a group's name could have the focus under the bar at the top or the table's head (13 of 87 stops at 1,100 x 700, now none).
+  Left: on a narrow window To buy and the library banner's buttons still do that; the phone has no Tab. Quick − presses: once a food is gone, the next one moves under the finger and that press is not counted, by design.
+  Proof: `press-check` plays both with the real mouse (4 faults on v133, none now). `all-check` 77080: 16 of 17 clean. The other, `press` 77080 (never settles), had typed 99,999 of exercise: the known limit below. `--only press,names` 77090 after it: clean. Codex: nothing found.
+  Not covered: his phone.
+
 - **2027-01-02, his to-do 1a27: the assistant says it once, and shorter** (he approved all five points). `CACHE_VERSION` v133.
   The patch kept in `I:/go/data/shown/meals-design-20270102/` went in as it was; what it changes stands in the design entry below.
   Proof: played at 412 x 840 and 1,600 x 900, with five answers of the real Claude (a Big Mac, a food beside one that does not exist, dinner): one to three sentences or three ideas, and no number the app's own line has.
@@ -130,7 +139,7 @@ What the entries before those say that still counts. The whole story: `git show 
 - The app does not learn what a kind of exercise burns: the scale cannot tell it, not in three years, and an error goes into the burn. "Nevermind then" (d47d): build no learner, do not ask again. The sums, and METs: `git show a327376:GO.md`.
 - Temporary foods go in one tap (5ca8); To buy stands beside Archive (e88a); health of .20 and under is red (9acd). To-dos are on the Go page, not in this app (3d67).
 
-**Last checks of each kind:** bugs 12-30, 01-02 (his real days replayed; every Undo; a skip taken back), security 12-28, 12-29 (Claude on the PC), 01-02 (what came since, wrong values in every field of a copy); speed 12-27, 12-28 (the planner with more foods; taps, dialogs, opening), 12-30 (the same beside v104, a year of data, the assistant); stranger 12-27, 12-30 (Goals, groups, library); design 12-25 (daily screens), 12-28 (the rest; long names, small and wide screens, larger letters; the Menu's ideas put to him), 01-02 (the assistant); simplify 12-24 (planner), 12-25 (dialogs, assistant, saving), 12-28 (Weight, the styles), 12-30 (sharing, the assistant again), 01-02 (the planner again, all of it read).
+**Last checks of each kind:** bugs 12-30, 01-02 (his real days replayed; every Undo; a skip taken back; the PC's window by real mouse and keys), security 12-28, 12-29 (Claude on the PC), 01-02 (what came since, wrong values in every field of a copy); speed 12-27, 12-28 (the planner with more foods; taps, dialogs, opening), 12-30 (the same beside v104, a year of data, the assistant); stranger 12-27, 12-30 (Goals, groups, library); design 12-25 (daily screens), 12-28 (the rest; long names, small and wide screens, larger letters; the Menu's ideas put to him), 01-02 (the assistant); simplify 12-24 (planner), 12-25 (dialogs, assistant, saving), 12-28 (Weight, the styles), 12-30 (sharing, the assistant again), 01-02 (the planner again, all of it read).
 
 **Never looked at, or not tried**
 - His phone: nothing here was seen or measured on it. Nor the real OpenAI (always a stand-in; Claude was tried for real) and what a web page it reads could talk it into (at worst wrong numbers on his foods).
