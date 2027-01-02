@@ -105,7 +105,7 @@ A goal is never relaxed by a number of its own. Every goal has a **fixed step** 
 
 - `applySteps(g, n)`: `range` goals **widen** and the target never moves; the others slide their threshold, floored at 0. The step size comes from the **raw**
   goal in `S.goals`; passing a relaxed copy from `effGoals()` into `relaxStep`/`effRange` counts twice.
-- The score (the 🔓 at the top) is the steps **held right now**, `totalSteps(S.relaxSteps)`: a food tried and taken off costs nothing. `saveDayState()` writes it as `relaxScore` for `HIST`.
+- The score (the 🔓 at the top) is the steps **held right now**, `totalSteps(S.relaxSteps)`: a food tried and taken off costs nothing. `relaxScore` in the slate is it, for `HIST`.
 - **A few steps is a normal day**: the goals are strict guideline numbers on purpose. Don't loosen a goal to bring the score down, nor draw up to `FEW_STEPS` (3)
   as a warning. `relaxTone(n)` is the one ladder, green / amber / red (0–3 / 4–6 / 7+); a card's +N is coloured by the day it would make (held + N).
 - By **day**, never a running total: `weekRelaxDays()`, drawn by `weekHtml`; `weekRelaxAvg()` is the only weekly figure.
@@ -207,10 +207,11 @@ A slate is `servings`, `exCals`, `excluded`, `trackingMode`, `skipDay`, `relaxSt
 ## Persistence
 
 - **localStorage is the data** (`mpv7_` prefix via `lk()`): library, `day_…`, `hist`, `body`, `precomp`. IndexedDB (`mpv7-lib`) holds the file handle and that file's last text.
-  `initPersistentStorage()` asks the browser to keep it (`_persisted`): that, not the linked file, keeps it safe.
+  `initPersistentStorage()` asks the browser to keep it (`_persisted`).
 - **Two windows share it**, and `saveState()` writes everything a window holds. Each change of a key in `MARKED` leaves a new `mark`, and a window that meets a mark it does not know
   (`isBehind`) loads first: `rolloverIfNeeded()`. A new key that holds data belongs in `MARKED`; write through `LS.set`. What comes back late (a worker, the assistant, a file) must not
-  `saveState()` before `isBehind()` or `rolloverIfNeeded()` was asked: it would put the old copy over the new.
+  `saveState()` before `isBehind()` or `rolloverIfNeeded()` was asked. Chrome tells of the other's save some 20 ms late, so what a window does unasked must not `saveState()` at all:
+  the planner's steps go through `keepSteps()` into `lk('settled')`, for that very slate. Read a stored slate through `slateOf()`, or they are missing.
 - **A save can fail** (all his Pages apps share 5 MB): `LS.set` returns false after dropping the cached plans, and `_unsaved` puts "Not saved" in the notices. Delete an old copy only after `LS.set` of the new said true.
 - **A library with one bad entry is refused whole** (`isLibrary()`), before anything changes: once saved, such an entry leaves the app empty at every launch. A field the screens
   cannot do without belongs in that check. A linked file that fails it is left alone, with a banner.

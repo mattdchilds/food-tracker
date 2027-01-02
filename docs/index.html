@@ -936,6 +936,12 @@ function todayStr(){
 }
 function dateStrDaysAgo(n){return addDays(todayStr(),n>0?-n:0);}
 function dayKeyFor(ds){return lk('day_'+ds);}
+// A date's slate as stored, with the steps the planner settled on since. Those are kept by themselves (keepSteps), and
+// count only for the very slate they were worked out for
+function slateOf(ds){
+  const k=dayKeyFor(ds), day=LS.get(k,null), s=LS.get(lk('settled'),null);
+  return day&&s?.k===k&&s.was===localStorage.getItem(k) ? {...day, relaxSteps:s.steps, relaxScore:totalSteps(s.steps)} : day;
+}
 // The dates that have a slate of their own in this browser
 function slateDates(){
   const key=dayKeyFor('');
@@ -1644,9 +1650,9 @@ function loadDayState(){
   // if today has nothing of its own.
   if(LS.get(dayKeyFor(today), null)===null){
     const future = slateDates().filter(d=>d>today).sort();
-    if(future.length&&LS.set(dayKeyFor(today), {...LS.get(dayKeyFor(future[0]),{}), nth})) for(const d of future) LS.del(dayKeyFor(d));
+    if(future.length&&LS.set(dayKeyFor(today), {...slateOf(future[0]), nth})) for(const d of future) LS.del(dayKeyFor(d));
   }
-  const day   = LS.get(dayKeyFor(today), {servings:{}, exCals:0, excluded:{}, trackingMode:false, nth});
+  const day   = slateOf(today) || {servings:{}, exCals:0, excluded:{}, trackingMode:false, nth};
   S.dayDate      = today;
   S.servings     = day.servings     || {};
   S.exCals       = day.exCals       || 0;
@@ -1697,6 +1703,13 @@ function saveState(){
 function dayChanged(){ saveState(); cancelPrecomp(); startIncFeasCompute(); render(); }
 function saveDayState(){
   LS.set(dayKeyFor(S.dayDate||todayStr()), dayState());
+}
+// Steps the planner took or gave back by itself. No saveState(): two windows do this unasked, and Chrome tells one of the
+// other's save some 20 ms late, so the whole of this one could go over a food just tapped there
+function keepSteps(){
+  const k=dayKeyFor(S.dayDate);
+  LS.set(lk('settled'),{k, was:localStorage.getItem(k), steps:S.relaxSteps});
+  saveLibraryToFile();
 }
 function dayState(){
   return {servings:S.servings, exCals:S.exCals, calGoal:S.goals.find(g=>g.id==='cal')?.goal, excluded:S.excluded, trackingMode:S.trackingMode, skipDay:S.skipDay, relaxSteps:S.relaxSteps||{}, relaxScore:totalSteps(S.relaxSteps), temp:S.temp||[], nth:S.nth};
@@ -1935,7 +1948,7 @@ function finalizeHistory(){
   let changed = false;
   const next = {...HIST}, folded = slateDates().filter(d=>d<today);
   for(const date of folded){
-    const day = LS.get(dayKeyFor(date), null), was = HIST[date];
+    const day = slateOf(date), was = HIST[date];
     if(!day || typeof day !== 'object') continue;
     const rec = pastDay(was, day, S.body.days[date]?.s);
     next[date] = {...rec,
@@ -3406,7 +3419,7 @@ function settleSteps(stuck){
     if(m&&(stuck||m.total<totalSteps(S.relaxSteps))){
       S.relaxSteps={...m.steps};
       startIncFeasCompute();
-      saveState();
+      keepSteps();
     }
     _settled=stepsKey();
     render();
@@ -3453,7 +3466,7 @@ function takeWaiting(was, steps){
     if(was&&w!==own) continue;
     if(date>=S.dayDate) today.push(...ids);
     else{
-      const day=LS.get(dayKeyFor(date),null)||{servings:{},relaxSteps:steps,nth:slatesIn(HIST[date])||undefined,calGoal:HIST[date]?.calGoal||dayState().calGoal};
+      const day=slateOf(date)||{servings:{},relaxSteps:steps,nth:slatesIn(HIST[date])||undefined,calGoal:HIST[date]?.calGoal||dayState().calGoal};
       const foods=[...allFoods(),...(day.temp||HIST[date]?.temp||[])].filter(f=>!f.archived);
       for(const id of ids) if(!day.excluded?.[id]&&foods.some(f=>f.id===id)) day.servings[id]=(day.servings[id]||0)+1;
       if(!LS.set(dayKeyFor(date),day)) continue; // no room: next time

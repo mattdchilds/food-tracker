@@ -58,7 +58,7 @@ window.__faults = () => {
   const flat = gs => JSON.stringify(mergeGoals(gs).map(g => Object.entries(g).sort()));   // opening gives a goal its unused defaults back
   for (const [k, v] of Object.entries(keep)) { const was = localStorage.getItem(lk(k));
     if (was !== null && was !== JSON.stringify(v) && !(k === 'goals' && flat(JSON.parse(was)) === flat(v))) out.push('not saved: ' + k); }
-  const day = LS.get(dayKeyFor(S.dayDate), null);
+  const day = slateOf(S.dayDate);
   if (day) for (const k of ['servings', 'exCals', 'excluded', 'trackingMode', 'skipDay', 'relaxSteps', 'temp'])
     if (JSON.stringify(day[k]) !== JSON.stringify(S[k])) out.push('not saved: today, ' + k);
   if (S.skipDay && (!S.trackingMode || totalSteps(S.relaxSteps))) out.push('a day not tracked is still planned');

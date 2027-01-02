@@ -147,6 +147,26 @@ def main():
             g.evaluate('() => window.__p')
             check('eaten in another window during ' + how, g.evaluate(stored), '{"c1":2}')
 
+        # The planner of a window nobody touches gives steps back just after a food was tapped in another, before Chrome told it: the food stays.
+        # The steps it kept count for the plate they were worked out for, also once that day is over, and for no other
+        c = browser()
+        w, g = window(c), window(c)
+        g.evaluate("() => { askFewest = () => {}; __add('c1', 'Apple'); __add('c2', 'Bread'); serveOne('c1'); S.relaxSteps = {sugar: 9}; dayChanged(); }")
+        w.evaluate("() => { const real = askFewest; askFewest = (id, then) => real(id, m => { askFewest = () => {}; window.__then = () => then(m); }); }")
+        check('the other window asks for fewer steps', w.evaluate('__until(() => window.__then)'))
+        g.evaluate("() => { serveOne('c2'); dayChanged(); }")
+        w.evaluate('() => { const real = isBehind; isBehind = () => false; __then(); isBehind = real; }')
+        check('eaten just before the other window let go of its steps', g.evaluate(stored), '{"c1":1,"c2":1}')
+        kept = '() => { const x = slateOf(todayStr()); return [totalSteps(x.relaxSteps), x.relaxScore, LS.get(dayKeyFor(todayStr())).relaxScore].join(); }'
+        g.evaluate("() => { S.relaxSteps = {sugar: 2}; dayChanged(); S.relaxSteps = {sugar: 1}; keepSteps(); }")
+        check('steps kept by themselves', g.evaluate(kept), '1,1,2')
+        g.evaluate("() => { LS.set(dayKeyFor('2020-01-01'), LS.get(dayKeyFor(todayStr()))); }")
+        check('and not for another day', g.evaluate("() => slateOf('2020-01-01').relaxScore"), 2)
+        g.evaluate("() => { LS.del(dayKeyFor('2020-01-01')); const d = addDays(todayStr(), -1), k = dayKeyFor(d); localStorage.setItem(k, localStorage.getItem(dayKeyFor(todayStr()))); LS.set(lk('settled'), {...LS.get(lk('settled')), k}); finalizeHistory(); }")
+        check('a day over keeps them too', g.evaluate("() => HIST[addDays(todayStr(), -1)].relaxScore"), 1)
+        g.evaluate("() => { S.relaxSteps = {sugar: 2}; serveOne('c1'); S.relaxSteps = {sugar: 3}; dayChanged(); }")
+        check('a plate saved since has its own', g.evaluate(kept), '3,3,3')
+
         # A link from v92, which kept only the file's time: a food deleted without permission stays deleted. An empty file is filled
         g = window(browser())
         g.evaluate("async () => { __add('c1', 'Apple'); __add('c2', 'Bread'); await newLibFile(); await __until(() => !_libSaveTimer); await writeLibraryFile(); }")
