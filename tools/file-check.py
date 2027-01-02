@@ -155,8 +155,9 @@ def main():
         w.evaluate("() => { const real = askFewest; askFewest = (id, then) => real(id, m => { askFewest = () => {}; window.__then = () => then(m); }); }")
         check('the other window asks for fewer steps', w.evaluate('__until(() => window.__then)'))
         g.evaluate("() => { serveOne('c2'); dayChanged(); }")
-        w.evaluate('() => { const real = isBehind; isBehind = () => false; __then(); isBehind = real; }')
+        w.evaluate('async () => { __hide(); await __until(isBehind); const real = isBehind; isBehind = () => false; __then(); isBehind = real; }')
         check('eaten just before the other window let go of its steps', g.evaluate(stored), '{"c1":1,"c2":1}')
+        check('and that plate keeps the steps saved with it', g.evaluate('totalSteps(slateOf(todayStr()).relaxSteps)'), 9)
         kept = '() => { const x = slateOf(todayStr()); return [totalSteps(x.relaxSteps), x.relaxScore, LS.get(dayKeyFor(todayStr())).relaxScore].join(); }'
         g.evaluate("() => { S.relaxSteps = {sugar: 2}; dayChanged(); S.relaxSteps = {sugar: 1}; keepSteps(); }")
         check('steps kept by themselves', g.evaluate(kept), '1,1,2')

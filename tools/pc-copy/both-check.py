@@ -180,6 +180,7 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as data, sync_playw
                     x = rng.choice(['fiber', 'satfat', 'sodium', 'protein', 'sugar']); f = rng.choice([.6, .8, 1.25, 1.6]); trail.append('%d goal %s times %s' % (i, x, f)); did['goal'] += 1
                     pg.evaluate("([id, f]) => { const g = S.goals.find(g => g.id === id); if (g) { if (g.per) g.rate = +(g.rate * f).toFixed(2); g.threshold = Math.round(g.threshold * f); dayChanged(); } }", [x, f])
                 elif r < .89:
+                    if pg.evaluate("todayStr() >= addDays(localDateStr(new Date()), %d)" % (serve.AHEAD - 1)): continue    # the server takes no day further ahead
                     trail.append('%d ends the day' % i); did['ended'] += 1
                     pg.evaluate("() => endDayNow()")
                 elif r < .91:

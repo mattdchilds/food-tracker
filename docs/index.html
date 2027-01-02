@@ -1653,6 +1653,7 @@ function loadDayState(){
     if(future.length&&LS.set(dayKeyFor(today), {...slateOf(future[0]), nth})) for(const d of future) LS.del(dayKeyFor(d));
   }
   const day   = slateOf(today) || {servings:{}, exCals:0, excluded:{}, trackingMode:false, nth};
+  try{ _slate = localStorage.getItem(dayKeyFor(today)); }catch{ _slate = null; }
   S.dayDate      = today;
   S.servings     = day.servings     || {};
   S.exCals       = day.exCals       || 0;
@@ -1701,14 +1702,15 @@ function saveState(){
 }
 // The day, or a goal or food it is judged by, changed: saved, asked of the workers anew, drawn
 function dayChanged(){ saveState(); cancelPrecomp(); startIncFeasCompute(); render(); }
+let _slate=null; // the slate this window last loaded or saved, as stored: what is there by now may be another window's
 function saveDayState(){
-  LS.set(dayKeyFor(S.dayDate||todayStr()), dayState());
+  const day=dayState();
+  LS.set(dayKeyFor(S.dayDate||todayStr()), day); _slate=JSON.stringify(day);
 }
 // Steps the planner took or gave back by itself. No saveState(): two windows do this unasked, and Chrome tells one of the
 // other's save some 20 ms late, so the whole of this one could go over a food just tapped there
 function keepSteps(){
-  const k=dayKeyFor(S.dayDate);
-  LS.set(lk('settled'),{k, was:localStorage.getItem(k), steps:S.relaxSteps});
+  LS.set(lk('settled'),{k:dayKeyFor(S.dayDate), was:_slate, steps:S.relaxSteps});
   saveLibraryToFile();
 }
 function dayState(){
