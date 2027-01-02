@@ -40,11 +40,11 @@ const app = new Function(`
   ${cut('function addUp(', '// ═══')}
   ${cut('function isAvg(', '// Variety is weekly')}
   ${cut('function slugTag(', '\nconst DEF_VARIETY')}
-  ${cut('function tooOften(', '// Tags already')}
+  ${cut('function tooOften(', '// What the worker needs')}
   ${cut('function varietyWorkerCtx(', '// ═══')}
   ${cut('function baseThr(', 'function perText(')}
   ${cut('function niceStep(', '// The day\'s score is')}
-  // the week and today, as _varietyCounts(true) adds them up
+  // the week and today, as the app's own adds them up
   function varietyStats() {
     const n = {...trail.tagServings}; let total = trail.total;
     for (const f of foods) if (S.servings[f.id]) { total += S.servings[f.id]; for (const t of vtagsOf(f)) n[t] = (n[t]||0) + S.servings[f.id]; }
@@ -222,7 +222,7 @@ function check(at) {
 function outOfReach() {
   const foods = Array.from({ length: 40 }, (_, i) => ({ id: 'f' + i, cal: 100 + 10 * i, extras: {}, _cat: '', _vt: ['t' + i] }));
   const goals = [{ id: 'cal', type: 'range', goal: 1900, range: 50 }, { id: 'vd', type: 'variety_min', threshold: 14 }];
-  const day = { foods, goals, variety: { needDistinct: 14, trailCounts: {}, trailTotal: 0 } }, what = 'families out of reach';
+  const day = { foods, goals, variety: { repeatFloor: 3, trailCounts: {}, trailTotal: 0 } }, what = 'families out of reach';
   const [m] = ask({ ...day, mode: 'push', ids: [null], budgetMs: 5000, goals: goals.map(g => ({ ...g, base: g.range || g.threshold, step: g.range || 1 })) });
   same(what, m.total, 2, 'none');
   if (m.steps) same(what, ask(day)[0].canFinish, false, 'none'); // this one has no time limit

@@ -838,9 +838,9 @@ function weekOfFamilies(foods, room, currentServings, variety) {
   const n = foods.length, ids = new Map(), count = [];
   const idOf = t => { if (!ids.has(t)) { ids.set(t, count.length); count.push(0); } return ids.get(t); };
   const tags = foods.map(f => (f._vt || []).map(idOf));
-  const floor = variety.repeatFloor || 3;
-  let total = variety.trailTotal || 0, distinct = 0;
-  for (const [t, c] of Object.entries(variety.trailCounts || {})) if (c > 0) { count[idOf(t)] = c; distinct++; }
+  const floor = variety.repeatFloor;
+  let total = variety.trailTotal, distinct = 0;
+  for (const [t, c] of Object.entries(variety.trailCounts)) if (c > 0) { count[idOf(t)] = c; distinct++; }
   function add(j, s) {
     if (!s) return;
     total += s;
@@ -2057,24 +2057,21 @@ function weekRelaxAvg(){
 const FEW_STEPS = 3;
 function relaxTone(n){ return n<=FEW_STEPS ? 0 : n<=2*FEW_STEPS ? 1 : 2; }
 
-// Metric spend over the window's PAST days (today's own sum counts against the
-// remaining budget through the normal daily goal machinery). Memoized because
+// The plates of the window's PAST days, and what is worked out from them. Kept, as
 // effThr/effGoals sit on hot paths (precompHash runs every render); cleared in
 // saveState() and whenever history changes.
-let _trailCache = null; // {day, byGoal:{goalId:spend}}
-function trailingSpend(g){
+let _trailCache = null; // {day, plates, spend:{goalId:n}, variety}
+function trailing(){
   ensureHistory();
   const day = todayStr();
-  if(!_trailCache || _trailCache.day !== day) _trailCache = {day, byGoal:{}};
-  if(_trailCache.byGoal[g.id] === undefined){
-    let sum = 0;
-    for(const d of weekWindowDates()){
-      if(d === day) continue;
-      if(HIST[d]) sum += addUp(plateOf(HIST[d]), [g]).sums[g.id];
-    }
-    _trailCache.byGoal[g.id] = Math.round(sum*100)/100;
-  }
-  return _trailCache.byGoal[g.id];
+  if(_trailCache?.day !== day) _trailCache = {day, plates:weekWindowDates().filter(d=>d!==day&&HIST[d]).map(d=>plateOf(HIST[d])), spend:{}};
+  return _trailCache;
+}
+// What those days took of a weekly goal. Today's own sum counts against what is left
+// of it through the normal daily goal machinery
+function trailingSpend(g){
+  const t = trailing();
+  return t.spend[g.id] ??= Math.round(t.plates.reduce((n,plate)=>n+addUp(plate,[g]).sums[g.id],0)*100)/100;
 }
 
 // ── Variety: food-family tags over the weekly window ──
@@ -2097,45 +2094,21 @@ const DEF_VARIETY={minTags:8,topPct:25}; // ≥8 distinct families/week; no fami
 const REPEAT_FLOOR=3; // repetition cap only binds once a family has this many servings
 function isVarietyGoal(g){ return g.type==='variety_min'||g.type==='variety_max'; }
 
-// Targets now live on the vdiv/vrep goals (single source of truth; legacy LS
-// values are migrated into them by mergeGoals).
-function varietyCfg(){
-  const vd=S.goals.find(g=>g.type==='variety_min'), vr=S.goals.find(g=>g.type==='variety_max');
-  return {minTags:vd?vd.threshold:DEF_VARIETY.minTags, topPct:vr?vr.threshold:DEF_VARIETY.topPct};
-}
-
-// Servings per tag (past qualifying days re-read from HIST, today live when
-// includeToday). A multi-tag food counts toward each of its tags, but only
-// once toward the total — so no single tag can exceed 100% of servings.
-function _varietyCounts(includeToday){
-  const tagServings={}; let total=0;
-  const addDay=day=>{
-    for(const [f,s] of plateOf(day)){
-      total+=s;
-      for(const t of vtagsOf(f)) tagServings[t]=(tagServings[t]||0)+s;
-    }
-  };
-  const today=todayStr();
-  for(const d of weekWindowDates()){
-    if(d===today) continue;
-    if(HIST[d]) addDay(HIST[d]);
+// Servings per tag on these plates, on top of `from`. A multi-tag food counts toward each of
+// its tags, but only once toward the total — so no single tag can exceed 100% of servings.
+function countFamilies(plates, from={tagServings:{},total:0}){
+  const tagServings={...from.tagServings}; let total=from.total;
+  for(const [f,s] of plates.flat()){
+    total+=s;
+    for(const t of vtagsOf(f)) tagServings[t]=(tagServings[t]||0)+s;
   }
-  if(includeToday) addDay(S);
   return {tagServings,total};
 }
-
-// Past-days-only counts — the fixed part the solver builds on. Memoized with
-// the trailing-spend cache (same invalidation points).
-function trailVariety(){
-  ensureHistory();
-  const day=todayStr();
-  if(!_trailCache||_trailCache.day!==day) _trailCache={day,byGoal:{}};
-  if(!_trailCache.variety) _trailCache.variety=_varietyCounts(false);
-  return _trailCache.variety;
-}
-
+// Past days only: the fixed part the solver builds on
+function trailVariety(){ const t=trailing(); return t.variety ??= countFamilies(t.plates); }
+// Today's food included
 function varietyStats(){
-  const {tagServings,total}=_varietyCounts(true);
+  const {tagServings,total}=countFamilies([plateOf(S)], trailVariety());
   let topTag='',topN=0;
   for(const [t,n] of Object.entries(tagServings)) if(n>topN){topN=n;topTag=t;}
   return {tagServings,total,distinct:Object.keys(tagServings).length,topTag,topShare:total>0?topN/total:0};
@@ -2145,24 +2118,11 @@ function varietyStats(){
 function tooOften(vs,pct){
   return Object.values(vs.tagServings).some(c=>c>=REPEAT_FLOOR&&c>pct/100*vs.total+1e-9);
 }
-// Tags already at/over the repetition cap this week (REPEAT_FLOOR servings
-// minimum so a 2-of-6 early-week tag doesn't flag everything), for the food
-// sheet's "You eat this often".
-function repeatTagSet(vs,vc){
-  const set=new Set();
-  if(vs.total>0) for(const [t,n] of Object.entries(vs.tagServings))
-    if(n>=REPEAT_FLOOR&&n/vs.total>=vc.topPct/100) set.add(t);
-  return set;
-}
-
-// Solver payload for enforced variety goals (null when both are off). goals
-// must be the effGoals() output so pace/relaxed thresholds are already baked.
+// What the worker needs of the week for the variety goals among these (null when both are off)
 function varietyWorkerCtx(goals){
-  const vd=goals.find(g=>g.type==='variety_min'), vr=goals.find(g=>g.type==='variety_max');
-  if(!vd&&!vr) return null;
+  if(!goals.some(isVarietyGoal)) return null;
   const tv=trailVariety();
-  return {needDistinct:vd?vd.threshold:0, topFrac:vr?vr.threshold/100:1,
-          repeatFloor:REPEAT_FLOOR, trailCounts:tv.tagServings, trailTotal:tv.total};
+  return {repeatFloor:REPEAT_FLOOR, trailCounts:tv.tagServings, trailTotal:tv.total};
 }
 
 // ═══════════════════════════════════════════════
@@ -2635,7 +2595,7 @@ function dayQuestion(goals=effGoals()){
     exCals: S.exCals,
     currentServings: S.servings,
     excludedIds: Object.keys(S.excluded),
-    variety: varietyWorkerCtx(effGoals())
+    variety: varietyWorkerCtx(goals)
   };
 }
 
@@ -3056,7 +3016,7 @@ function renderBanner(st){
   // No finished day can come of this → the goals are loosened, no question asked.
   // One can, with steps held → see whether fewer would do. canFinish is certain
   // even when the sweep over the foods was cut short.
-  if(S.incFeas && S.incFeas.hash===incFeasHash()){
+  if(S.incFeas?.hash===h){
     const stuck=hasEaten()&&!S.incFeas.canFinish&&!allGoalsMet(st.sums,st.avgs);
     if(stuck||(S.incFeas.canFinish&&totalSteps(S.relaxSteps)>0)) settleSteps(stuck);
     if(stuck&&_settled===stepsKey()){
@@ -3286,12 +3246,13 @@ function sheetRows(f){
 function openFoodSheet(id){
   const f=getFoodById(id); if(!f) return;
   const s=servingsOf(id), skip=isExcluded(id);
-  const often=vtagsOf(f).find(t=>repeatTagSet(varietyStats(),varietyCfg()).has(t));
+  const week=varietyStats(), most=S.goals.find(g=>g.type==='variety_max').threshold; // at it is often too, two of an early week's six are not
+  const often=vtagsOf(f).find(t=>{ const n=week.tagServings[t]; return n>=REPEAT_FLOOR&&n/week.total>=most/100; });
   const btn=(act,text,cls='')=>`<button type="button" class="btn ${cls}" data-act="${act}" data-id="${esc(id)}">${text}</button>`;
   openModal(`<h2>${esc(f.name)}${tempTag(f)}</h2>
     <p class="mut" style="font-size:13.5px;line-height:1.5;margin-bottom:10px"><span id="sheet-say" data-id="${esc(id)}"></span>${
       isTemp(f)?' Temporary: gone tomorrow.':''}${
-      often?` You eat this often: ${esc(often)} is ${varietyCfg().topPct}% or more of this week’s servings.`:''}</p>
+      often?` You eat this often: ${esc(often)} is ${most}% or more of this week’s servings.`:''}</p>
     <div id="sheet-rows">${sheetRows(f)}</div>
     <div class="mactions">${toBuy(f)?btn('bought','Bought','pri'):skip?'':btn('add',s?'Add one more':'Add to today','pri')}${s?btn('less','Take one off'):''}${
       toBuy(f)?'':btn('skip',skip?'Stop skipping':'Skip today')}${btn('edit','Edit food')}${isTemp(f)?btn('del','Delete','dng'):toBuy(f)?'':btn('buy','Need to buy')}
@@ -3388,18 +3349,13 @@ function openRelaxDialog(f, p){
       <button type="button" class="btn" id="btn-track-add">Only track today</button>
       <button type="button" class="btn btn-cancel">Cancel</button>
     </div>`);
-  document.getElementById('btn-relax-add').addEventListener('click',()=>{
+  const yes=(id,first)=>document.getElementById(id).addEventListener('click',()=>{
     if(_asking!==f.id){ tapFood(f.id); return; } // the day changed under the question and closed it: asked of the day it is now
     _asking=null; closeModal();
-    S.relaxSteps={...p.steps}; // the whole set: it may hand steps back too
-    forceAddServing(f.id);
+    first(); forceAddServing(f.id);
   });
-  document.getElementById('btn-track-add').addEventListener('click',()=>{
-    if(_asking!==f.id){ tapFood(f.id); return; }
-    _asking=null; closeModal();
-    enterTrackingMode();
-    forceAddServing(f.id);
-  });
+  yes('btn-relax-add',()=>{ S.relaxSteps={...p.steps}; }); // the whole set: it may hand steps back too
+  yes('btn-track-add',enterTrackingMode);
   if(!p) askFewest(f.id, m=>{
     const el=document.getElementById('relax-wait'); if(!el) return; // another dialog took its place
     if(m) openRelaxDialog(f, {n:m.total-totalSteps(S.relaxSteps), steps:m.steps});
@@ -3520,12 +3476,16 @@ function toggleExclude(id){
   dayChanged();
 }
 
+// A food of his own or of today is gone, with what today had of it
+function dropFood(id){
+  S.custom=S.custom.filter(f=>f.id!==id); S.temp=S.temp.filter(f=>f.id!==id);
+  delete S.servings[id]; delete S.excluded[id];
+}
 // One tap, no question asked: the bar it leaves behind takes it back.
 function deleteTempFood(id){
   const i=S.temp.findIndex(x=>x.id===id); if(i<0) return;
   const food=S.temp[i], n=S.servings[id], skip=S.excluded[id], steps=S.relaxSteps, day=S.dayDate;
-  S.temp.splice(i,1); delete S.servings[id]; delete S.excluded[id];
-  dayChanged();
+  dropFood(id); dayChanged();
   showUndo(`Deleted ${food.name}${n?`, ${n}× eaten today`:''}`,()=>{
     if(S.dayDate!==day) return; // it was yesterday's food
     if(!getFoodById(id)) S.temp.splice(i,0,food); // Undo on the other device may have brought it back already
@@ -3932,9 +3892,7 @@ function openEditModal(id){
   document.getElementById('btn-dfood')?.addEventListener('click',()=>{
     if(isTemp(f)){ closeModal(); deleteTempFood(id); return; }
     if(!confirm(`Delete "${f.name}" for good? Archive keeps it in the library.`)) return;
-    S.custom=S.custom.filter(x=>x.id!==id);
-    delete S.servings[id]; delete S.excluded[id];
-    saveState(); closeModal(); render();
+    dropFood(id); saveState(); closeModal(); render();
   });
   document.getElementById('btn-archfood')?.addEventListener('click',()=>{
     const was=getFoodById(id), n=servingsOf(id), skip=isExcluded(id), day=S.dayDate;
@@ -4533,11 +4491,7 @@ function aiPutAway(args){
     if(del?f.isBase:isTemp(f)){ missed.push(name+(del?' (the app came with it: it can only be archived)':' (is for today only: it can only be deleted)')); continue; }
     gone.push({f,name,n:servingsOf(f.id),skip:isExcluded(f.id),kept:[...S.custom,...S.temp].find(x=>x.id===f.id)});
   }
-  for(const {f} of gone){
-    if(!del){ archiveFood(f.id); continue; }
-    S.custom=S.custom.filter(x=>x.id!==f.id); S.temp=S.temp.filter(x=>x.id!==f.id);
-    delete S.servings[f.id]; delete S.excluded[f.id];
-  }
+  for(const {f} of gone) if(del) dropFood(f.id); else archiveFood(f.id);
   const undo=()=>{
     const today=S.dayDate===day;
     for(const {f,n,skip,kept} of gone){
