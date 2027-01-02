@@ -203,6 +203,26 @@ def assistant(rng):
     return answer
 
 
+def real_presses(pg, fault):
+    """With the real mouse, as .click() passes the guard against a quick second press. Then Tab backwards: nothing that has the focus lies under the bar at the top."""
+    pg.evaluate("() => { window.__tracked = S.trackingMode; S.trackingMode = true; S.servings = {}; saveState(); render(); }")
+    at = """() => { const r = [...document.querySelectorAll('#foods .fc')].find(e => !isExcluded(e.dataset.food) && e.getBoundingClientRect().top > 300).getBoundingClientRect(); return [r.left + 30, r.top + 12]; }"""
+    for how, second, want in [('beside', 'a food', 1), ('beside', 'there again', 0), ('Close', 'there again', 0)]:
+        pg.wait_for_timeout(450)
+        pg.evaluate("() => { S.servings = {}; saveState(); render(); scrollTo(0, 0); ACT.menu(); }")
+        card, box = pg.evaluate(at), pg.evaluate("() => { const r = document.querySelector('#mbox .btn-cancel').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }")
+        first = box if how == 'Close' else [5, 5]
+        pg.evaluate("() => { window.__at = []; addEventListener('click', e => __at.push(e.timeStamp), {capture: true}); }")
+        for x, y in (first, card if second == 'a food' else first):
+            pg.mouse.click(x, y)
+        ate, gap = pg.evaluate("() => [Object.values(S.servings).reduce((a, b) => a + b, 0), __at.at(-1) - __at[0]]")
+        if pg.evaluate('dialogOpen()') or gap < 400 and ate != want:
+            fault('a dialog closed by %s, then quickly %s: %d eaten, not %d' % (how, second, ate, want))
+    for what in pg.evaluate("""() => [...document.querySelectorAll('#foods button')].filter(b => { scrollTo(0, 1e6); b.focus(); const r = b.getBoundingClientRect(); return !b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); })
+            .slice(0, 3).map(b => 'has the focus, but is covered: ' + (b.getAttribute('aria-label') || b.innerText))"""):
+        fault(what)
+
+
 def main():
     a = argparse.ArgumentParser()
     a.add_argument('seed', nargs='?', type=int, default=1)
@@ -256,6 +276,8 @@ def main():
         for what in pg.evaluate('__untouched()'):
             fault(what)
         pg.evaluate("d => { S.custom = []; S.goals = mergeGoals([]); S.categories = DEF_CATEGORIES.map(c => ({...c})); if (d) applyLibrary(d); saveState(); render(); }", lib)
+        real_presses(pg, fault)
+        pg.evaluate("t => { S.servings = {}; S.trackingMode = t; saveState(); render(); document.activeElement.blur(); scrollTo(0, 0); }", pg.evaluate('__tracked'))
         start, n, reloads = time.time(), 0, 0
         while time.time() - start < a.seconds:
             r = pg.evaluate('() => __step(__r)')

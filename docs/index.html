@@ -200,7 +200,8 @@ body:has(#undo) #recompute-banner{bottom:calc(74px + env(safe-area-inset-bottom)
 #foods-wrap{position:relative}
 #sort-sel{position:absolute;right:12px;top:0;z-index:1;width:auto;height:32px;font-size:13px;background:var(--surface);padding:0 8px}
 .cards{display:grid;gap:8px;padding:0 12px;grid-template-columns:repeat(auto-fill,minmax(154px,1fr))}
-.fc{position:relative;background:var(--surface);border-radius:var(--r);overflow:hidden;cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;display:flex;flex-direction:column;min-height:104px;scroll-margin:160px 0 60px} /* found by typing: clear of #top */
+.fc{position:relative;background:var(--surface);border-radius:var(--r);overflow:hidden;cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;display:flex;flex-direction:column;min-height:104px}
+.fc,#foods button{scroll-margin:160px 0 60px} /* found by typing, or by Tab: clear of #top */
 .fc:focus-visible,#app .sec button:focus-visible{outline:3px solid #cfe1ff;outline-offset:1px}
 .fc .edge{height:4px}
 /* not worked out yet: stripes, so it reads as unknown and not as a colour on the scale */
@@ -279,7 +280,7 @@ body:has(#undo) #recompute-banner{bottom:calc(74px + env(safe-area-inset-bottom)
   .plate b{min-width:20px;text-align:center}
   #foods-wrap{padding:8px 0 60px}
   .cards{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}
-  .fc{scroll-margin:12px 0 60px}
+  .fc,#foods button{scroll-margin:12px 0 60px}
   #sort-sel{top:8px;right:52px}
   #app #btn-view{display:grid;place-items:center;position:absolute;right:12px;top:8px;z-index:2;width:32px;height:32px;border-radius:8px;background:var(--surface)}
   #btn-view .ico{width:18px;height:18px}
@@ -296,7 +297,8 @@ th[aria-sort=ascending] button::after{content:'▴'}
 td{height:24px;padding:0 0 0 14px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--surface)}
 th:first-child,td:first-child{text-align:left;padding-left:0}
 td:first-child{white-space:normal;padding:2px 0}
-tr.fc{display:table-row;background:none;scroll-margin:52px 0 60px}
+tr.fc{display:table-row;background:none}
+tr.fc,#foods td button{scroll-margin:52px 0 60px}
 tr.fc.in td{background:var(--primary-lt)}
 @media(hover:hover){tr.fc:not(.in):hover td{background:var(--surface)}}
 tr.fc.no:not(.in) td:not(.p),tr.fc.skip td:not(.p){opacity:.45}
@@ -4808,7 +4810,7 @@ document.addEventListener('click',ev=>{
   if(was&&ev.timeStamp-was.at<TWICE_MS&&on!==was.on&&(x>=was.r.left&&x<=was.r.right&&y>=was.r.top&&y<=was.r.bottom||Math.hypot(x-was.x,y-was.y)<12)){
     was.at=ev.timeStamp; ev.preventDefault(); ev.stopImmediatePropagation(); return;
   }
-  _press={at:ev.timeStamp, on, x, y, r:el.getBoundingClientRect()};
+  _press={at:ev.timeStamp, on, x, y, r:el.id==='overlay'?{}:el.getBoundingClientRect()}; // beside a dialog is the whole window: there only where the finger was counts
 },true);
 // The day ended, or another window saved, and this one has not looked yet (it does each minute): that first, or what
 // is added goes on the day before. What takes off, skips or ends means the day still on the screen, and goes there

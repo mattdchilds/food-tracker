@@ -155,7 +155,8 @@ other device, counts them on that day, unasked (`countWaiting`). They are in `lk
 left, and a window's own when another one ended the day. Change the list only through `keepWaiting()` and read it through `waiting()`, or a tap counts twice.
 
 **A quick second press** (under `TWICE_MS`, 0.4 s) at the same place counts only on the same thing: Close pressed twice ate the food behind it. One capture listener knows
-a thing by its dialog's title and its `data-` id, so a button a list draws again carries an id, never its place. `.click()` and keys pass (`detail` 0): only a real press tries it.
+a thing by its dialog's title and its `data-` id, so a button a list draws again carries an id, never its place. `.click()` and keys pass (`detail` 0): only a real press tries it (`real_presses` in `press-check`).
+A place is the whole of what was pressed, but beside a dialog only the finger's spot: that is the whole window.
 
 **A wide window** (from 1,100 px, `WIDE`) has the day at the left, always open (`dayShown()`), the foods at the right as cards or as a table: two screens, his choice.
 `#btn-view` switches, `lk('view')` keeps it per browser. It is the same skeleton: `#side` is `display:contents` on the phone, so nothing there may count on that box; the wide look is
@@ -163,7 +164,7 @@ one block at the end of the styles. `rowHtml()` is `cardHtml()` as a line: what 
 A column's head sorts (`sortBy`, `sortCol`): `S.sort` can be any goal, each way (`fiber_asc`). `showSort()` keeps the list of orders right and touches it only when wrong: he may have it open.
 
 **Keys, on the PC:** letters typed on the page find the food (`findFood`: the start of its name, else of its words), Enter adds it, Escape lets go or closes a dialog.
-Nothing on the screen says so. Tab in a dialog makes `#app` `inert` (never the opening: that styles every card anew). A card's `scroll-margin` keeps a found one clear of `#top`, a row's clear of the table's head.
+Nothing on the screen says so. Tab in a dialog makes `#app` `inert` (never the opening: that styles every card anew). `scroll-margin` keeps what has the focus, a button too, clear of `#top` and the table's head.
 
 **To buy** is a second kind of put away: `f.archived` is `'shop'` (`toBuy(f)`), `true` for archived, so whatever hides an archived food hides it too. He marks a food when he
 has just eaten the last of it, so what was eaten stays: `allFoods()` still gives it, `archiveFood` marks it skipped for the day. Archive does take a food off
@@ -286,4 +287,4 @@ While you work, run what the change touches. At the end once `python tools/all-c
 
 For anything else: Playwright for Python. Serve `docs/` from a thread (a worker needs a real server and real time), open it with `service_workers='block'`, and wait in `page.evaluate` for
 `!_computing && !_incComputing && !_restrictWorker` (top-level `let`s are visible there). `wait_for_function` uses `eval`, which the page refuses: poll in `page.evaluate`.
-Closing Chrome can take 15 s: print and `os._exit(0)`. A lost click or a double press shows only with the real mouse or touch, not with `.click()`.
+Closing Chrome can take 15 s: print and `os._exit(0)`. A lost click or a double press shows only with the real mouse or touch.
