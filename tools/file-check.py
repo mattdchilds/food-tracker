@@ -102,6 +102,16 @@ def main():
             g.evaluate('__until(() => __alerts.length)')
             check('refused: ' + text, (g.evaluate('__alerts.length'), here(g)), (1, 'Apple é <b>,Bread'))
 
+        # A weigh-in on a day there never was is left out: saved, it kept the app empty at every launch
+        odd = os.path.join(tmp, 'odd.json')
+        with open(odd, 'w', encoding='utf-8') as f:
+            json.dump({**lib, 'body': {**lib['body'], 'weights': [{'d': '2026-12-01', 'lb': 180}, {'d': '2026-99-99', 'lb': 181}]}}, f)
+        n = window(browser())
+        choose(n, odd)
+        n.evaluate('__until(() => S.custom.length)')
+        n.reload()
+        check('a day there never was', n.evaluate("[document.querySelectorAll('#foods [data-food]').length > 1, S.body.weights.map(m => m.d).join()]"), [True, '2026-12-01'])
+
         # Import asks before it goes over foods that are here, and not in an empty browser
         lone = os.path.join(tmp, 'lone.json')
         with open(lone, 'w', encoding='utf-8') as f:
