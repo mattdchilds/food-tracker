@@ -232,6 +232,40 @@ def real_presses(pg, fault):
         fault(what)
 
 
+def real_touch(b, html, lib, fault):
+    """With a real finger, on a page of its own: a swipe in a dialog, or beside it, leaves the page behind where it was, and one that begins on a slider leaves its number."""
+    ctx = b.new_context(viewport={'width': 412, 'height': 480}, has_touch=True, is_mobile=True, service_workers='block')
+    ctx.route('**/*', lambda r: r.fulfill(body=html, content_type='text/html; charset=utf-8') if r.request.url == URL else r.abort())
+    pg = ctx.new_page()
+    pg.on('pageerror', lambda e: fault('error, by touch: ' + str(e)[:200]))
+    pg.goto(URL)
+    cdp = ctx.new_cdp_session(pg)
+
+    def swipe(x, y, dx, dy):
+        cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': x, 'y': y}]})
+        for i in range(1, 9):
+            cdp.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': [{'x': x + dx * i / 8, 'y': y + dy * i / 8}]})
+            pg.wait_for_timeout(12)
+        cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
+        pg.wait_for_timeout(250)
+
+    pg.evaluate("""d => { if (d) applyLibrary(d); S.trackingMode = true; for (let i = 0; i < 12; i++) S.custom.push({id: 'zt' + i, name: 'Touch ' + i, cal: 100, category: '', extras: {health: .65}}); saveState(); render(); }""", lib)
+    for act in ('menu', 'goals', 'newfood'):
+        for what, end, dy in (('down', 0, 150), ('up', 1e6, -150), ('beside it', 0, -30)):
+            x, y = pg.evaluate("""([act, end]) => { closeModal(); scrollTo(0, 300); ACT[act](); const m = document.getElementById('mbox'), r = m.getBoundingClientRect(); m.scrollTop = end; return [r.left + r.width / 2, r.top]; }""", [act, end])
+            swipe(x, y / 2 + 15 if what == 'beside it' else y + 25 if dy > 0 else 400, 0, dy)
+            slid = pg.evaluate('scrollY') - 300
+            if slid or not pg.evaluate('dialogOpen()'):
+                fault('a swipe %s in the dialog %s moves the page behind by %d' % (what, act, slid))
+    for what, dx, dy in (('down', 0, 130), ('up', 0, -130), ('aslant', 20, 130), ('sideways', 80, 0)):
+        x, y = pg.evaluate("""() => { closeModal(); openEditModal('zt0'); const e = document.querySelector('#mbox [name=ex_health]'); e.scrollIntoView({block: 'center'}); const r = e.getBoundingClientRect(); return [r.left + r.width * .15, r.top + r.height / 2]; }""")
+        swipe(x, y, dx, dy)
+        n, moved, says = pg.evaluate("() => { const e = document.querySelector('#mbox [name=ex_health]'); return [e.value, !!e.dataset.moved, e.closest('label').querySelector('output').textContent]; }")
+        if (n == '0.65') != (what != 'sideways') or moved != (what == 'sideways') or float(says) != float(n):
+            fault('a swipe %s that begins on a slider at 0.65: now %s, it says %s, %s' % (what, n, says, 'moved' if moved else 'not moved'))
+    ctx.close()
+
+
 def asked_anew(pg, idle, fault):
     """A food that does not fit asks, and the day changes under the question: by the assistant, or another window. It asks anew, and no tap is lost or taken by the old numbers."""
     for how in ('weigh-in', 'more eaten', 'taken off', 'another window'):
@@ -329,6 +363,8 @@ def main():
             fault(what)
         pg.evaluate("d => { S.custom = []; S.goals = mergeGoals([]); S.categories = DEF_CATEGORIES.map(c => ({...c})); if (d) applyLibrary(d); saveState(); render(); }", lib)
         real_presses(pg, fault)
+        if not a.wide:
+            real_touch(b, html, lib, fault)
         asked_anew(pg, settle, fault)
         pg.evaluate("d => { S.custom = []; S.goals = mergeGoals([]); S.body.weights = []; if (d) applyLibrary(d); saveState(); }", lib)
         pg.evaluate("t => { S.servings = {}; S.trackingMode = t; saveState(); render(); document.activeElement.blur(); scrollTo(0, 0); }", pg.evaluate('__tracked'))

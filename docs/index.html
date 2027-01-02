@@ -50,9 +50,9 @@ input[type=checkbox]:checked::after{left:21px}
 .body-tip{position:absolute;top:0;pointer-events:none;background:var(--bg);border-radius:8px;padding:4px 8px;font-size:12px;white-space:nowrap;display:none}
 .body-key{display:flex;gap:14px;font-size:12px;color:var(--muted);margin-bottom:14px;align-items:center}
 .body-key i{display:inline-block;vertical-align:middle;margin-right:5px}
-#overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:1000;display:flex;align-items:center;justify-content:center;padding:16px}
+#overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:1000;display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto;overscroll-behavior:contain} /* a swipe stays in the dialog: the page behind it slid along, and pulled down at its top the phone loads the app anew */
 #overlay.h{display:none}
-.mbox{background:var(--surface);border-radius:var(--r);padding:20px 22px 0;max-width:480px;width:100%;max-height:90vh;overflow-y:auto;scroll-padding-bottom:90px;box-shadow:0 20px 60px rgba(0,0,0,.3);line-height:1.35}
+.mbox{background:var(--surface);border-radius:var(--r);padding:20px 22px 0;max-width:480px;width:100%;max-height:90vh;overflow-y:auto;overscroll-behavior:contain;scroll-padding-bottom:90px;box-shadow:0 20px 60px rgba(0,0,0,.3);line-height:1.35}
 .mbox h2{font-size:19px;font-weight:800;margin-bottom:8px;overflow-wrap:anywhere}
 .mbox h3{font-size:15px;font-weight:750;margin:20px 0 6px}
 .mbox form:not(.chat-input-row)>:first-child{margin-top:12px}
@@ -3690,6 +3690,17 @@ function refreshDialog(){
 document.getElementById('mbox').addEventListener('input',ev=>{
   _typed=true;
   const e=ev.target; if(e.type==='range'){ e.dataset.moved=1; e.closest('label').querySelector('output').textContent=(+e.value).toFixed(2); }
+});
+// A finger that scrolls the form may come down on a slider, which jumps there at once: once it turns out a scroll, the slider goes back
+let _slid=null;
+document.getElementById('mbox').addEventListener('pointerdown',ev=>{
+  const e=ev.target; _slid=e.type==='range'?{e, value:e.value, moved:e.dataset.moved, says:e.closest('label').querySelector('output').textContent}:null;
+});
+document.getElementById('mbox').addEventListener('pointercancel',()=>{
+  if(!_slid) return;
+  const {e,value,moved,says}=_slid; _slid=null;
+  e.value=value; if(!moved) delete e.dataset.moved;
+  e.closest('label').querySelector('output').textContent=says;
 });
 document.getElementById('overlay').addEventListener('click',ev=>{
   if(ev.target===document.getElementById('overlay')) closeModal();
