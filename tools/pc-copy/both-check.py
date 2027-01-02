@@ -166,7 +166,7 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as data, sync_playw
                     pg.evaluate("([id, n]) => { patchFood(id, f => ({...f, cal: n})); dayChanged(); }", [x, n])
                 elif r < .83:
                     trail.append('%d tracks or plans' % i); did['tracking'] += 1
-                    pg.evaluate("() => { if (S.trackingMode) ACT.plan(); else { enterTrackingMode(); render(); } }")
+                    pg.evaluate("() => { if (S.skipDay) ACT.track(); else if (S.trackingMode) ACT.plan(); else { enterTrackingMode(); render(); } }")
                 elif r < .85:
                     n = 'tmp%d' % rng.randrange(10**9); trail.append('%d temp %s, eaten' % (i, n)); did['temp'] += 1
                     pg.evaluate("([n, c]) => { S.temp.push({id: n, name: n, cal: c, extras: {}, category: S.categories[0].id}); S.trackingMode ? forceAddServing(n) : dayChanged(); }", [n, rng.randrange(50, 700)])
@@ -214,6 +214,7 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as data, sync_playw
             for i, x in enumerate(books):
                 if x['adds'] < taps[i] - x['asked']: fault('a tap went nowhere', '%d: %s taps %d' % (i, x, taps[i]))
             score = [pg.evaluate('totalSteps(S.relaxSteps)') for pg in dev]
+            if A['day'].get('skipDay') and (not A['day']['trackingMode'] or score[0]): fault('a day not tracked is still planned', A['day'])
             least = dev[0].evaluate('__least()')
             did['scored %s' % ('stuck' if least == -1 else 'some' if score[0] else '0')] += 1
             if least not in (None, -1) and score[0] != least: fault('not the fewest steps', '%s least %s, held %s' % (score, least, A['day']['relaxSteps']))

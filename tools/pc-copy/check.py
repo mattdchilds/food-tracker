@@ -38,6 +38,8 @@ DAMAGE = """() => { const out = [], whole = () => JSON.parse(JSON.stringify(shar
   say('no foods', d => { delete d.custom; }); say('no goals', d => { d.goals = null; }); say('no plate', d => { d.day.servings = null; });
   say('skipped as text', d => { d.day.excluded = 'a'; }); say('no temporary foods', d => { d.day.temp = null; }); say('an empty day', d => { d.body.days['2026-01-01'] = null; });
   const odd = whole(); Object.values(odd.hist)[0].servings = null; try { joinDocs(null, whole(), odd); } catch { out.push('a past day without its plate stops the sharing'); }
+  const [base, skip, plan] = [whole(), whole(), whole()]; base.day.trackingMode = true; Object.assign(skip.day, {skipDay: 'track', trackingMode: true, relaxSteps: {}}); Object.assign(plan.day, {trackingMode: false, relaxSteps: {cal: 3}});
+  for (const last of [true, false]) { const d = joinDocs(base, skip, plan, last).day; if (!d.skipDay || !d.trackingMode || d.relaxSteps.cal) out.push('skipped here, planned again there: the skipped day is planned'); }
   return out; }"""
 LIB = '() => JSON.parse(JSON.stringify(libraryData()))'
 WEEK = "() => [weekRelaxDays(), weekRelaxAvg(), S.goals.find(g => g.id === 'cal').goal]"

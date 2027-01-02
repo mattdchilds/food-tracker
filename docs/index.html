@@ -449,7 +449,7 @@ let S = {
   push:     null,       // {map:{foodId→{n,steps}|{n,atLeast:true}}, key} — steps each non-fitting food would cost
   excluded: {},
   trackingMode: false,
-  skipDay: false,      // today is not tracked at all (then trackingMode is on too)
+  skipDay: false,      // today is not tracked at all (then trackingMode is on too); 'track': only tracking before that
   relaxSteps: {},       // goalId→# of fixed relaxation steps taken today (see relaxStep)
 };
 
@@ -1501,6 +1501,7 @@ function joinDocs(base, mine, theirs, mineLast=!base||(mine.at||0)>(theirs.at||0
   }
   const day=joinDay(b?.day,m.day,t.day,mineLast,!!base);
   day.nth=slatesIn(hist[today])||undefined;
+  if(day.skipDay){ day.trackingMode=true; day.relaxSteps={}; } // skipped on one, "Plan again" on the other
   day.temp=day.temp.filter(f=>{ // saved for good on one, changed on the other: one food, with both
     const i=out.custom.findIndex(c=>c.id===f.id), was=b?.day.temp.find(x=>x.id===f.id); if(i<0) return true;
     out.custom[i]=m.custom.some(c=>c.id===f.id)?join(was,out.custom[i],f,mineLast):join(was,f,out.custom[i],mineLast);
@@ -1663,7 +1664,7 @@ function loadDayState(){
   S.exCals       = day.exCals       || 0;
   S.excluded     = day.excluded     || {};
   S.trackingMode = day.trackingMode || false;
-  S.skipDay      = !!day.skipDay;
+  S.skipDay      = day.skipDay || false;
   S.relaxSteps   = day.relaxSteps   || {};
   S.temp         = Array.isArray(day.temp) ? day.temp : [];
   S.nth          = day.nth;
@@ -2339,7 +2340,10 @@ function toggleSleepSnack(){
 // an unknown for the weight estimate (bodyFilter). Today it goes with the day's
 // slate and the planner rests; a past day has it in the weight log and in HIST.
 function toggleSkipDay(d){
-  if(d===todayStr()){ S.skipDay=S.trackingMode=!S.skipDay; if(S.skipDay) S.relaxSteps={}; }
+  if(d===todayStr()){
+    if(S.skipDay){ S.trackingMode=S.skipDay==='track'; S.skipDay=false; }
+    else{ S.skipDay=S.trackingMode?'track':true; S.trackingMode=true; S.relaxSteps={}; }
+  }
   else{
     const days=S.body.days, {s, ...rec}=days[d]||{};
     if(!s) rec.s=1;
@@ -2358,7 +2362,7 @@ function openSkipDays(){
   const today=todayStr(), wd=new Date(today+'T12:00:00Z').getUTCDay(), from=addDays(today,-21-wd);
   let h='SMTWTFS'.split('').map(c=>`<span>${c}</span>`).join('');
   for(let d=from;d<=today;d=addDays(d,1)){
-    const now=d===today, rec=S.body.days[d], off=now?S.skipDay:!!rec?.s, cal=now?computeStats().rawCal:rec?.r||0;
+    const now=d===today, rec=S.body.days[d], off=!!(now?S.skipDay:rec?.s), cal=now?computeStats().rawCal:rec?.r||0;
     h+=`<button type="button" class="${off?'off':''}${now?' t':''}" data-skip="${d}" aria-pressed="${off}" aria-label="${fmtDay(d)}, ${off?'skipped':cal?`${num(cal)} cal`:'nothing logged'}">${+d.slice(8)}<b>${off?'?':cal?num(cal):''}</b></button>`;
   }
   openModal(`<h2>Skip tracking</h2>

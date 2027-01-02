@@ -158,6 +158,7 @@ window.__untouched = () => {                                               // Sa
   deleteTempFood('z2'); toggleSkipDay(todayStr()); undo();
   if (!S.temp.includes(soup) || totalSteps(S.relaxSteps)) out.push('Undo of a deleted food, on a day skipped meanwhile: not there, or steps are held');
   toggleSkipDay(todayStr()); S.temp = S.temp.filter(f => f !== soup);
+  for (const on of [true, false]) { S.trackingMode = on; toggleSkipDay(todayStr()); loadState(); toggleSkipDay(todayStr()); if (S.trackingMode !== on || S.skipDay) out.push('a skipped day taken back: only tracking was ' + on + ', now ' + S.trackingMode); }
   return out;
 };
 window.__rest = () => new Promise(done => {                                  // the day has come to rest: is it right?

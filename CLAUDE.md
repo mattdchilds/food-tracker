@@ -183,7 +183,7 @@ the goal must not climb when nothing is logged.
 - **Unlogged days.** Logged means at least `BODY.LOGGED × T`. Otherwise the day is taken to be like recent logged ones (`habit`), so food never logged ends up in `T`. With no
   recent log it is weight-neutral and teaches `T` nothing (`a=0`): without that the goal runs away upward. A run of them widens the variance quadratically (`gap`).
 - **Skip tracking** (`toggleSkipDay`, a calendar of four weeks) is **not** an unlogged day: `s:1` in `body.days` is a wide unknown around weight-neutral (`SD_SKIP`; around
-  what was logged if that is more than `T`), outside `habit`, teaches `T` nothing and is out of the week (`HIST[d].skip`). Today it is `S.skipDay`: `trackingMode` goes on, the steps held are let go.
+  what was logged if that is more than `T`), outside `habit`, teaches `T` nothing and is out of the week (`HIST[d].skip`). Today it is `S.skipDay` (`'track'`: only tracking before, and again once taken back): `trackingMode` is on, no steps held, in a join too.
 - **Target.** `bodyEstimate()` = `T − rate·3500/7`, to the nearest 10, never under `body.floor`. `applyAutoGoal()` settles it **when a day starts**, at most `BODY.SLEW` cal a day
   from the last (`band`), and never moves it once something is eaten. A changed setting clears `goal/goalDate/band`, which makes a jump; Save or Enter with only a weigh-in typed does what Log does.
 - **`body.days`** (`{r,e,g,x,s}` per date) is filled by `syncBodyDays()` in `finalizeHistory()`, on or off: `HIST` ends at 60 days and re-prices from the library, the model needs a year as eaten, counted back from the last weigh-in (`bodyFrom`).
