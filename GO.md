@@ -49,7 +49,7 @@ Newest first: date, item, what came of it. Older than these: **In short**, below
 - **2027-01-02, his to-do 1a27: the assistant says it once, and shorter** (he approved all five points). `CACHE_VERSION` v133.
   The patch kept in `I:/go/data/shown/meals-design-20270102/` went in as it was; what it changes stands in the design entry below.
   Proof: played at 412 x 840 and 1,600 x 900, with five answers of the real Claude (a Big Mac, a food beside one that does not exist, dinner): one to three sentences or three ideas, and no number the app's own line has.
-  A long answer starts at its first line, an Undo moves the chat by 0 pixels, the dots move, Setup opens. `all-check` 71200: all 17 clean.
+  A long answer starts at its first line, an Undo moves the chat by 0 pixels, the dots move, Setup opens. `all-check` 71200: all 17 clean. Codex: nothing found.
   Not covered: his phone and its keyboard, the new words with OpenAI.
 
 - **2027-01-02, Check, bugs: a skipped day taken back, with "Only tracking" on before** (from the Menu). `CACHE_VERSION` v132.
