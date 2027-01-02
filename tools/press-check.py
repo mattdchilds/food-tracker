@@ -36,7 +36,7 @@ window.__kcal = () => allFoods().reduce((n, f) => n + f.cal * servingsOf(f.id), 
 window.__hist = d => { const r = HIST[d]; return r ? plateOf(r).reduce((n, [f, s]) => n + f.cal * s, 0) : 0; };
 window.__state = () => JSON.stringify([S.goals, S.overrides, S.custom, S.exercisePresets, S.categories, S.sort, S.body, S.servings, S.exCals, S.excluded, S.trackingMode, S.skipDay, S.relaxSteps, S.temp, S.dayDate]);
 window.__idle = () => {
-  if (_waiting.length && !document.getElementById('overlay').classList.contains('h')) closeModal();   // each tap that waits may ask something: no to all
+  if (_waiting.length && !document.getElementById('overlay').classList.contains('h')) { closeModal(); return false; }   // each tap that waits may ask something: no to all. The redraw, and the day's own question, come a moment after
   return !_computing && !_incComputing && !_restrictWorker && !_pushWorker && !_fewest && !_waiting.length;
 };
 window.__drawn = new Set();

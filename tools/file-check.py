@@ -105,7 +105,7 @@ def main():
         # A weigh-in on a day there never was is left out: saved, it kept the app empty at every launch
         odd = os.path.join(tmp, 'odd.json')
         with open(odd, 'w', encoding='utf-8') as f:
-            json.dump({**lib, 'body': {**lib['body'], 'weights': [{'d': '2026-12-01', 'lb': 180}, {'d': '2026-99-99', 'lb': 181}]}}, f)
+            json.dump({**lib, 'body': {**lib['body'], 'weights': [{'d': '2026-12-01', 'lb': 180}, {'d': '2026-99-99', 'lb': 181}, {'d': '2026-11-31', 'lb': 250}]}}, f)
         n = window(browser())
         choose(n, odd)
         n.evaluate('__until(() => S.custom.length)')

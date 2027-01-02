@@ -1910,8 +1910,8 @@ function allGoalsMet(sums, avgs){
 // A backup holds it too, for a browser without past days (applyLibrary). Spend is recomputed live from the current
 // library so cost edits apply retroactively; foods deleted later are skipped.
 let HIST = {};
-// A day there is: counting from 2026-99-99 throws, and one such weigh-in, once saved, left the app empty at every launch
-function isDate(d){ return /^\d{4}-\d\d-\d\d$/.test(d)&&!isNaN(Date.parse(d)); }
+// A day there is. One weigh-in on 2026-99-99 left the app empty at every launch, one on 2026-11-31 hid the next day's
+function isDate(d){ return /^\d{4}-\d\d-\d\d$/.test(d)&&!isNaN(Date.parse(d+'T00:00:00Z'))&&addDays(d,0)===d; }
 function normHist(h){
   const days=Object.entries(h&&typeof h==='object'?h:{}).filter(([d,r])=>isDate(d)&&r&&typeof r==='object');
   return Object.fromEntries(days.map(([d,r])=>[d,{...r, servings:r.servings||{}, temp:Array.isArray(r.temp)?r.temp:[]}]));
@@ -4476,7 +4476,7 @@ function aiLogExercise(args){
 
 function aiLogWeight(args){
   const now=localDateStr(new Date()), d=args.date||AI.date||now, lb=aiNum(args.lb), was=S.body.weights.find(m=>m.d===d)?.lb;
-  if(!isDate(d)||addDays(d,0)!==d||d<addDays(now,-365)||d>now||!logWeight(d,lb)) return {ok:false,error:'Not logged: a weigh-in is 50 to 700 lb, on a day of the last year.'};
+  if(!isDate(d)||d<addDays(now,-365)||d>now||!logWeight(d,lb)) return {ok:false,error:'Not logged: a weigh-in is 50 to 700 lb, on a day of the last year.'};
   bodyChanged(); refreshDialog();
   return {ok:true,weighed:Math.round(lb*10)/10,date:d,...(was&&{replaced:was})};
 }
