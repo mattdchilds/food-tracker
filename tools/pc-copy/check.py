@@ -219,6 +219,36 @@ def gone_meanwhile(phone):
     same('a temporary food deleted on both, Undo on both: it is back once', [pg.evaluate("() => [S.temp.filter(f => f.id === 'cake').length, servingsOf('cake'), computeStats().rawCal]") for pg in (p, q)], [[1, 1, 500]] * 2)
 
 
+def no_copy(data):
+    for folder in (data, os.path.join(data, 'days')):
+        for n in os.listdir(folder):
+            if n.endswith('.json'):
+                os.remove(os.path.join(folder, n))
+
+
+def two_months_away(phone, up, down, data):
+    """A day too old by now to be among the past ones, still open in the PC's copy, and a new phone takes that copy:
+    Weight has to count the day there as it does on the phone that ate it."""
+    no_copy(data)
+    a, b = phone(), phone()
+    for pg in (a, b):
+        pg.on('dialog', lambda d: d.accept())
+    a.evaluate('() => setPcCopy(true)')
+    a.evaluate("""() => { S.temp.push({id: 'pie', name: 'Pie', cal: 700, extras: {}}); S.exCals = 120; patchFood('c1', f => ({...f, cal: 410}));
+      patchFood(BASE_FOODS[0].id, o => ({...o, cal: 345})); for (const id of ['c1', 'c1', 'pie', BASE_FOODS[0].id]) forceAddServing(id); }""")
+    a.evaluate(SETTLE)
+    see = "d => [S.dayDate > d, !!HIST[d], S.body.days[d] || null]"
+    day, ate = a.evaluate("() => [S.dayDate, frozen(dayState())]")
+    b.evaluate("() => { localStorage.clear(); localStorage.setItem('mpv7_pcCopy', '\"off\"'); localStorage.setItem('test-days', 61); }")    # never opened before
+    b.reload()
+    b.evaluate('() => setPcCopy(true)')
+    same('a new phone after two months: Weight has the last day of the old one', b.evaluate(see, day), [True, False, ate])
+    a.evaluate("() => { daysOn(61); rolloverIfNeeded(); }")
+    for pg in (a, b, a):
+        pg.evaluate(SETTLE)
+    same('  and the old one, back again, agrees', [pg.evaluate(see, day) for pg in (a, b)], [[True, False, ate]] * 2)
+
+
 def still_waiting(phone):
     """A food tapped while the planner is still at it (here it never answers), and then the day ends: it counts on that day."""
     p, q = phone(), phone()
@@ -241,10 +271,7 @@ def still_waiting(phone):
 def by_itself(phone, up, down, data):
     """Nobody switches anything on: the phone's own goes first, every other browser waits for it and then takes the shared copy."""
     kept, aside = os.path.join(data, 'food-library-copy.json'), os.path.join(data, 'aside')
-    for folder in (data, os.path.join(data, 'days')):
-        for n in os.listdir(folder):
-            if n.endswith('.json'):
-                os.remove(os.path.join(folder, n))
+    no_copy(data)
     own = "n => { S.custom.push({id: n, name: n, cal: 100, extras: {}}); patchFood('c1', f => ({...f, cal: 999})); saveState(); }"
     foods, line = "() => S.custom.map(f => f.id).sort()", '() => pcCopyLine()'
     pc = phone(itself='PC')
@@ -1024,7 +1051,7 @@ def main():
         arrives('switched on before there was sharing, the copy from then too: the phone goes on, and over it', e)
         with open(os.path.join(data, 'asked.json'), encoding='utf-8') as f:
             same('the PC notes who asked and what came of it', {'PC: GET, answered', 'PC: POST, saved'} <= set(json.load(f)))
-        for part in (by_itself, together, own_things):
+        for part in (two_months_away, by_itself, together, own_things):
             for c in browser.contexts:                               # one still open looks again a second later, and puts its old plate where these begin anew
                 c.close()
             part(phone, up, down, data)

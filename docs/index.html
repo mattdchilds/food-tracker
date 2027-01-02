@@ -1438,12 +1438,16 @@ const SETTLED=['goal','goalDate','band','wt','wtDate'];
 // The settings it is made of. Another one: it jumps straight to the new estimate, the next time applyAutoGoal() looks
 const SETTINGS=['on','heightIn','age','sex','activity','rate','floor'];
 function unsettle(b){ b.goal=0; b.goalDate=b.wtDate=''; b.band=null; }
-// A copy seen from the given day: a day that is over by then is among the past ones, as finalizeHistory() does it
+// The foods of a copy, as far as calories go
+function foodsOf(doc){ return [...BASE_FOODS.map(f=>({...f,...doc.overrides?.[f.id]})),...doc.custom||[]]; }
+// A copy seen from the given day: a day that is over by then is among the past ones, as finalizeHistory() does it,
+// and one too old for those by then leaves its calories to Weight
 function asOf(doc, today){
-  const hist=normHist(doc.hist), day=doc.day||{}, over=day.date<today;
-  if(over) hist[day.date]={...pastDay(hist[day.date],day,doc.body?.days?.[day.date]?.s), relaxSteps:day.relaxSteps};
-  for(const d of Object.keys(hist)) if(d<addDays(today,-HIST_KEEP)) delete hist[d];
-  return {...doc, hist, body:normBody(doc.body),
+  const hist=normHist(doc.hist), day=doc.day||{}, over=day.date<today, body=normBody(doc.body), cutoff=addDays(today,-HIST_KEEP);
+  if(over) hist[day.date]={...pastDay(hist[day.date],day,body.days[day.date]?.s), relaxSteps:day.relaxSteps};
+  if(over&&day.date<cutoff) body.days[day.date]={...body.days[day.date],...frozen(hist[day.date],foodsOf(doc))};
+  for(const d of Object.keys(hist)) if(d<cutoff) delete hist[d];
+  return {...doc, hist, body,
     day:{servings:{},exCals:0,excluded:{},trackingMode:false,skipDay:false,relaxSteps:{},temp:[], ...(over?{}:day), date:today}};
 }
 // Did anybody do something here since that copy? What each device works out by itself at a new day does
@@ -1502,7 +1506,7 @@ function joinDocs(base, mine, theirs, mineLast=!base||(mine.at||0)>(theirs.at||0
     out.custom[i]=m.custom.some(c=>c.id===f.id)?join(was,out.custom[i],f,mineLast):join(was,f,out.custom[i],mineLast);
   });
   day.excluded={...day.excluded}; // it may be the very one of `mine`, which takeDoc() compares with
-  const foods=[...BASE_FOODS.map(f=>({...f,...out.overrides?.[f.id]})),...out.custom];
+  const foods=foodsOf(out);
   tidyDay([...foods,...day.temp], day);
   day.relaxSteps=Object.fromEntries(Object.entries(day.relaxSteps||{}).filter(([id])=>out.goals.some(g=>g.id===id&&g.enabled!==false)));
   const body=normBody(out.body), settled=o=>o&&SETTLED.map(k=>o.body[k]);
