@@ -1942,14 +1942,14 @@ function finalizeHistory(){
     if(was && S.body.days[date]) delete S.body.days[date].r; // syncBodyDays freezes it again
     changed = true;
   }
-  const cutoff = dateStrDaysAgo(HIST_KEEP);
-  for(const d of Object.keys(next)) if(d < cutoff){ delete next[d]; changed = true; }
-  if(changed){
-    if(!LS.set(lk('hist'), next)){ _histDay = null; return; } // no room: the days keep their own keys until there is
+  const cutoff = dateStrDaysAgo(HIST_KEEP), kept = Object.fromEntries(Object.entries(next).filter(([d]) => d >= cutoff));
+  if(changed || !same(Object.keys(next), Object.keys(kept))){
+    if(!LS.set(lk('hist'), kept)){ _histDay = null; return; } // no room: the days keep their own keys until there is
     HIST = next; _trailCache = null;
   }
   for(const d of folded) LS.del(dayKeyFor(d));
-  syncBodyDays();   // freeze each finished day's calories for the weight model
+  syncBodyDays();   // freeze each finished day's calories for the weight model: after two months away the last one is too old for HIST
+  HIST = kept;
 }
 
 // What a day ate, [[food, servings]], by the current library (archived foods still
@@ -3366,11 +3366,13 @@ function openRelaxDialog(f, p){
       <button type="button" class="btn btn-cancel">Cancel</button>
     </div>`);
   document.getElementById('btn-relax-add').addEventListener('click',()=>{
+    if(_asking!==f.id){ tapFood(f.id); return; } // the day changed under the question and closed it: asked of the day it is now
     _asking=null; closeModal();
     S.relaxSteps={...p.steps}; // the whole set: it may hand steps back too
     forceAddServing(f.id);
   });
   document.getElementById('btn-track-add').addEventListener('click',()=>{
+    if(_asking!==f.id){ tapFood(f.id); return; }
     _asking=null; closeModal();
     enterTrackingMode();
     forceAddServing(f.id);
@@ -4136,6 +4138,7 @@ function openCategoryModal(id){
 // Manual day boundary: today is finalized into HIST now and the app moves on to
 // the next date's slate. Anything eaten afterwards counts toward that next day.
 function endDayNow(){
+  if(rolloverIfNeeded()){ render(); return; } // it just ended by itself
   const cur=todayStr(), real=localDateStr(new Date());
   const msg = cur>real
     ? `Today was already ended early (you're on ${cur}'s slate). End this one too and move on to ${addDays(cur,1)}?`
@@ -4799,10 +4802,16 @@ document.addEventListener('click',ev=>{
   }
   _press={at:ev.timeStamp, on, x, y, r:el.getBoundingClientRect()};
 },true);
+// The day ended, or another window saved, and this one has not looked yet (it does each minute): that first, or what
+// is added goes on the day before. What takes off, skips or ends means the day still on the screen, and goes there
 document.addEventListener('click',ev=>{
-  const a=ev.target.closest('[data-act]');
-  if(a){ if(a.closest('#mbox')) closeModal(); ACT[a.dataset.act](a.dataset.id); return; }
-  const f=ev.target.closest('[data-food]'); if(f) tapFood(f.dataset.food);
+  if(!isBehind()&&ev.target.closest('[data-act=less],[data-act=del],[data-act=skip],[data-act=endday],[data-act=resetday]')) return;
+  if(rolloverIfNeeded()) render();
+},true);
+document.addEventListener('click',ev=>{
+  const on=q=>ev.composedPath().find(e=>e.matches?.(q)), a=on('[data-act]'); // the path, as what was pressed may have been drawn anew just now
+  if(a){ if(on('#mbox')) closeModal(); ACT[a.dataset.act](a.dataset.id); return; }
+  const f=on('[data-food]'); if(f) tapFood(f.dataset.food);
 });
 // A long press on the phone, a right click on the PC
 document.addEventListener('contextmenu',ev=>{
@@ -4845,7 +4854,9 @@ document.getElementById('sort-sel').addEventListener('change', ev=>{
 });
 WIDE.addEventListener('change',render);
 document.getElementById('ex-input').addEventListener('input', ev=>{
-  S.exCals=Math.max(0,parseInt(ev.target.value)||0);
+  const typed=ev.target.value;
+  if(rolloverIfNeeded()) ev.target.value=typed; // a new day empties the field
+  S.exCals=Math.max(0,parseInt(typed)||0);
   dayChanged();
 });
 

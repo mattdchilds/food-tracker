@@ -2,8 +2,8 @@
 
     python tools/days-check.py [SEED] [--seconds 35] [--page docs/index.html]
 
-Meals, exercise, sleep snacks, days he does not track (today's and past ones, and taken back), weigh-ins, days ended early, midnights with the app open or closed, days not opened at all, the
-clock going forward and back, a flight west, a second window, a food that gets other calories or is put away, temporary foods, and now and then a wiped browser
+Meals, exercise, sleep snacks, days he does not track (today's and past ones, and taken back), weigh-ins, days ended early, midnights with the app open or closed, a press before the app has looked at
+the clock, days not opened at all, once two months of them, the clock going forward and back, a flight west, a second window, a food that gets other calories or is put away, temporary foods, and now and then a wiped browser
 that gets its backup back. After each step, against the books: today's plate, every past day (servings, exercise, steps), the
 week, the calories the weight estimate goes by, and the calorie target, which moves at most 20 a day and never once he has eaten.
 The planner is left out (days are only tracked): solver-check and press-check look at that. Made-up numbers only.
@@ -123,8 +123,8 @@ def main():
             wins.clear()
             return window(ctx)
 
-        # Back in the app. "Only tracking": the planner stays out of it, the steps held are the ones set here
-        track = "() => { dispatchEvent(new Event('focus')); if (!S.trackingMode) { S.trackingMode = true; saveState(); render(); } if (!_dayOpen) ACT.day(); }"
+        # Back in the app. "Only tracking": the planner stays out of it, the steps held are the ones set here; a tap that waits for it, or is asked about, counts
+        track = "() => { dispatchEvent(new Event('focus')); if (_asking) document.getElementById('btn-track-add').click(); if (!S.trackingMode) { S.trackingMode = true; if (waiting().length) countWaiting(); saveState(); render(); } if (!_dayOpen) ACT.day(); }"
 
         pg = fresh()
         books.cal = pg.evaluate("() => Object.fromEntries(allFoods().map(f => [f.id, f.cal]))")
@@ -180,9 +180,21 @@ def main():
             done[what] = done.get(what, 0) + 1
             trail.append(f'{books.now.astimezone(ZoneInfo(books.zone)):%Y-%m-%d %H:%M} {what}')
 
-        end = time.time() + a.seconds
+        end, far = time.time() + a.seconds, rng.randint(60, 200)   # far: after so many steps, two months without the app
         while time.time() < end:
             pg = rng.choice(wins)['pg']
+            if rng.random() < .15:                               # a press before the app has looked at the clock, or at what the other window saved
+                clock()
+                books.turn()
+                n, f = rng.choice([0, 150, 400]), rng.choice(ids)
+                if rng.random() < .3:
+                    books.ex = n
+                    pg.evaluate("n => { const e = document.getElementById('ex-input'); e.value = n; e.dispatchEvent(new Event('input')); }", n)
+                    did('exercise, unlooked')
+                elif books.day.toordinal() % 5 or not books.plate:
+                    pg.evaluate("id => document.querySelector(`#foods [data-food=\"${id}\"]`).click()", f)
+                    add(books.plate, {f: 1})
+                    did('a tap, unlooked')
             back(pg)
             r = rng.random()
             light = books.day.toordinal() % 5 == 0               # a day he hardly logs
@@ -295,7 +307,8 @@ def main():
                 did('a wiped browser and its backup')
             check(pg)
             # A few hours at a time, by night a jump; now and then days without the app
-            books.now += timedelta(minutes=rng.choice([1, 40, 90, 200, 420])) if rng.random() < .97 else timedelta(days=rng.choice([2, 3, 9]))
+            far -= 1
+            books.now += timedelta(days=rng.randint(61, 70)) if not far else timedelta(minutes=rng.choice([1, 40, 90, 200, 420])) if rng.random() < .97 else timedelta(days=rng.choice([2, 3, 9]))
         print(f'seed {a.seed}: {(books.now - start).days} days from {start:%Y-%m-%d}, {sum(done.values())} steps, {len(faults)} faults')
         print('  ' + ', '.join(f'{k} {n}' for k, n in sorted(done.items(), key=lambda x: -x[1])))
         for what, (detail, how) in faults.items():

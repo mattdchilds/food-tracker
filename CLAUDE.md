@@ -187,14 +187,15 @@ the goal must not climb when nothing is logged.
 - **Target.** `bodyEstimate()` = `T − rate·3500/7`, to the nearest 10, never under `body.floor`. `applyAutoGoal()` settles it **when a day starts**, at most `BODY.SLEW` cal a day
   from the last (`band`), and never moves it once something is eaten. A changed setting clears `goal/goalDate/band`, which makes a jump; Save or Enter with only a weigh-in typed does what Log does.
 - **`body.days`** (`{r,e,g,x,s}` per date) is filled by `syncBodyDays()` in `finalizeHistory()`, on or off: `HIST` ends at 60 days and re-prices from the library, the model needs a year as eaten, counted back from the last weigh-in (`bodyFrom`).
-  `x` and `s` can be written after a day is frozen, or stand alone; `syncBodyDays` keeps them.
+  `syncBodyDays` keeps an `x` or `s` written after a day is frozen, or alone.
 - **Ate extra to sleep** (`toggleSleepSnack`) writes `body.snack` cal as `x` on **yesterday's** record and nothing else: no food logged, today's window untouched. **It is written off
   as a loss** (his decision): nothing takes it back out of a later target. So it is counted as eaten and kept out of `habit`; unmarked, it would sink into `T` and be repaid. A skipped day is not taken back either.
 
 ## Days and the week
 
 Dates are **local** calendar days (`localDateStr`). `S.dayDate` pins the `day_YYYY-MM-DD` key the state in memory belongs to, and `saveDayState()` writes to *that*, never to "today".
-`rolloverIfNeeded()` compares it with `todayStr()` and swaps slates: at the top of `render()`, on `visibilitychange`/`focus`/`pageshow`, and each minute. `finalizeHistory()` folds a day key into `HIST` and deletes it.
+`rolloverIfNeeded()` compares it with `todayStr()` and swaps slates: in `render()`, on coming back, each minute, and before a press (a capture listener) or the exercise field counts: what adds goes on the new day, what takes off, skips or ends on the day still on the screen.
+`finalizeHistory()` folds a day key into `HIST` and deletes it.
 A slate is `servings`, `exCals`, `excluded`, `trackingMode`, `skipDay`, `relaxSteps`, `relaxScore` and the `temp` foods.
 
 - A date can come by twice (ended early twice, a flight west): the second slate's food is added to that date's record. Two windows can put the same slate away at once, and that must
