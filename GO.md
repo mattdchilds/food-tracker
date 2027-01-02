@@ -53,6 +53,7 @@ Newest first: date, item, what came of it. Older than these: **In short**, below
   Found beside it, in the same lines: skipped on one device while the other pressed "Plan again", the day came out skipped and planned at once, with the other's steps if that one was last. A skip wins now (`joinDocs`).
   Left: steps held when "Only tracking" began are let go by a skip and do not come back with it; "Plan again" works them out anew.
   Proof: both played before and after. `press-check`, `both-check` and `pc-copy/check.py` hold the app to it. `all-check` 98100: all 17 clean.
+  Codex: one find, true, played with two windows before and after, mended: "Plan again" pressed within 100 ms of a skip in the other window planned the skipped day. After that `--only` press, both, names 98200: all 5 clean; the rest not run again.
   Not covered: his phone.
 
 - **2027-01-02, Check, bugs: every Undo, with something else done in between.** `CACHE_VERSION` v131.

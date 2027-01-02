@@ -4771,7 +4771,7 @@ const ACT={
   fold:toggleCategory, sort:sortBy, view:switchView, day:()=>{ _dayOpen=!_dayOpen; render(); if(_dayOpen) scrollTo(0,0); },
   fill:id=>{ openAIModal(); const inp=document.getElementById('chat-inp'), g=S.goals.find(x=>x.id===id); if(inp&&g&&!inp.value) inp.value=`Fill in ${g.name} for every food that has no number`; },
   presets:showPresetPicker, sleep:toggleSleepSnack, skipdays:openSkipDays, variety:openVarietyModal,
-  plan:()=>{ S.trackingMode=false; saveState(); render(); },
+  plan:()=>{ S.trackingMode=!!S.skipDay; /* skipped in another window just now */ saveState(); render(); },
   track:()=>{ if(S.skipDay) toggleSkipDay(todayStr()); },
   menu:openMenu, newfood:openAddModal, ai:openAIModal, compare:openCompare, goals:openSettings, weight:openBodyModal,
   tabs:openCategoriesModal, library:openLibraryModal, endday:endDayNow, resetweek:resetWeek, resetday:resetDay,
