@@ -148,6 +148,7 @@ list, and asks first; only a temporary food goes unasked, with Undo. A dialog is
   What a dialog saves it looks up in `S` then, by id, never by place in a list, and it writes only the fields that were changed (`changes(form)`).
   A list there must hold what is stored, also when that is gone (`catOpts`): else it shows its first line, and Save stores that.
 - `settleSteps()` waits while one is open, so `closeModal()` ends with a `render()`.
+- A swipe stays in it (`overscroll-behavior` on `#overlay` and `.mbox`): else the page behind slides, and a pull at its top reloads the app. A scroll that begins on a slider puts its number back (`_slid`).
 
 **Taps that wait.** A tap made while the check runs, the first food of a day too, is kept in `_waiting`, named in the banner, and taken as a fresh tap after (`nextTap`).
 Cancel in the loosen dialog (`_asking`) drops that food's other taps; a food deleted or archived meanwhile is passed over. The day changed under that question
@@ -258,7 +259,7 @@ Tumble Trainer's Coach asks `/ask` and `/status` too (`coachPcFetch` in `I:/Work
 OpenAI Responses API, key and model in localStorage; `prevId` chains turns. Tools: `web_search` and those in `AI_DOES` (`strict:false`, or OpenAI may demand every field). No schema holds Claude's answers: a number goes through `aiNum()`. The prompt holds the enabled goals, the library less the archived, and what was eaten.
 
 - **Photos** (`aiPhoto`) are drawn anew at 1,600 px as JPEG, without the place in the file, kept only in the open chat.
-  The file field needs its `capture`, or Android 14 offers no camera.
+  The file field needs `capture`: Android 14 has no camera without.
 - `AI.owed`: tool results the server has not had yet (a connection cut halfway). It refuses every message until they come.
 - A message that never got there comes back (`AI.unsent`); every ask ends in words, a tool's result or a ⚠ line. New chat ends one under way (`AI.ask`). The line of a tool has the numbers, and the prompt forbids repeating them: no words after it is no fault.
 - Another key or model in Setup ends the thread (`aiForget`). An answer on its way still does what it asks, but hands on no thread (`AI.thread`).
@@ -276,7 +277,7 @@ While you work, run what the change touches. At the end once `python tools/all-c
 | `node tools/names-check.js` | 1 s | anything: it finds calls to functions that no longer exist, which kill only the screens that call them |
 | `node tools/body-sim.js` | 7 s | the weight estimate: made-up dieters |
 | `node tools/solver-check.js` | 9 s; 30 on a full PC | the worker, a goal type, a step rule, the rough estimate: 1,500 made-up days, half with odd numbers, against every possible plate |
-| `python tools/press-check.py SEED` | 1 min | a screen, a form or saving: Save in every form untouched, then presses at random while the assistant answers late. `--wide` too (odd seed: the table) |
+| `python tools/press-check.py SEED` | 1 min | a screen, a form or saving: Save in every form untouched, swipes with real touch, then presses at random while the assistant answers late. `--wide` too (odd seed: the table) |
 | `python tools/plan-check.py SEED` | 35 s | tapping, loosening, `settleSteps`, `goalInfo`, the food page, the week's lines, the worker: eats days by the cards, some with parked, self-made or half-filled goals, and holds the page to its word |
 | `python tools/days-check.py SEED` | 40 s | the day boundary, `HIST`, the week, `syncBodyDays`, `applyAutoGoal`, the backup: lives through months, without the planner |
 | `python tools/ai-check.py SEED` | 20 s | the assistant, against a stand-in as strict as OpenAI's server; an odd seed has Claude on the PC too |
@@ -289,4 +290,4 @@ While you work, run what the change touches. At the end once `python tools/all-c
 
 For anything else: Playwright for Python. Serve `docs/` from a thread (a worker needs a real server and real time), open it with `service_workers='block'`, and wait in `page.evaluate` for
 `!_computing && !_incComputing && !_restrictWorker` (top-level `let`s are visible there). `wait_for_function` uses `eval`, which the page refuses: poll in `page.evaluate`.
-Closing Chrome can take 15 s: print and `os._exit(0)`. A lost click or a double press shows only with the real mouse or touch.
+Closing Chrome can take 15 s: print and `os._exit(0)`. A lost click or double press shows only with the real mouse or touch (`real_touch` in `press-check`).
