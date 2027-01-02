@@ -1517,16 +1517,19 @@ function joinDocs(base, mine, theirs, mineLast=!base||(mine.at||0)>(theirs.at||0
   const day=joinDay(b?.day,m.day,t.day,mineLast,!!base);
   // Where both did that, each for itself, it left the later date twice and came to an earlier one twice: it counts once, where it is here
   const from=late>today?today:late, on=(doc,d)=>(d===today?doc.day:doc.hist[d])||{};
-  const once=(of,less)=>{
-    const came=x=>Object.keys(hist).filter(d=>d<from).map(d=>[d,Math.max(0,of(on(x,d))-of(on(b,d)))]), sum=l=>l.reduce((n,[,k])=>n+k,0), there=came(t);
-    let twice=Math.min(of(on(b,from))-of(on(m,from))-of(on(t,from)), sum(came(m)), sum(there));
-    for(const [d,k] of there) if(k&&twice>0){ const n=Math.min(k,twice); less(d,n); twice-=n; }
+  const once=(of,put)=>{
+    const came=x=>Object.keys(hist).filter(d=>d<from).map(d=>[d,Math.max(0,of(on(x,d))-of(on(b,d)))]), sum=l=>l.reduce((n,[,k])=>n+k,0);
+    const had=of(on(b,from)), there=came(t), twice=Math.min(had, sum(came(m)), sum(there)); let more=twice;
+    if(!twice) return;
+    for(const [d,k] of there) if(k&&more>0){ const n=Math.min(k,more); put(d,of(hist[d])-n); more-=n; }
+    put(from, Math.max(0, of(on(m,from))+of(on(t,from))-had+twice)); // what was eaten there since stays
   };
   if(late){ // a library file has no day
+    const set=(d,o)=>{ if(d===today) Object.assign(day,o); else if(hist[d]) hist[d]={...hist[d], ...o, completionPct:undefined}; };
     for(const id in on(b,from).servings) once(r=>r.servings?.[id]||0, (d,n)=>{
-      const servings={...hist[d].servings}; if(!(servings[id]-=n)) delete servings[id];
-      hist[d]={...hist[d], servings, completionPct:undefined}; });
-    once(r=>r.exCals||0, (d,n)=>{ if(on(m,d).exCals!==on(t,d).exCals) hist[d]={...hist[d], exCals:hist[d].exCals-n, completionPct:undefined}; }); // the same on both was not added up
+      const servings={...(d===today?day:hist[d])?.servings}; if(n) servings[id]=n; else delete servings[id];
+      set(d,{servings}); });
+    once(r=>r.exCals||0, (d,n)=>{ if(on(m,d).exCals!==on(t,d).exCals) set(d,{exCals:n}); }); // the same on both was not added up
   }
   day.nth=slatesIn(hist[today])||undefined;
   if(day.skipDay){ day.trackingMode=true; day.relaxSteps={}; } // skipped on one, "Plan again" on the other

@@ -52,7 +52,9 @@ Newest first: date, item, what came of it. Older than these: **In short**, below
   the other device kept the first plate's calories for Weight; a plate that one device moved back while the other ended that later day counted on both dates; one that both moved back, out of reach of each other, counted twice.
   The second needs a snack after midnight, a flight west and a day without the PC. None of his 59 past days has come by twice, so nothing of his is wrong.
   Proof: `a_date_twice` in `pc-copy/check.py`, all three wrong on v134, right now; the trips that failed, and nine new ones: each food once. `all-check` 51350: 16 of 17 clean.
-  The other, `file`, was this change's own fault (a linked file has no day, and the join stopped there), mended; then `file`, `check` and `both` 51352, names: clean, the rest not run again. REVIEW
+  The other, `file`, was this change's own fault (a linked file has no day, and the join stopped there), mended; then `file`, `check` and `both` 51352, names: clean, the rest not run again.
+  Codex: two finds. True, played before and after, mended: the same food eaten again on the later date hid that both had moved the plate. After it `file`, `check`, `both` 51360, `names`: clean.
+  The other, left: both devices Reset, then each logs the same food, counts one. So it does on any day two devices are apart (a serving both take off is one).
   Left, by the rule that an idle device moves nobody: two empty plates may stand on two dates until something is eaten. `times` of a past day may differ by one between devices, which nobody sees.
   Not covered: his phone.
 

@@ -272,16 +272,19 @@ def a_date_twice(phone, up, down, data):
     for pg in dev + dev:
         pg.evaluate(SETTLE)
     same('a date that comes by twice, on one device: Weight has both plates', dev[1].evaluate(see, day), [[1, 1, 0], 30, 500, 30, 0])
-    nets, dev, day = begin()
-    for n in nets:
-        n['is'] = 'off'
-    for pg, i in zip(dev, (1, 2)):
-        pg.evaluate("i => { patchFood(BASE_FOODS[2].id, o => ({...o, cal: 100})); daysOn(1); rolloverIfNeeded(); forceAddServing(BASE_FOODS[i].id); daysOn(2); rolloverIfNeeded(); }", i)
-    for n in nets:
-        n['is'] = 'on'
-    for pg in dev + dev:
-        pg.evaluate(SETTLE)
-    same('  on both, out of reach of each other: each food once', [pg.evaluate(see, day) for pg in dev], [[[1, 2, 1], 30, 800, 30, 0]] * 2)
+    for again in (0, 1):
+        nets, dev, day = begin()
+        for n in nets:
+            n['is'] = 'off'
+        for pg, i in zip(dev, (1, 2)):
+            pg.evaluate("i => { patchFood(BASE_FOODS[2].id, o => ({...o, cal: 100})); daysOn(1); rolloverIfNeeded(); forceAddServing(BASE_FOODS[i].id); daysOn(2); rolloverIfNeeded(); }", i)
+        if again:
+            dev[0].evaluate("() => forceAddServing(BASE_FOODS[1].id)")
+        for n in nets:
+            n['is'] = 'on'
+        for pg in dev + dev:
+            pg.evaluate(SETTLE)
+        same('  on both, out of reach of each other: each food once' + (', and the one eaten again today' if again else ''), [pg.evaluate(see, day) for pg in dev], [[[1, 2, 1], 30, 800, 30, again]] * 2)
     nets, dev, day = begin()
     dev[0].evaluate("() => { daysOn(1); rolloverIfNeeded(); }")
     dev[1].evaluate("() => endDayNow()")
