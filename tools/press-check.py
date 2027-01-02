@@ -233,7 +233,8 @@ def real_presses(pg, fault):
 
 
 def real_touch(b, html, lib, fault):
-    """With a real finger, on a page of its own: a swipe in a dialog, or beside it, leaves the page behind where it was, and one that begins on a slider leaves its number."""
+    """With a real finger, on a page of its own: a swipe in a dialog, or beside it, leaves the page behind where it was, and one that begins on a slider leaves its number.
+    With the keyboard open nothing lies over the field he types in."""
     ctx = b.new_context(viewport={'width': 412, 'height': 480}, has_touch=True, is_mobile=True, service_workers='block')
     ctx.route('**/*', lambda r: r.fulfill(body=html, content_type='text/html; charset=utf-8') if r.request.url == URL else r.abort())
     pg = ctx.new_page()
@@ -263,6 +264,23 @@ def real_touch(b, html, lib, fault):
         n, moved, says = pg.evaluate("() => { const e = document.querySelector('#mbox [name=ex_health]'); return [e.value, !!e.dataset.moved, e.closest('label').querySelector('output').textContent]; }")
         if (n == '0.65') != (what != 'sideways') or moved != (what == 'sideways') or float(says) != float(n):
             fault('a swipe %s that begins on a slider at 0.65: now %s, it says %s, %s' % (what, n, says, 'moved' if moved else 'not moved'))
+    for height in (500, 360):                                    # the keyboard takes half the screen: the field he types in is in view, and its Go key does what Save does
+        pg.set_viewport_size({'width': 412, 'height': height})
+        for what in pg.evaluate("""() => {
+          const out = [], field = 'input:not([type=checkbox],[type=range],[type=file])', shown = (x, y, e) => e.contains(document.elementFromPoint(x, y));
+          const forms = {newfood: ACT.newfood, food: () => openEditModal('zt0'), weight: ACT.weight, variety: openVarietyModal, activities: showPresetEditor, group: () => openCategoryModal(S.categories[0].id), setup: openAISettingsModal,
+            'new goal': () => openGoalEditModal(null)};
+          for (const g of S.goals) forms['goal ' + g.id] = () => openGoalEditModal(g.id);
+          const look = (name, root, still) => { const all = [...document.querySelectorAll(root + ' ' + field)].filter(e => e.getClientRects().length && !e.readOnly); if (!all.length) out.push('no field to type in: ' + name);
+            for (const e of all) { if (!still) { e.focus(); e.scrollIntoViewIfNeeded(); } const r = e.getBoundingClientRect(), x = r.left + r.width / 2;
+              if (!shown(x, r.top + 3, e) || !shown(x, r.bottom - 3, e)) out.push(`with the keyboard open, covered: ${name}, ${e.name || e.id || e.className}`); } };
+          closeModal(); _dayOpen = true; render(); look('exercise', '#day');
+          for (const [name, open] of Object.entries(forms)) { open(); look(name, '#mbox');
+            for (const f of document.querySelectorAll('#mbox form')) if (!f.querySelector('button:not([type=button])')?.matches('.pri')) out.push('the Go key does not what Save does: ' + name); }
+          LS.set(lk('ai_key'), 'none'); AI.msgs = []; openAIModal(); look('chat', '#mbox');
+          AI.msgs = [...Array(14)].map((_, i) => ({role: i % 2 ? 'assistant' : 'user', content: 'words '.repeat(20)})); renderChatLog(); look('chat, grown since', '#mbox', true);
+          AI.msgs = []; closeModal(); return out; }"""):
+            fault('%s (%d high)' % (what, height))
     ctx.close()
 
 
