@@ -88,7 +88,7 @@ Five callers, all with `dayQuestion()`; in the worker `planner()` works out once
 - **Variety goals need a bound**, as they go wrong only on a whole plate: `weekOfFamilies()`, `most()`, `tooMuch()` say the best the calories left can still
   make of it. A bound may be too hopeful, never too strict. Whether the day can finish has no time limit, so a new goal type needs such a bound too.
 - **A food at its `maxServings`** is in no plan, but he may tap it and the card's rule holds: `full` asks for one more, and only that food's own answer counts.
-- **1e-9.** Decimals add up a hair off, so a plate exactly at a limit is **within** it: worker, `allGoalsMet`, `goalInfo` and the estimate all allow 1e-9, and so must a new comparison.
+- **1e-9.** Decimals add up a hair off; a plate at a limit is **within** it: worker, `allGoalsMet`, `goalInfo` and the estimate allow 1e-9 (calories are whole: only the worker), and so must a new comparison.
 - **Three ways to an answer, in turns:** `weigh()` adds the limits up by weights and proves most a "no" at once, `mend()` changes the last plan found and is quick with a "yes", `walk()` tries every plate and
   settles the rest. Only `weigh` and `walk` may say no, only a plate that `price()` passed is a yes. Without the first two, twice his foods took 6 s and more for a tap.
 - A new goal type or step rule goes into `thr()` and `price()` (they repeat `applySteps`' arithmetic and the goal tests), a line for `weigh` and `mend` if it adds up over servings, and `tools/solver-check.js`, which knows each by itself.
