@@ -167,7 +167,7 @@ Nothing on the screen says so. Tab in a dialog makes `#app` `inert` (never the o
 
 **To buy** is a second kind of put away: `f.archived` is `'shop'` (`toBuy(f)`), `true` for archived, so whatever hides an archived food hides it too. He marks a food when he
 has just eaten the last of it, so what was eaten stays: `allFoods()` still gives it, `archiveFood` marks it skipped for the day. Archive does take a food off
-today's plate, with Undo (`unarchive`, `backToday`; the assistant's too). `tidyDay()` holds the same two rules for a library that comes in (shared, file, Import). It stays in its group: `foodsIn()` counts it. `openToBuy` keeps a bought food's row until it closes.
+today's plate, with Undo (`unarchive`; `ofToday`, `backToday`; the assistant's too). `tidyDay()` holds the same two rules for a library that comes in (shared, file, Import). It stays in its group: `foodsIn()` counts it. `openToBuy` keeps a bought food's row until it closes.
 
 **Temporary foods** (`isTemp(f)`) carry `tempTag(f)` wherever their name shows, and a 🗑 on the card, bright on a dimmed one too. `deleteTempFood()` asks nothing and leaves an 8 s Undo (`showUndo`).
 

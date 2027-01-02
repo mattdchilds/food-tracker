@@ -3535,17 +3535,18 @@ function restoreFood(id){
 function unarchive(f){
   if(f.archived) patchFood(f.id,o=>({...o,archived:f.archived})); else restoreFood(f.id);
 }
-// What today has of a food about to be put away: n servings, eaten after those in `after`, or skipped
+// What today has of a food about to be put away: n servings, eaten after what is in `after`, or skipped
 function ofToday(id){
-  const ids=Object.keys(S.servings);
-  return {day:S.dayDate, n:servingsOf(id), skip:isExcluded(id), after:ids.slice(0,Math.max(0,ids.indexOf(id)))};
+  const all=Object.entries(S.servings), at=all.findIndex(([x])=>x===id);
+  return {day:S.dayDate, n:servingsOf(id), skip:isExcluded(id), after:Object.fromEntries(all.slice(0,Math.max(0,at)))};
 }
-// Undo gives it back, in its old place on the plate, if it is still that day. It may have been deleted elsewhere meanwhile
+// Undo gives it back, in its old place on the plate, if it is still that day: what was tapped again since (it has more) comes
+// after it. It may have been deleted elsewhere meanwhile
 function backToday(id, {day,n,skip,after}){
   if(S.dayDate!==day||!getFoodById(id)) return;
   if(n&&!servingsOf(id)){
     const all=Object.entries(S.servings);
-    all.splice(all.reduce((at,[x],i)=>after.includes(x)?i+1:at,0),0,[id,n]);
+    all.splice(all.reduce((at,[x,m],i)=>m<=after[x]?i+1:at,0),0,[id,n]);
     S.servings=Object.fromEntries(all);
   }
   if(skip) S.excluded[id]=true;
