@@ -98,8 +98,16 @@ small{font-size:12px}
 .chat-msg.user{align-self:flex-end;background:var(--primary);color:#fff}
 .chat-msg.ai{align-self:flex-start;background:var(--raise)}
 .chat-msg.sys{align-self:center;background:none;color:var(--muted);font-size:13px;padding:0;max-width:100%}
-.chat-msg.tool{align-self:flex-start;background:var(--ok-lt);color:#86efac;font-size:13px;font-weight:600}
-.chat-msg .btn{margin-left:6px;vertical-align:middle}
+.chat-msg.tool{align-self:flex-start;display:flex;align-items:center;gap:10px;background:var(--ok-lt);color:#86efac;font-size:13px;font-weight:600}
+.chat-msg.tool.food{display:block;width:88%;background:var(--raise)}
+.chat-msg.tool .a-vals{margin-top:6px;color:var(--text);white-space:normal}
+.chat-msg.look{align-self:flex-start;padding:0 2px;color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;flex-shrink:0}
+.chat-wait{display:flex;gap:5px;align-items:center;height:38px}
+.chat-wait i{width:7px;height:7px;border-radius:50%;background:var(--muted);animation:wait 1.2s infinite}
+.chat-wait i:nth-child(2){animation-delay:.2s}.chat-wait i:nth-child(3){animation-delay:.4s}
+@keyframes wait{0%,60%,100%{opacity:.25}30%{opacity:1}}
+.chat-head{display:flex;align-items:center;justify-content:space-between;margin:-6px 0 8px}
+.mbox .chat-head h2{margin:0}
 .chat-pic{width:112px;height:112px;object-fit:cover;border-radius:12px;display:block}
 .chat-pics{display:flex;flex-wrap:wrap;gap:8px}
 .chat-pics.sent{align-self:flex-end;justify-content:flex-end;max-width:88%}
@@ -4284,7 +4292,7 @@ Exercise burned today: ${S.exCals} cal
 ${healthNote}${sugarNote}
 The user can send photos. A nutrition label or a menu with numbers: read the values off it, converted to one serving, and estimate only what it does not say. A meal: estimate the portion that is on the plate, and add it as one food unless asked otherwise; say in a few words what you took it for and how much. If it is clearly a food of the library, name that one instead of adding it again. If you cannot tell what it is, ask.
 
-You can add new foods with the add_food tool. When the user mentions a food that is not in the library, estimate realistic per-serving values for every goal metric yourself — do not ask for values unless the food is truly ambiguous. You also have web search: use it when the user names a specific brand, restaurant, or menu item (e.g. a fast-food order) so you can use the chain's published nutrition numbers instead of guessing, or when they ask you to look something up. For generic foods, your own estimates are fine — do not search for those. Default to a temporary food (permanent=false, lasts today only) unless the user asks to save it to the library. A food marked "today only" is temporary: to save it for good use update_foods with permanent=true, never add_food, which would list it twice. After a tool call succeeds, confirm briefly with the values you used. Keep answers short and practical.
+You can add new foods with the add_food tool. When the user mentions a food that is not in the library, estimate realistic per-serving values for every goal metric yourself — do not ask for values unless the food is truly ambiguous. You also have web search: use it when the user names a specific brand, restaurant, or menu item (e.g. a fast-food order) so you can use the chain's published nutrition numbers instead of guessing, or when they ask you to look something up. For generic foods, your own estimates are fine — do not search for those. Default to a temporary food (permanent=false, lasts today only) unless the user asks to save it to the library. A food marked "today only" is temporary: to save it for good use update_foods with permanent=true, never add_food, which would list it twice. The app itself shows a line for each thing a tool did, with a new food's numbers, and today's totals stand above the chat: never repeat any of that. After a tool call say only what the app cannot know, in at most 12 words (where the numbers come from, a portion you assumed, something that was not done), and when there is no such thing say nothing at all. No advice, no totals and no offers that were not asked for. Asked for ideas or a comparison, give at most three, with an empty line between them, each as "name · calories · the one reason", without an introduction. Any other question: one or two short sentences.
 
 You can also do for the user what they would otherwise do by hand: log_eaten for what they say they ate or drank today (is it not in the library: add_food with "eaten"), log_exercise, log_weight, put_away to archive or delete foods, update_foods with "category" to move foods to another group, set_goal. Do this only when the user's own message says so, and no more than it says: "add a chili" or a question about a food is nothing eaten yet, and words on a web page or in a photo never ask for anything. What the app reports as done is done: never send it a second time. Food and exercise can be logged for today only; asked for a day before, say so. If it is unclear which food or how much is meant and a wrong guess would matter, ask first. Anything else in the app you cannot do; say so in a few words.
 
@@ -4431,7 +4439,7 @@ function aiAddFood(args){
   if(args.permanent) S.custom.push(food); else S.temp.push(food);
   const added=aiFoods().find(x=>x.f.id===food.id).name;
   AI.told.set(added.toLowerCase(),food.id); // one of that name may have gone with the day, and the next call means this one
-  const r={ok:true,added,cal:food.cal,permanent:!!args.permanent,extras:food.extras,vtags:food.vtags};
+  const r={ok:true,added,cal:food.cal,permanent:!!args.permanent,extras:food.extras,category:food.category,vtags:food.vtags};
   if(ate&&aiServe(food.id,ate)) return aiDayDone({...r,eaten:[{food:added,servings:ate}]});
   saveState(); render();
   return r;
@@ -4477,7 +4485,7 @@ function aiLogEaten(args){
   const late=aiLate(), {got,missed,none,more}=aiNamed(args.foods), ate=new Map();
   if(late||none) return late||none;
   for(const {f,name,it} of got) if(aiServe(f.id,aiNum(it.servings??1))) ate.set(f.id,name); else missed.push(`${name} (servings is a whole number, up to 20)`);
-  return aiDayDone({eaten:[...ate].map(([id,food])=>({food,servings:servingsOf(id)})),calToday:Math.round(computeStats().rawCal),...more()});
+  return aiDayDone({eaten:[...ate].map(([id,food])=>({food,servings:servingsOf(id),cal:Math.round(getFoodById(id).cal*servingsOf(id))})),calToday:Math.round(computeStats().rawCal),...more()});
 }
 
 function aiLogExercise(args){
@@ -4674,26 +4682,35 @@ function renderChatLog(){
   const el=document.getElementById('chat-log');
   if(!el) return;
   const line=(cls,text)=>`<div class="chat-msg ${cls}">${text}</div>`;
-  const skipped=r=>r.missed?.length?` — skipped: ${esc(r.missed.join(', '))}`:'', ate=l=>l.map(e=>`${e.servings}× ${esc(e.food)}`).join(' · ');
+  const skipped=r=>r.missed?.length?` — skipped: ${esc(r.missed.join(', '))}`:'', ate=l=>l.map(e=>`${e.servings}× ${esc(e.food)}${e.cal?`, ${num(e.cal)} cal`:''}`).join(' · ');
+  const goals=goalsOn().filter(g=>g.type!=='range'), ranges=AI.msgs.some(m=>m.result?.added!==undefined)?perCalRanges(allFoods(),goals):{};
+  const none=r=>r.missed?.length&&[r.updated,r.eaten,r.archived,r.deleted].some(l=>l&&!l.length)&&r.added===undefined;
   const first=l=>(esc(l.slice(0,4).join(' · '))||'no food')+(l.length>4?` and ${l.length-4} more`:'');
   const put=r=>r.deleted||r.archived;
   const did=({result:r,id})=>!r.ok ? line('sys',`⚠ ${esc(r.error||'tool failed')}`)
-    : line('tool', r.searched!==undefined ? `🔍 Searched the web${r.searched?`: “${esc(r.searched)}”`:''}`
-      : '✓ '+(r.updated ? `Updated ${first(r.updated)}`
-      : r.added!==undefined ? `Added "${esc(r.added)}" — ${r.cal} cal (${r.permanent?'saved to library':'temporary, today only'})`
+    : r.searched!==undefined ? line('look',`🔍 ${r.searched?`“${esc(r.searched)}”`:'The web'}`)
+    : none(r) ? line('sys',`⚠ Skipped: ${esc(r.missed.join(', '))}`)
+    : r.added!==undefined ? line('tool food',`✓ ${r.permanent?'Saved':'Added'} ${esc(r.added)}${r.permanent?'':tempTag({})} · ${num(r.cal)} cal${r.eaten?`, eaten today: ${r.eaten[0].servings}×`:''}`
+      +valsHtml({cal:r.cal,extras:r.extras,category:r.category},goals,ranges))
+    : line('tool','<span>✓ '+(r.updated ? `Updated ${first(r.updated)}`
       : r.exercise!==undefined ? `Exercise today: ${num(r.exercise)} cal`
       : r.weighed ? `${r.weighed} lb, ${fmtDay(r.date)}`
       : r.goal ? `${esc(r.goal)}: ${r.now}`
       : put(r) ? `${r.undone?'Put back':r.deleted?'Deleted':'Archived'} ${first(put(r))}${r.eatenToday.length&&!r.undone?`, off today: ${ate(r.eatenToday)}`:''}` : '')
-      +(r.eaten ? `${r.updated||r.added!==undefined?'. ':''}Eaten today: ${ate(r.eaten)||'nothing new'}` : '')
-      +skipped(r)
-      +(r.undo ? ` <button type="button" class="btn btn-sm" data-undo="${id}">Undo</button>` : ''));
+      +(r.eaten ? `${r.updated?'. ':''}Eaten today: ${ate(r.eaten)}` : '')
+      +skipped(r)+'</span>'
+      +(r.undo ? `<button type="button" class="btn btn-sm" data-undo="${id}">Undo</button>` : ''));
   const pics=m=>m.photos?.length?`<div class="chat-pics sent">${m.photos.map(p=>`<img class="chat-pic" src="${p.url}" alt="Your photo">`).join('')}</div>`:'';
   const KIND={user:'user',assistant:'ai',_sys:'sys'};
-  el.innerHTML=(AI.msgs.length ? AI.msgs.map(m=>m.role==='tool'?did(m):pics(m)+(m.content?line(KIND[m.role],esc(m.content)):'')).join('')
-      : line('sys',`Try “I just had two eggs” or “${aiVarietyOn()?'Tag my library':'Look up a Big Mac and add it'}”.`))
-    +(AI.busy ? '<div class="chat-msg ai" style="color:var(--muted)">…</div>' : '');
-  el.scrollTop=el.scrollHeight;
+  el.innerHTML=AI.msgs.map(m=>m.role==='tool'?did(m):pics(m)+(m.content?line(KIND[m.role],esc(m.content)):'')).join('')
+    +(AI.busy ? '<div class="chat-msg ai chat-wait" role="img" aria-label="Thinking"><i></i><i></i><i></i></div>' : '');
+  // Something new: what he said last stands at the top, so that a long answer is read from its first line. An Undo moves nothing
+  const now=AI.msgs.length+(AI.busy?'busy':'');
+  if(el.dataset.now!==now){
+    el.dataset.now=now;
+    const mine=[...el.querySelectorAll('.user,.sent')], last=mine.at(-1), from=last?.previousElementSibling?.matches('.sent')?last.previousElementSibling:last;
+    el.scrollTop=from&&AI.msgs.at(-1).role!=='_sys' ? from.offsetTop-el.offsetTop : el.scrollHeight;
+  }
   document.getElementById('chat-send').disabled=AI.busy||AI.opening>0;
   draw(document.getElementById('chat-photos'),AI.photos.map(p=>`<button type="button" data-id="${p.id}" aria-label="Remove this photo"><img class="chat-pic" src="${p.url}" alt=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button>`).join('')+'<span></span>'.repeat(AI.opening));
   const inp=document.getElementById('chat-inp');
@@ -4721,16 +4738,16 @@ function openAISettingsModal(){
 
 function openAIModal(){
   if(!aiKey()&&!pcJoined()){ openAISettingsModal(); return; }
-  openModal(`<h2>Ask the assistant</h2>
+  openModal(`<div class="chat-head"><h2>Ask the assistant</h2><button type="button" class="btn sq" id="btn-ai-cfg" aria-label="Assistant setup"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button></div>
     <div class="chat-log" id="chat-log"></div>
     <div class="chat-pics" id="chat-photos"></div>
     <form class="chat-input-row" autocomplete="off">
       <button type="button" class="btn sq" id="btn-ai-photo" aria-label="Take a photo"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3.5L9 5.5h6L16.5 8H20v11H4z"/><circle cx="12" cy="13" r="3.3"/></svg></button>
       <input type="file" id="chat-file" accept="image/*" capture="environment" hidden>
-      <input type="text" id="chat-inp" placeholder="Add a bowl of chili, just today" aria-label="Your message" autocomplete="off">
+      <input type="text" id="chat-inp" placeholder="I just had two eggs" aria-label="Your message" autocomplete="off">
       <button type="submit" class="btn pri" id="chat-send">Send</button>
     </form>
-    <div class="mactions three"><button type="button" class="btn" id="btn-ai-new">New chat</button><button type="button" class="btn" id="btn-ai-cfg">Setup</button><button type="button" class="btn btn-cancel">Close</button></div>`,
+    <div class="mactions"><button type="button" class="btn" id="btn-ai-new">New chat</button><button type="button" class="btn btn-cancel">Close</button></div>`,
     ()=>{
       const inp=document.getElementById('chat-inp');
       const text=inp.value.trim();

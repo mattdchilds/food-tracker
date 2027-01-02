@@ -347,7 +347,7 @@ def main():
             if c['busy']:
                 fault('still busy')
                 break
-            empty = not c['lines'] or c['lines'][0].startswith('Try “')
+            empty = not c['lines']
             if ended:
                 if not empty or c['field'] != ahead:
                     fault('New chat did not end the one before')
@@ -360,7 +360,7 @@ def main():
             if c['photos'] != c['drawn'] or not ended and c['photos'] != (0 if arrived else photos) or ended and c['photos']:
                 fault('%d photos wait, %d drawn' % (c['photos'], c['drawn']))
             looked = [l for l in c['lines'] if l.startswith('🔍')]
-            if any('“' not in l for l in looked) or srv.looked and not (ended or anew) and looked[-1:] != ['🔍 Searched the web: “%s”, “%s”' % tuple(srv.looked)]:
+            if any('“' not in l for l in looked) or srv.looked and not (ended or anew) and looked[-1:] != ['🔍 “%s”, “%s”' % tuple(srv.looked)]:
                 fault('says of a search: %s' % looked[-2:])
             pg.fill('#chat-inp', '')
             pg.evaluate("AI.unsent = ''; AI.photos = []; renderChatLog(); rolloverIfNeeded()")

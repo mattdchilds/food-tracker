@@ -254,10 +254,10 @@ Tumble Trainer's Coach asks `/ask` and `/status` too (`coachPcFetch` in `I:/Work
 
 OpenAI Responses API, key and model in localStorage; `prevId` chains turns. Tools: `web_search` and those in `AI_DOES` (`strict:false`, or OpenAI may demand every field). No schema holds Claude's answers: a number goes through `aiNum()`. The prompt holds the enabled goals, the library less the archived, and what was eaten.
 
-- **Photos** (`aiPhoto`) are drawn anew at 1,600 px as JPEG: quick to send, without the place in the file, kept only in the open chat.
+- **Photos** (`aiPhoto`) are drawn anew at 1,600 px as JPEG, without the place in the file, kept only in the open chat.
   The file field needs its `capture`, or Android 14 offers no camera.
 - `AI.owed`: tool results the server has not had yet (a connection cut halfway). It refuses every message until they come.
-- A message that never got there comes back (`AI.unsent`); every ask ends in words, a tool's result or a ⚠ line. New chat ends one under way (`AI.ask`).
+- A message that never got there comes back (`AI.unsent`); every ask ends in words, a tool's result or a ⚠ line. New chat ends one under way (`AI.ask`). The line of a tool has the numbers, and the prompt forbids repeating them: no words after it is no fault.
 - Another key or model in Setup ends the thread (`aiForget`). An answer on its way still does what it asks, but hands on no thread (`AI.thread`).
 - `aiFoods()` gives every food a name of its own ("Chili (temp 2)") for the prompt, the tools and `aiFindFood`. Only the whole name changes a food, as it was last told (`AI.told`); a part goes back as missed, with the names it is in.
   A temporary food saved for good moves from `S.temp` to `S.custom` under its id, whichever tool asks: a second one would leave what was eaten on the first.

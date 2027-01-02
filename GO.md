@@ -7,9 +7,7 @@ Every go reads most of this. Past ten entries, fold the oldest into **In short**
 
 What waits on your eyes or a decision. Delete an entry once answered.
 
-- **The assistant says it once, and shorter?** 1. What it did stands in one line, with a new food's numbers as on its card; its words add only what is not there, often nothing. 2. Ideas for a meal: at most three, calories beside each.
-  3. A long answer begins at its first line, and Undo no longer moves the chat. 4. Setup is a small button beside the title. 5. Dots that move while it thinks; the two examples above the field are gone.
-  `I:/go/data/shown/meals-design-20270102/`. Yes, or which ones.
+None now.
 
 ## Projects
 
@@ -47,6 +45,12 @@ Candidate free-time work, one line each.
 ## Done and dead ends
 
 Newest first: date, item, what came of it. Older than these: **In short**, below.
+
+- **2027-01-02, his to-do 1a27: the assistant says it once, and shorter** (he approved all five points). `CACHE_VERSION` v133.
+  The patch kept in `I:/go/data/shown/meals-design-20270102/` went in as it was; what it changes stands in the design entry below.
+  Proof: played at 412 x 840 and 1,600 x 900, with five answers of the real Claude (a Big Mac, a food beside one that does not exist, dinner): one to three sentences or three ideas, and no number the app's own line has.
+  A long answer starts at its first line, an Undo moves the chat by 0 pixels, the dots move, Setup opens. `all-check` 71200: all 17 clean.
+  Not covered: his phone and its keyboard, the new words with OpenAI.
 
 - **2027-01-02, Check, bugs: a skipped day taken back, with "Only tracking" on before** (from the Menu). `CACHE_VERSION` v132.
   Played on v131 with four of his foods eaten twice: planning was on again, and the day loosened by 186 steps by itself. `S.skipDay` remembers it now (`'track'`), over a reload too.
@@ -106,7 +110,7 @@ Newest first: date, item, what came of it. Older than these: **In short**, below
   Left: two saves that he makes himself in two windows within 20 ms; closer than a hand can come. The assistant's answer in one window just as he taps in the other could meet it.
   Not covered: his phone.
 
-- **2027-01-02, Check, design: the assistant** (what changed most since 12-28). `CACHE_VERSION` v126 for one fault; the rest waits under For Matthew.
+- **2027-01-02, Check, design: the assistant** (what changed most since 12-28). `CACHE_VERSION` v126 for one fault; the rest went to him, and came in with v133.
   **The fault, mended:** with the phone's keyboard open and a longer chat, New chat, Setup and Close lay over the field he types in: all of it with a photo waiting, a strip without. The chat gives way now.
   Measured at 412 wide and 480, 540, 600 and 840 high, before and after: up to 67 pixels covered, now 16 free at each; 540 with a photo too.
   **Presented:** it says everything twice, the green line and then up to 60 words of it again. The same questions to Claude for real (his foods, a copy of the day), words in the dialog today and new: a Big Mac eaten 111 and 62, then dinner 198 and 129, an archive and a weigh-in 80 and 32.
