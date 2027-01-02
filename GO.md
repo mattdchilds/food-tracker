@@ -46,6 +46,14 @@ Candidate free-time work, one line each.
 
 Newest first: date, item, what came of it. Older than these: **In short**, below.
 
+- **2027-01-02, his to-do 4bd9: "Add to today" in the chat, under a food the assistant added.** `CACHE_VERSION` v139 (4afeac7).
+  It is a tap on the food's card: it waits while the planner checks ("Adding…"), a food that does not fit asks as always, and after that question the chat is back with what was being typed. Then it reads "Add one more" with the number in today.
+  Not under a food he said he ate (in today already), nor one skipped, archived or deleted since. Two foods can be added one after the other without leaving the chat.
+  By choice: steps are now worked out while the chat is open too, or a day that is stuck would answer the button wrongly. A tap on a card that still waits asks nothing over the chat, as before.
+  Proof: `added_in_chat` in `press-check`; looked at on 412 x 840 and 1,600 x 900. `all-check` 14743: 16 of 17 clean. The other, `check` 14744, had 2 wrong (which two was cut off its print); four runs of it after that: three clean, one with
+  "taps that wait here, the day ended in the other window" wrong. That one also goes wrong in v138 when three run at once: two windows saving at almost the same time, the known limit. No chat is open there.
+  No Codex review: its plan had no hours left. Not covered: his phone, the real Claude with the new half sentence in its prompt.
+
 - **2027-01-02, Check, bugs: the phone's keyboard open in every form, and the long press.** `CACHE_VERSION` v138 (d1b0b37).
   Each field of each form, the exercise field too, tapped and then the window cut to what a keyboard leaves, at three phone sizes: nothing lay over the field in any of them, and the keyboard's Go key does what Save does.
   **One small fault, mended:** with 420 pixels or less to see (split screen with the keyboard open, a small phone) a chat that grew, or a photo, pushed the field he types in below the screen's edge: the rule of v126 that the chat gives way stopped there. It holds at every height now.
