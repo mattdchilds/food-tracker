@@ -103,8 +103,8 @@ window.__waits = () => {                                // a floor most foods ha
   S.temp = temp;
   return out;
 };
-window.__putBack = id => {                              // Archive in Edit food, then Undo
-  const now = () => JSON.stringify([Object.entries(S.servings).sort(), Object.keys(S.excluded).sort(), S.custom.find(f => f.id === id), S.overrides[id]]), was = now();
+window.__putBack = id => {                              // Archive in Edit food, then Undo: in its old place on the plate too
+  const now = () => JSON.stringify([Object.entries(S.servings), Object.keys(S.excluded).sort(), S.custom.find(f => f.id === id), S.overrides[id]]), was = now();
   openEditModal(id);
   document.getElementById('btn-archfood').click();
   const gone = !servingsOf(id) && !!getFoodById(id).archived, bar = document.getElementById('undo');

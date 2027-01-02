@@ -150,6 +150,14 @@ window.__untouched = () => {                                               // Sa
   const one = (open, field, get, should) => { open(); document.querySelector(`#mbox [name=${field}]`).value = 3; send(); const is = JSON.stringify(get()); closeModal(); if (is !== should) out.push(`only ${field} changed to 3, but now ${is}`); };
   one(() => openEditModal('z1'), 'cal', () => S.custom.find(f => f.id === 'z1'), JSON.stringify({...odd, cal: 3}));
   one(() => openGoalEditModal('cg_z'), 'gparam1', () => { const {threshold, targetCategory} = S.goals.find(g => g.id === 'cg_z'); return [threshold, targetCategory]; }, '[3,"cat-gone"]');
+  const undo = () => document.querySelector('#undo button').click(), soup = {id: 'z2', name: 'Soup', cal: 90, extras: {}};
+  S.custom.find(f => f.id === 'z1').archived = true;
+  openEditModal('z1'); document.getElementById('btn-archfood').click(); undo();
+  if (getFoodById('z1').archived !== true) out.push('Undo of Archive brings out a food that was archived before');
+  S.temp.push(soup); S.relaxSteps = {cal: 1};
+  deleteTempFood('z2'); toggleSkipDay(todayStr()); undo();
+  if (!S.temp.includes(soup) || totalSteps(S.relaxSteps)) out.push('Undo of a deleted food, on a day skipped meanwhile: not there, or steps are held');
+  toggleSkipDay(todayStr()); S.temp = S.temp.filter(f => f !== soup);
   return out;
 };
 window.__rest = () => new Promise(done => {                                  // the day has come to rest: is it right?

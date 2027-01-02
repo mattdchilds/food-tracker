@@ -3485,13 +3485,13 @@ function dropFood(id){
 // One tap, no question asked: the bar it leaves behind takes it back.
 function deleteTempFood(id){
   const i=S.temp.findIndex(x=>x.id===id); if(i<0) return;
-  const food=S.temp[i], n=S.servings[id], skip=S.excluded[id], steps=S.relaxSteps, day=S.dayDate;
+  const food=S.temp[i], was=ofToday(id), steps=S.relaxSteps;
   dropFood(id); dayChanged();
-  showUndo(`Deleted ${food.name}${n?`, ${n}× eaten today`:''}`,()=>{
-    if(S.dayDate!==day) return; // it was yesterday's food
+  showUndo(`Deleted ${food.name}${was.n?`, ${was.n}× eaten today`:''}`,()=>{
+    if(S.dayDate!==was.day) return; // it was yesterday's food
     if(!getFoodById(id)) S.temp.splice(i,0,food); // Undo on the other device may have brought it back already
-    backToday(id,n,skip);
-    S.relaxSteps={...steps}; // settleSteps() may have given some back meanwhile
+    backToday(id,was);
+    if(!S.skipDay) S.relaxSteps={...steps}; // settleSteps() may have given some back meanwhile
     dayChanged();
   });
 }
@@ -3531,14 +3531,23 @@ function restoreFood(id){
   delete S.excluded[id];
   saveState();
 }
-// Undo of an archive: f as it was before, which may have been to buy
+// Undo of an archive: f as it was before, which may have been to buy, or archived already
 function unarchive(f){
-  if(toBuy(f)) patchFood(f.id,o=>({...o,archived:'shop'})); else restoreFood(f.id);
+  if(f.archived) patchFood(f.id,o=>({...o,archived:f.archived})); else restoreFood(f.id);
 }
-// What today had of a food that was put away: n servings, or skipped. It may have been deleted elsewhere meanwhile
-function backToday(id, n, skip){
-  if(!getFoodById(id)) return;
-  if(n&&!servingsOf(id)) S.servings[id]=n;
+// What today has of a food about to be put away: n servings, eaten after those in `after`, or skipped
+function ofToday(id){
+  const ids=Object.keys(S.servings);
+  return {day:S.dayDate, n:servingsOf(id), skip:isExcluded(id), after:ids.slice(0,Math.max(0,ids.indexOf(id)))};
+}
+// Undo gives it back, in its old place on the plate, if it is still that day. It may have been deleted elsewhere meanwhile
+function backToday(id, {day,n,skip,after}){
+  if(S.dayDate!==day||!getFoodById(id)) return;
+  if(n&&!servingsOf(id)){
+    const all=Object.entries(S.servings);
+    all.splice(all.reduce((at,[x],i)=>after.includes(x)?i+1:at,0),0,[id,n]);
+    S.servings=Object.fromEntries(all);
+  }
   if(skip) S.excluded[id]=true;
 }
 
@@ -3896,12 +3905,12 @@ function openEditModal(id){
     dropFood(id); saveState(); closeModal(); render();
   });
   document.getElementById('btn-archfood')?.addEventListener('click',()=>{
-    const was=getFoodById(id), n=servingsOf(id), skip=isExcluded(id), day=S.dayDate;
+    const was=getFoodById(id), had=ofToday(id);
     if(!was) return;
     archiveFood(id); closeModal(); render();
     showUndo(`Archived: ${was.name}`,()=>{
       unarchive(was);
-      if(S.dayDate===day) backToday(id,n,skip);
+      backToday(id,had);
       dayChanged();
     });
   });
@@ -4483,25 +4492,24 @@ function aiLogWeight(args){
 
 // Undo stays in the chat, as nothing asked before: what was put away, and what was eaten of it if it is still that day
 function aiPutAway(args){
-  const del=args.how==='delete', day=S.dayDate, gone=[], names=Array.isArray(args.foods)?args.foods:[args.foods];
+  const del=args.how==='delete', gone=[], names=Array.isArray(args.foods)?args.foods:[args.foods];
   if(!del&&args.how!=='archive') return {ok:false,error:'how is archive or delete'};
   const {got,missed,none,more}=aiNamed(names.map(food=>({food})));
   if(none) return none;
   for(const {f,name} of got){
     if(gone.some(x=>x.f.id===f.id)) continue;
     if(del?f.isBase:isTemp(f)){ missed.push(name+(del?' (the app came with it: it can only be archived)':' (is for today only: it can only be deleted)')); continue; }
-    gone.push({f,name,n:servingsOf(f.id),skip:isExcluded(f.id),kept:[...S.custom,...S.temp].find(x=>x.id===f.id)});
+    gone.push({f,name,had:ofToday(f.id),kept:[...S.custom,...S.temp].find(x=>x.id===f.id)});
   }
   for(const {f} of gone) if(del) dropFood(f.id); else archiveFood(f.id);
   const undo=()=>{
-    const today=S.dayDate===day;
-    for(const {f,n,skip,kept} of gone){
+    for(const {f,had,kept} of gone){
       if(!del) unarchive(f);
-      else if(!getFoodById(f.id)){ if(!isTemp(f)) S.custom.push(kept); else if(today) S.temp.push(kept); }
-      if(today) backToday(f.id,n,skip);
+      else if(!getFoodById(f.id)){ if(!isTemp(f)) S.custom.push(kept); else if(S.dayDate===had.day) S.temp.push(kept); }
+      backToday(f.id,had);
     }
   };
-  return aiDayDone({[del?'deleted':'archived']:gone.map(x=>x.name),eatenToday:gone.filter(x=>x.n).map(x=>({food:x.name,servings:x.n})),...(gone.length&&{undo}),...more()});
+  return aiDayDone({[del?'deleted':'archived']:gone.map(x=>x.name),eatenToday:gone.filter(x=>x.had.n).map(x=>({food:x.name,servings:x.had.n})),...(gone.length&&{undo}),...more()});
 }
 
 function aiSetGoal(args){
