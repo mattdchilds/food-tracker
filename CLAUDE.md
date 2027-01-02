@@ -201,7 +201,7 @@ A slate is `servings`, `exCals`, `excluded`, `trackingMode`, `skipDay`, `relaxSt
 
 - A date can come by twice (ended early twice, a flight west): the second slate's food is added to that date's record. Two windows can put the same slate away at once, and that must
   not be added: `nth` in a slate says how many were before it, `times` in the record how many it holds. Whatever starts a slate sets `nth` from `slatesIn()`.
-- **End the day** writes `lk('dayShift') = {from, to}`: `todayStr()` returns `to` while the real date is still `from`. It expires by itself. The next real day can so be an earlier date; the food goes along.
+- **End the day** writes `lk('dayShift') = {from, to}`: `todayStr()` returns `to` while the real date is still `from`. It expires by itself; the next real day can be an earlier date, and the food goes along.
 - `weekWindowDates()` = today plus the latest days tracked to `QUALIFY_PCT` (90%) of goals, up to 7, without untracked and skipped ones, never past the last "Start the week over".
   `HIST` keeps raw servings, so weekly budgets re-price, plus a frozen `completionPct` and `relaxScore`.
 
@@ -233,6 +233,7 @@ every 15 s. Silent when the PC is away. That file is the backup too, older ones 
 
 - The server takes a save only on top of the newest `rev`; else the app gets the other copy and `joinDocs(base, mine, theirs)` joins them, `base` being the last common copy (`lk('sync')`).
   Field by field the later change; servings and exercise **add up**, so a wrong base counts food twice. Without one the larger number counts, past days too, and an empty day never wins.
+  A plate under a later date goes back to the real one on each device by itself (a flight west, a day ended twice): `left` and `once` there count it once.
 - So a save on its way is kept (`sent`), the server names the last it took of each device (`acks`), and one not answered goes again unchanged under the same `id`: a new one would count its food twice.
   No room for the base: IndexedDB holds it, its name stays in `lk('sync')`; `await findSync()`, then read it through `syncKept()`.
 - Copies are compared as seen from the same day (`asOf`). What a device works out by itself (`SETTLED`, frozen calories, scores) is no change (`changedSince`), or an idle PC would end the phone's day; only the score of a day over in both is.
@@ -280,7 +281,7 @@ While you work, run what the change touches. At the end once `python tools/all-c
 | `python tools/ai-check.py SEED` | 20 s | the assistant, against a stand-in as strict as OpenAI's server; an odd seed has Claude on the PC too |
 | `python tools/open-check.py` | 40 s | `docs/sw.js`: opens the app without network, on a slow or broken one, and over updates. The other checks shut the service worker out |
 | `python tools/file-check.py` | 15 s | Export, Import, the linked file: the real download and file chooser, a second window or browser saving meanwhile |
-| `python tools/pc-copy/check.py SEED` | 40 s | the server, `libraryData`, `applyLibrary`, the day's fields, the day boundary, sharing: three devices at random, a full browser, no planner |
+| `python tools/pc-copy/check.py SEED` | 40 s | the server, `libraryData`, `applyLibrary`, the day's fields, the day boundary, sharing: three devices at random, a date that comes twice, a full browser, no planner |
 | `python tools/pc-copy/both-check.py SEED` | 45 s | waiting taps, `settleSteps`, what a day holds: two devices on one day, with the planner |
 
 `solver-check` and `body-sim` cut functions out of the HTML by name: a renamed one stops them with "not found". A new button or dialog is in `press-check` by itself, a new check goes in `jobs()`.

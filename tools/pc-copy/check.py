@@ -252,6 +252,44 @@ def two_months_away(phone, up, down, data):
     same('  and the old one, back again, agrees', [pg.evaluate(see, day) for pg in (a, b)], [[True, False, ate]] * 2)
 
 
+def a_date_twice(phone, up, down, data):
+    """The day ended early twice leaves food under a date two days on, and the next morning that plate goes back to the real date, which has a record by then."""
+    def begin():
+        no_copy(data)
+        nets = [{'is': 'on'}, {'is': 'on'}]
+        dev = [phone(n) for n in nets]
+        for pg in dev:
+            pg.on('dialog', lambda d: d.accept())
+            pg.evaluate('() => setPcCopy(true)')
+        day = dev[0].evaluate("""() => { patchFood(BASE_FOODS[0].id, o => ({...o, cal: 300})); patchFood(BASE_FOODS[1].id, o => ({...o, cal: 200})); endDayNow();
+          forceAddServing(BASE_FOODS[0].id); endDayNow(); forceAddServing(BASE_FOODS[1].id); S.exCals = 30; dayChanged(); return addDays(S.dayDate, -1); }""")
+        for pg in dev + dev:
+            pg.evaluate(SETTLE)
+        return nets, dev, day
+    see = "d => [BASE_FOODS.slice(0, 3).map(f => HIST[d].servings[f.id] || 0), HIST[d].exCals, S.body.days[d].r, S.body.days[d].e, Object.keys(S.servings).length]"
+    nets, dev, day = begin()
+    dev[0].evaluate("() => { daysOn(1); rolloverIfNeeded(); }")
+    for pg in dev + dev:
+        pg.evaluate(SETTLE)
+    same('a date that comes by twice, on one device: Weight has both plates', dev[1].evaluate(see, day), [[1, 1, 0], 30, 500, 30, 0])
+    nets, dev, day = begin()
+    for n in nets:
+        n['is'] = 'off'
+    for pg, i in zip(dev, (1, 2)):
+        pg.evaluate("i => { patchFood(BASE_FOODS[2].id, o => ({...o, cal: 100})); daysOn(1); rolloverIfNeeded(); forceAddServing(BASE_FOODS[i].id); daysOn(2); rolloverIfNeeded(); }", i)
+    for n in nets:
+        n['is'] = 'on'
+    for pg in dev + dev:
+        pg.evaluate(SETTLE)
+    same('  on both, out of reach of each other: each food once', [pg.evaluate(see, day) for pg in dev], [[[1, 2, 1], 30, 800, 30, 0]] * 2)
+    nets, dev, day = begin()
+    dev[0].evaluate("() => { daysOn(1); rolloverIfNeeded(); }")
+    dev[1].evaluate("() => endDayNow()")
+    for pg in dev + dev:
+        pg.evaluate(SETTLE)
+    same('  on one, while the other ends that later day: each food once', [pg.evaluate("d => [HIST[d].servings, HIST[addDays(d, 1)].servings, S.servings].map(r => Object.values(r).filter(n => n).length)", day) for pg in dev], [[2, 0, 0]] * 2)
+
+
 def still_waiting(phone):
     """A food tapped while the planner is still at it (here it never answers), and then the day ends: it counts on that day."""
     p, q = phone(), phone()
@@ -1054,7 +1092,7 @@ def main():
         arrives('switched on before there was sharing, the copy from then too: the phone goes on, and over it', e)
         with open(os.path.join(data, 'asked.json'), encoding='utf-8') as f:
             same('the PC notes who asked and what came of it', {'PC: GET, answered', 'PC: POST, saved'} <= set(json.load(f)))
-        for part in (two_months_away, by_itself, together, own_things):
+        for part in (two_months_away, a_date_twice, by_itself, together, own_things):
             for c in browser.contexts:                               # one still open looks again a second later, and puts its old plate where these begin anew
                 c.close()
             part(phone, up, down, data)

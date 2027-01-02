@@ -1454,7 +1454,10 @@ function foodsOf(doc){ return [...BASE_FOODS.map(f=>({...f,...doc.overrides?.[f.
 // and one too old for those by then leaves its calories to Weight
 function asOf(doc, today){
   const hist=normHist(doc.hist), day=doc.day||{}, over=day.date<today, body=normBody(doc.body), cutoff=addDays(today,-HIST_KEEP);
-  if(over) hist[day.date]={...pastDay(hist[day.date],day,body.days[day.date]?.s), relaxSteps:day.relaxSteps};
+  if(over){
+    hist[day.date]={...pastDay(hist[day.date],day,body.days[day.date]?.s), relaxSteps:day.relaxSteps};
+    if(body.days[day.date]){ const {r,...o}=body.days[day.date]; body.days[day.date]=o; } // the date came by twice: r is the first plate's alone
+  }
   if(over&&day.date<cutoff) body.days[day.date]={...body.days[day.date],...frozen(hist[day.date],foodsOf(doc))};
   for(const d of Object.keys(hist)) if(d<cutoff) delete hist[d];
   return {...doc, hist, body,
@@ -1504,12 +1507,27 @@ function joinDocs(base, mine, theirs, mineLast=!base||(mine.at||0)>(theirs.at||0
   const b=base?asOf(base,today):undefined, m=asOf(mine,today), t=asOf(theirs,today);
   const rest=d=>{ if(!d) return; const {hist,day,at,...o}=d; return o; };
   const out=join(rest(b),rest(m),rest(t),mineLast), hist={};
+  // A plate under a later date goes back to the real one by itself (loadDayState): that date is then empty there, not unchanged
+  const late=base?.day?.date, left=r=>r&&b?.hist[late]&&{...r, servings:{}, temp:[], exCals:0, relaxScore:0, relaxSteps:undefined, completionPct:undefined};
   for(const d in {...t.hist,...m.hist}){
-    const x=m.hist[d], y=t.hist[d];
+    const x=m.hist[d]||(d===late&&left(t.hist[d])), y=t.hist[d]||(d===late&&left(m.hist[d]));
     hist[d]=!x||!y ? x||y : base ? joinPast(b.hist[d],x,y,mineLast,true)
       : !dayUsed(x) ? y : !dayUsed(y) ? x : joinPast(undefined,x,y,mineLast,false); // an empty day here, ended early there: what was eaten stays
   }
   const day=joinDay(b?.day,m.day,t.day,mineLast,!!base);
+  // Where both did that, each for itself, it left the later date twice and came to an earlier one twice: it counts once, where it is here
+  const from=late>today?today:late, on=(doc,d)=>(d===today?doc.day:doc.hist[d])||{};
+  const once=(of,less)=>{
+    const came=x=>Object.keys(hist).filter(d=>d<from).map(d=>[d,Math.max(0,of(on(x,d))-of(on(b,d)))]), sum=l=>l.reduce((n,[,k])=>n+k,0), there=came(t);
+    let twice=Math.min(of(on(b,from))-of(on(m,from))-of(on(t,from)), sum(came(m)), sum(there));
+    for(const [d,k] of there) if(k&&twice>0){ const n=Math.min(k,twice); less(d,n); twice-=n; }
+  };
+  if(late){ // a library file has no day
+    for(const id in on(b,from).servings) once(r=>r.servings?.[id]||0, (d,n)=>{
+      const servings={...hist[d].servings}; if(!(servings[id]-=n)) delete servings[id];
+      hist[d]={...hist[d], servings, completionPct:undefined}; });
+    once(r=>r.exCals||0, (d,n)=>{ if(on(m,d).exCals!==on(t,d).exCals) hist[d]={...hist[d], exCals:hist[d].exCals-n, completionPct:undefined}; }); // the same on both was not added up
+  }
   day.nth=slatesIn(hist[today])||undefined;
   if(day.skipDay){ day.trackingMode=true; day.relaxSteps={}; } // skipped on one, "Plan again" on the other
   day.temp=day.temp.filter(f=>{ // saved for good on one, changed on the other: one food, with both
