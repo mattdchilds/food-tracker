@@ -147,7 +147,7 @@ list, and asks first; only a temporary food goes unasked, with Undo. A dialog is
 - **One can stay open for days**, and `S` be loaded anew under it: at a new day or another window's save `refreshDialog()` draws again or closes what speaks of today.
   What a dialog saves it looks up in `S` then, by id, never by place in a list, and it writes only the fields that were changed (`changes(form)`).
   A list there must hold what is stored, also when that is gone (`catOpts`): else it shows its first line, and Save stores that.
-- `settleSteps()` waits while one is open, so `closeModal()` ends with a `render()`.
+- `settleSteps()` waits while one is open, the chat excepted, so `closeModal()` ends with a `render()`.
 - A swipe stays in it (`overscroll-behavior` on `#overlay` and `.mbox`): else the page behind slides, and a pull at its top reloads the app. A scroll that begins on a slider puts its number back (`_slid`).
 
 **Taps that wait.** A tap made while the check runs, the first food of a day too, is kept in `_waiting`, named in the banner, and taken as a fresh tap after (`nextTap`).
@@ -261,12 +261,13 @@ OpenAI Responses API, key and model in localStorage; `prevId` chains turns. Tool
 - **Photos** (`aiPhoto`) are drawn anew at 1,600 px as JPEG, without the place in the file, kept only in the open chat.
   The file field needs `capture`: Android 14 has no camera without.
 - `AI.owed`: tool results the server has not had yet (a connection cut halfway). It refuses every message until they come.
-- A message that never got there comes back (`AI.unsent`); every ask ends in words, a tool's result or a ⚠ line. New chat ends one under way (`AI.ask`). The line of a tool has the numbers, and the prompt forbids repeating them: no words after it is no fault.
+- A message that never got there comes back (`AI.unsent`); every ask ends in words, a tool's result or a ⚠ line. New chat ends one under way (`AI.ask`). A tool's line has the numbers, so no words after it is no fault.
 - Another key or model in Setup ends the thread (`aiForget`). An answer on its way still does what it asks, but hands on no thread (`AI.thread`).
 - `aiFoods()` gives every food a name of its own ("Chili (temp 2)") for the prompt, the tools and `aiFindFood`. Only the whole name changes a food, as it was last told (`AI.told`); a part goes back as missed, with the names it is in.
   A temporary food saved for good moves from `S.temp` to `S.custom` under its id, whichever tool asks: a second one would leave what was eaten on the first.
 - It does what he says he did (his ask: eaten, exercise, a weigh-in, archive, delete, move, a goal's number), and only when his own message says so. What he ate counts without the question a tap gets (`aiServe`); a new day since the message logs nothing (`aiLate`).
-  Nothing asks before a delete, so its line in the chat has Undo: a function in the tool's result, which JSON leaves out of what the assistant is told.
+  A delete asks nothing, so its line has Undo: a function in the tool's result (`food` is one too), which JSON keeps from the assistant.
+- **Add to today** under a food it added (his ask) is a tap on its card: it may wait, and a question over the chat goes back to it (`_toChat`, with what was typed). Of the taps that wait, only those foods' are taken while the chat is open.
 
 ## Testing
 

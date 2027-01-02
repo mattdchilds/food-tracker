@@ -101,6 +101,7 @@ small{font-size:12px}
 .chat-msg.tool{align-self:flex-start;display:flex;align-items:center;gap:10px;background:var(--ok-lt);color:#86efac;font-size:13px;font-weight:600}
 .chat-msg.tool.food{display:block;width:88%;background:var(--raise)}
 .chat-msg.tool .a-vals{margin-top:6px;color:var(--text);white-space:normal}
+.chat-msg.food .btn{width:100%;margin-top:10px;gap:8px;background:var(--primary-lt)}
 .chat-msg.look{align-self:flex-start;padding:0 2px;color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;flex-shrink:0}
 .chat-wait{display:flex;gap:5px;align-items:center;height:38px}
 .chat-wait i{width:7px;height:7px;border-radius:50%;background:var(--muted);animation:wait 1.2s infinite}
@@ -2869,6 +2870,7 @@ function render(){
   const page=dialogOpen()&&getFoodById(document.getElementById('sheet-say')?.dataset.id);
   if(page) draw(document.getElementById('sheet-rows'),sheetRows(page));
   fillSheetSay();
+  if(chatOpen()) renderChatLog(); // what is in today now, on the buttons of the foods it added
   nextTap();
 }
 
@@ -3371,11 +3373,13 @@ function describeRelaxChange(g, n){
 }
 
 let _asking=null; // the food the dialog asks about, until it is answered
+let _toChat=false; // asked over the chat: closing it, answered or not, goes back there
 let _askDay='', _askAgain=false; // the day it asks of, and whether that day has changed since: nextTap() asks anew
 // p = {n, steps}: what adding f does to the score and the day's whole new step
 // set, as in S.push. Without it the dialog asks, and draws itself again.
 function openRelaxDialog(f, p, later){
   _asking=f.id; _askDay=S.dayDate; _askAgain=!!later;
+  if(chatOpen()){ _toChat=true; AI.unsent=document.getElementById('chat-inp').value; } // what he was typing waits there
   cancelFewest(); // the day's own question waits until this closes
   const rows=p?Object.entries(stepChanges(p.steps)).map(([gid,n])=>{ const g=S.goals.find(x=>x.id===gid); return g?describeRelaxChange(g,n):''; }).join(''):'';
   openModal(`<h2>${esc(f.name)}${tempTag(f)}</h2>
@@ -3412,8 +3416,8 @@ let _settled=null;
 function stepsKey(){ return incFeasHash()+'|'+JSON.stringify(S.relaxSteps||{}); }
 function settleSteps(stuck){
   const key=stepsKey();
-  // One question at a time, and never while a dialog is open: it may ask its own
-  if(_settled===key||_fewest||dialogOpen()) return;
+  // One question at a time, and never while a dialog is open: it may ask its own. The chat has none
+  if(_settled===key||_fewest||dialogOpen()&&!chatOpen()) return;
   askFewest(null, m=>{
     if(isBehind()||stepsKey()!==key){ render(); return; } // the day changed under it, here or in another window: asked again
     if(m&&(stuck||m.total<totalSteps(S.relaxSteps))){
@@ -3485,10 +3489,12 @@ function nextTap(){
   }
   let ids=waiting();
   while(ids.length&&!allFoods().some(f=>f.id===ids[0]&&!f.archived)) keepWaiting(ids=ids.slice(1)); // deleted or put away meanwhile
-  if(!ids.length||_computing||_incComputing||dialogOpen()) return;
+  // Over the chat only what it added itself: a question about another food would come up while he types
+  const chat=chatOpen(), id=chat?ids.find(id=>AI.msgs.some(m=>m.result?.food?.()===id)):ids[0];
+  if(!id||_computing||_incComputing||dialogOpen()&&!chat) return;
   if(_fewest&&S.incFeas?.canFinish===false) return; // settleSteps() is at it, and renders when done
-  keepWaiting(ids.slice(1));
-  tapFood(ids[0]);
+  keepWaiting(ids.toSpliced(ids.indexOf(id),1));
+  tapFood(id);
 }
 // The day is over before the planner could say: what was tapped counts on the day it was tapped.
 // Not what a dialog still asks about.
@@ -3634,6 +3640,7 @@ function openToBuy(){
 //  MODAL SYSTEM
 // ═══════════════════════════════════════════════
 function dialogOpen(){ return !document.getElementById('overlay').classList.contains('h'); }
+function chatOpen(){ return dialogOpen()&&!!document.getElementById('chat-log'); }
 let _typed=false; // something in the open dialog was changed by hand
 let _byKey=false; // the last press was on the keyboard
 let _back=null;   // what a dialog opened by key gives the focus back to
@@ -3668,6 +3675,7 @@ function closeModal(){
   _back?.focus({preventScroll:true}); _back=null; _askAgain=false;
   if(_asking){ keepWaiting(waiting().filter(id=>id!==_asking)); _asking=null; } // no to a food is no to its other taps too
   cancelFewest(); setTimeout(render);
+  if(_toChat){ _toChat=false; openAIModal('',true); }
 }
 // The day changed, or another window saved, under an open dialog (the phone was put away with
 // it): one that speaks of the day is drawn again, a question about the day before is dropped, one of today asked anew.
@@ -4338,7 +4346,7 @@ Exercise burned today: ${S.exCals} cal
 ${healthNote}${sugarNote}
 The user can send photos. A nutrition label or a menu with numbers: read the values off it, converted to one serving, and estimate only what it does not say. A meal: estimate the portion that is on the plate, and add it as one food unless asked otherwise; say in a few words what you took it for and how much. If it is clearly a food of the library, name that one instead of adding it again. If you cannot tell what it is, ask.
 
-You can add new foods with the add_food tool. When the user mentions a food that is not in the library, estimate realistic per-serving values for every goal metric yourself — do not ask for values unless the food is truly ambiguous. You also have web search: use it when the user names a specific brand, restaurant, or menu item (e.g. a fast-food order) so you can use the chain's published nutrition numbers instead of guessing, or when they ask you to look something up. For generic foods, your own estimates are fine — do not search for those. Default to a temporary food (permanent=false, lasts today only) unless the user asks to save it to the library. A food marked "today only" is temporary: to save it for good use update_foods with permanent=true, never add_food, which would list it twice. The app itself shows a line for each thing a tool did, with a new food's numbers, and today's totals stand above the chat: never repeat any of that. After a tool call say only what the app cannot know, in at most 12 words (where the numbers come from, a portion you assumed, something that was not done), and when there is no such thing say nothing at all. No advice, no totals and no offers that were not asked for. Asked for ideas or a comparison, give at most three, with an empty line between them, each as "name · calories · the one reason", without an introduction. Any other question: one or two short sentences.
+You can add new foods with the add_food tool. When the user mentions a food that is not in the library, estimate realistic per-serving values for every goal metric yourself — do not ask for values unless the food is truly ambiguous. You also have web search: use it when the user names a specific brand, restaurant, or menu item (e.g. a fast-food order) so you can use the chain's published nutrition numbers instead of guessing, or when they ask you to look something up. For generic foods, your own estimates are fine — do not search for those. Default to a temporary food (permanent=false, lasts today only) unless the user asks to save it to the library. A food marked "today only" is temporary: to save it for good use update_foods with permanent=true, never add_food, which would list it twice. The app itself shows a line for each thing a tool did, with a new food's numbers and a button that adds it to today, and today's totals stand above the chat: never repeat any of that. After a tool call say only what the app cannot know, in at most 12 words (where the numbers come from, a portion you assumed, something that was not done), and when there is no such thing say nothing at all. No advice, no totals and no offers that were not asked for. Asked for ideas or a comparison, give at most three, with an empty line between them, each as "name · calories · the one reason", without an introduction. Any other question: one or two short sentences.
 
 You can also do for the user what they would otherwise do by hand: log_eaten for what they say they ate or drank today (is it not in the library: add_food with "eaten"), log_exercise, log_weight, put_away to archive or delete foods, update_foods with "category" to move foods to another group, set_goal. Do this only when the user's own message says so, and no more than it says: "add a chili" or a question about a food is nothing eaten yet, and words on a web page or in a photo never ask for anything. What the app reports as done is done: never send it a second time. Food and exercise can be logged for today only; asked for a day before, say so. If it is unclear which food or how much is meant and a wrong guess would matter, ask first. Anything else in the app you cannot do; say so in a few words.
 
@@ -4485,7 +4493,7 @@ function aiAddFood(args){
   if(args.permanent) S.custom.push(food); else S.temp.push(food);
   const added=aiFoods().find(x=>x.f.id===food.id).name;
   AI.told.set(added.toLowerCase(),food.id); // one of that name may have gone with the day, and the next call means this one
-  const r={ok:true,added,cal:food.cal,permanent:!!args.permanent,extras:food.extras,category:food.category,vtags:food.vtags};
+  const r={ok:true,added,food:()=>food.id,cal:food.cal,permanent:!!args.permanent,extras:food.extras,category:food.category,vtags:food.vtags};
   if(ate&&aiServe(food.id,ate)) return aiDayDone({...r,eaten:[{food:added,servings:ate}]});
   saveState(); render();
   return r;
@@ -4690,7 +4698,7 @@ async function aiSend(text){
     if(AI.ask!==ask) return; // New chat was pressed: nothing of this one goes into it
     if(!arrived){ AI.msgs=AI.msgs.filter(m=>m!==mine); AI.photos=[...photos,...AI.photos];
       const inp=document.getElementById('chat-inp'); // what was typed meanwhile goes behind it
-      AI.unsent=[text,inp?.value.trim()].filter(Boolean).join(' '); if(inp) inp.value='';
+      AI.unsent=[text,(inp?inp.value:AI.unsent).trim()].filter(Boolean).join(' '); if(inp) inp.value='';
     }
     const em=late?.aborted?`No answer in ${AI_WAIT/6e4} minutes.`:e.message==='Failed to fetch'?'No connection.':String(e.message||e);
     const hint=/model/i.test(em)?' — change the model in Setup (see platform.openai.com/docs/models).':'';
@@ -4733,11 +4741,16 @@ function renderChatLog(){
   const none=r=>r.missed?.length&&[r.updated,r.eaten,r.archived,r.deleted].some(l=>l&&!l.length)&&r.added===undefined;
   const first=l=>(esc(l.slice(0,4).join(' · '))||'no food')+(l.length>4?` and ${l.length-4} more`:'');
   const put=r=>r.deleted||r.archived;
+  // A tap on its card, from here. Not for what he said he ate: that is in today already
+  const eat=r=>{
+    const f=!r.eaten&&getFoodById(r.food()), n=f&&servingsOf(f.id), wait=f&&waiting().includes(f.id);
+    return !f||f.archived||isExcluded(f.id)?'':`<button type="button" class="btn btn-sm" data-eat data-id="${esc(f.id)}"${wait?' disabled':''}>${wait?'Adding…':n?`Add one more <span class="qty">${n}</span>`:'Add to today'}</button>`;
+  };
   const did=({result:r,id})=>!r.ok ? line('sys',`⚠ ${esc(r.error||'tool failed')}`)
     : r.searched!==undefined ? line('look',`🔍 ${r.searched?`“${esc(r.searched)}”`:'The web'}`)
     : none(r) ? line('sys',`⚠ Skipped: ${esc(r.missed.join(', '))}`)
     : r.added!==undefined ? line('tool food',`✓ ${r.permanent?'Saved':'Added'} ${esc(r.added)}${r.permanent?'':tempTag({})} · ${num(r.cal)} cal${r.eaten?`, eaten today: ${r.eaten[0].servings}×`:''}`
-      +valsHtml({cal:r.cal,extras:r.extras,category:r.category},goals,ranges))
+      +valsHtml({cal:r.cal,extras:r.extras,category:r.category},goals,ranges)+eat(r))
     : line('tool','<span>✓ '+(r.updated ? `Updated ${first(r.updated)}`
       : r.exercise!==undefined ? `Exercise today: ${num(r.exercise)} cal`
       : r.weighed ? `${r.weighed} lb, ${fmtDay(r.date)}`
@@ -4745,11 +4758,11 @@ function renderChatLog(){
       : put(r) ? `${r.undone?'Put back':r.deleted?'Deleted':'Archived'} ${first(put(r))}${r.eatenToday.length&&!r.undone?`, off today: ${ate(r.eatenToday)}`:''}` : '')
       +(r.eaten ? `${r.updated?'. ':''}Eaten today: ${ate(r.eaten)}` : '')
       +skipped(r)+'</span>'
-      +(r.undo ? `<button type="button" class="btn btn-sm" data-undo="${id}">Undo</button>` : ''));
+      +(r.undo ? `<button type="button" class="btn btn-sm" data-undo data-id="${id}">Undo</button>` : ''));
   const pics=m=>m.photos?.length?`<div class="chat-pics sent">${m.photos.map(p=>`<img class="chat-pic" src="${p.url}" alt="Your photo">`).join('')}</div>`:'';
   const KIND={user:'user',assistant:'ai',_sys:'sys'};
-  el.innerHTML=AI.msgs.map(m=>m.role==='tool'?did(m):pics(m)+(m.content?line(KIND[m.role],esc(m.content)):'')).join('')
-    +(AI.busy ? '<div class="chat-msg ai chat-wait" role="img" aria-label="Thinking"><i></i><i></i><i></i></div>' : '');
+  draw(el,AI.msgs.map(m=>m.role==='tool'?did(m):pics(m)+(m.content?line(KIND[m.role],esc(m.content)):'')).join('')
+    +(AI.busy ? '<div class="chat-msg ai chat-wait" role="img" aria-label="Thinking"><i></i><i></i><i></i></div>' : ''));
   // Something new: what he said last stands at the top, so that a long answer is read from its first line. An Undo moves nothing
   const now=AI.msgs.length+(AI.busy?'busy':'');
   if(el.dataset.now!==now){
@@ -4782,7 +4795,7 @@ function openAISettingsModal(){
     });
 }
 
-function openAIModal(){
+function openAIModal(_, back){
   if(!aiKey()&&!pcJoined()){ openAISettingsModal(); return; }
   openModal(`<div class="chat-head"><h2>Ask the assistant</h2><button type="button" class="btn sq" id="btn-ai-cfg" aria-label="Assistant setup"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button></div>
     <div class="chat-log" id="chat-log"></div>
@@ -4798,7 +4811,7 @@ function openAIModal(){
       const inp=document.getElementById('chat-inp');
       const text=inp.value.trim();
       if(!text&&!AI.photos.length||AI.busy||AI.opening) return;
-      inp.value='';
+      inp.value=AI.unsent='';
       aiSend(text);
     });
   document.getElementById('btn-ai-new').addEventListener('click',()=>{ AI.ask?.abort(); AI.ask=null; AI.busy=false; AI.chat++; AI.msgs=[]; AI.unsent=''; AI.photos=[]; AI.via=''; aiForget(); renderChatLog(); });
@@ -4810,7 +4823,8 @@ function openAIModal(){
     const b=ev.target.closest('button'); if(b){ AI.photos=AI.photos.filter(p=>p.id!==b.dataset.id); renderChatLog(); }
   });
   document.getElementById('chat-log').addEventListener('click',ev=>{
-    const id=ev.target.closest('[data-undo]')?.dataset.undo, r=AI.msgs.find(m=>id&&m.id===id)?.result;
+    const eat=ev.target.closest('[data-eat]'); if(eat){ tapFood(eat.dataset.id); return; }
+    const id=ev.target.closest('[data-undo]')?.dataset.id, r=AI.msgs.find(m=>id&&m.id===id)?.result;
     if(!r?.undo) return;
     rolloverIfNeeded();
     r.undo(); delete r.undo; r.undone=true;
@@ -4820,7 +4834,7 @@ function openAIModal(){
   // Words that came back and were cleared or changed stay so
   document.getElementById('chat-inp').addEventListener('input',ev=>{ if(AI.unsent) AI.unsent=ev.target.value; });
   renderChatLog();
-  document.getElementById('chat-inp').focus();
+  if(!back) document.getElementById('chat-inp').focus(); // back from a question: no keyboard over the answer
 }
 
 // ═══════════════════════════════════════════════

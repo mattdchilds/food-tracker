@@ -313,6 +313,52 @@ def asked_anew(pg, idle, fault):
             fault('the day changed by %s under a question: %d added, %d steps held, the button said %s' % (how, big, held, n))
 
 
+def added_in_chat(pg, idle, fault, shot=None):
+    """The button under a food the assistant added: a tap on its card, from the chat. It waits for the planner, asks when the food does not fit, and the chat comes back with what was typed."""
+    pg.evaluate("""() => { closeModal(); HIST = {}; S.goals = mergeGoals([]); S.servings = {}; S.excluded = {}; S.relaxSteps = {}; S.temp = []; S.trackingMode = S.skipDay = false; S.exCals = 0; S.body.on = false;
+      S.custom = [['qa', 300], ['qb', 200], ['qc', 400]].map(([id, cal]) => ({id, name: id, cal, maxServings: 9, extras: {}, category: ''}));
+      S.goals.find(g => g.id === 'cal').goal = 2000; S.goals.forEach(g => { if (g.id !== 'cal') g.enabled = false; }); dayChanged();
+      AI.msgs = [{role: 'user', content: 'A soup and a cake'}]; AI.day = S.dayDate; openAIModal();
+      const call = (name, a) => ({type: 'function_call', name, call_id: name, arguments: JSON.stringify(a)});
+      aiTake([call('add_food', {name: 'Soup', cal: 300, extras: {}}), call('add_food', {name: 'Cake', cal: 2600, extras: {}, permanent: true}), call('add_food', {name: 'Eaten', cal: 100, extras: {}, eaten: 1})]);
+      renderChatLog(); document.getElementById('chat-inp').value = 'half a wo'; }""")
+    says = lambda: pg.evaluate("""() => ({chat: chatOpen(), asks: dialogOpen() && !!document.getElementById('btn-relax-add'), field: document.getElementById('chat-inp')?.value, buttons: [...document.querySelectorAll('[data-eat]')].map(b => b.innerText.replace(/\\s+/g, ' ').trim()),
+      ate: Object.fromEntries(allFoods().filter(f => servingsOf(f.id)).map(f => [f.name, servingsOf(f.id)]))})""")
+
+    def calm(ready):
+        for _ in range(400):
+            if pg.evaluate("!_computing && !_incComputing && !_fewest && !_waiting.length") and ready(says()):
+                return
+            pg.wait_for_timeout(20)
+
+    def want(what, **to):
+        now = says()
+        if any(now[k] != v for k, v in to.items()):
+            fault('food added in the chat, %s: %s, and not %s' % (what, now, to))
+
+    want('before', buttons=['Add to today', 'Add to today'], ate={'Eaten': 1})
+    pg.locator('[data-eat]').first.click()                       # while the planner is still at the new foods
+    calm(lambda n: 'Soup' in n['ate'])
+    want('one that fits', chat=True, field='half a wo', buttons=['Add one more 1', 'Add to today'], ate={'Eaten': 1, 'Soup': 1})
+    for answer in ('.btn-cancel', '#btn-relax-add'):
+        pg.evaluate('_press = null')
+        pg.locator('[data-eat]').last.click()
+        calm(lambda n: n['asks'] and pg.evaluate("!document.getElementById('relax-wait')"))
+        want('one that does not fit', chat=False, asks=True)
+        if shot and answer == '.btn-cancel':
+            pg.screenshot(path=shot + '-asks.png')
+        pg.evaluate('_press = null')
+        pg.click('#mbox ' + answer)
+        calm(lambda n: n['chat'])
+        want('after ' + answer, chat=True, field='half a wo', buttons=['Add one more 1', 'Add to today' if answer == '.btn-cancel' else 'Add one more 1'], ate={'Eaten': 1, 'Soup': 1, **({} if answer == '.btn-cancel' else {'Cake': 1})})
+        if shot:
+            pg.screenshot(path=shot + answer.strip('.#') + '.png')
+    pg.evaluate("() => { aiExecTool('put_away', {foods: ['Soup'], how: 'delete'}); renderChatLog(); }")
+    want('deleted since', buttons=['Add one more 1'])
+    pg.evaluate("() => { closeModal(); AI.msgs = []; AI.unsent = ''; }")
+    idle()
+
+
 def main():
     a = argparse.ArgumentParser()
     a.add_argument('seed', nargs='?', type=int, default=1)
@@ -384,6 +430,7 @@ def main():
         if not a.wide:
             real_touch(b, html, lib, fault)
         asked_anew(pg, settle, fault)
+        added_in_chat(pg, settle, fault)
         pg.evaluate("d => { S.custom = []; S.goals = mergeGoals([]); S.body.weights = []; if (d) applyLibrary(d); saveState(); }", lib)
         pg.evaluate("t => { S.servings = {}; S.trackingMode = t; saveState(); render(); document.activeElement.blur(); scrollTo(0, 0); }", pg.evaluate('__tracked'))
         start, n, reloads = time.time(), 0, 0
