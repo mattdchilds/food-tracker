@@ -91,7 +91,9 @@ label.row{cursor:pointer}
 .cmp .a-vals small{font-size:12.5px}
 .hidden{display:none}
 small{font-size:12px}
-.chat-log{display:flex;flex-direction:column;gap:8px;max-height:55dvh;overflow-y:auto;margin-bottom:12px;padding-right:2px}
+/* the keyboard takes half the screen: the chat gives way, or the buttons lie over the field */
+.mbox:has(>.chat-log){display:flex;flex-direction:column}.mbox>.chat-log~*{flex-shrink:0}
+.chat-log{display:flex;flex-direction:column;gap:8px;max-height:55dvh;min-height:80px;overflow-y:auto;margin-bottom:12px;padding-right:2px}
 .chat-msg{border-radius:12px;padding:9px 12px;font-size:14px;line-height:1.45;max-width:88%;white-space:pre-wrap;overflow-wrap:break-word}
 .chat-msg.user{align-self:flex-end;background:var(--primary);color:#fff}
 .chat-msg.ai{align-self:flex-start;background:var(--raise)}
