@@ -3244,7 +3244,9 @@ function renderFoods(feas){
 }
 
 // A tap on a card: add it, or offer to loosen the goals it does not fit
+let _tempWas=[]; // the temporary foods of the day that this very press found over: the one he tapped comes along
 function tapFood(id){
+  const was=!getFoodById(id)&&_tempWas.find(x=>x.id===id); if(was) S.temp.push(was);
   const f=getFoodById(id); if(!f) return;
   if(isExcluded(id)){ openFoodSheet(id); return; }
   if(S.trackingMode||computeFeasibility()[id]!==false){ addServing(id); return; }
@@ -4805,8 +4807,13 @@ document.addEventListener('click',ev=>{
 // The day ended, or another window saved, and this one has not looked yet (it does each minute): that first, or what
 // is added goes on the day before. What takes off, skips or ends means the day still on the screen, and goes there
 document.addEventListener('click',ev=>{
-  if(!isBehind()&&ev.target.closest('[data-act=less],[data-act=del],[data-act=skip],[data-act=endday],[data-act=resetday]')) return;
-  if(rolloverIfNeeded()) render();
+  const old=ev.target.closest('[data-act=less],[data-act=del],[data-act=skip],[data-act=endday],[data-act=resetday]'), day=S.dayDate, temp=S.temp;
+  _tempWas=[];
+  if(old&&!isBehind()||!rolloverIfNeeded()) return;
+  render();
+  if(S.dayDate===day) return;
+  _tempWas=temp;
+  if(old){ ev.stopImmediatePropagation(); if(dialogOpen()) closeModal(); } // another window went on to the new day: that one it must not touch
 },true);
 document.addEventListener('click',ev=>{
   const on=q=>ev.composedPath().find(e=>e.matches?.(q)), a=on('[data-act]'); // the path, as what was pressed may have been drawn anew just now

@@ -20,7 +20,7 @@ Candidate free-time work, one line each.
 - [low] **A photo already on the phone cannot be sent to the assistant.** By design, 2026-12-28: the camera button opens the camera only, so a screenshot of a menu stays out (the PC takes any picture). A long press, or Android's own choice between both: he would see it, a proposal.
 - [low] **White words on the blue buttons are a little faint.** Measured 2026-12-28: a contrast of 3.2, and 4.5 is what small text wants (Save, Log, Send). A darker blue behind them: he would see it, a proposal.
 - [low] **The list of orders above the foods is small for a finger.** Measured 2026-12-28: 32 pixels high, and just under it a miss adds a food. Taller, it moves the first cards down: a proposal.
-- [low] **Two open windows saving almost at once can lose a food.** Cause found 2027-01-02: the window he is not using saves by itself once its planner has the fewest steps (`settleSteps`), and Chrome tells it of the other's save some 20 ms late, so `isBehind()` says no and its old copy goes over the new food. Caught in `ai-check` 7002 (about 1 run in 6): 2 ms after the first window's save. Most likely `ai-check` 124 too. To mend: that save must not write what it did not work out itself, or only the window in use does it.
+- [low] **Two open windows saving almost at once can lose a food.** Cause found 2027-01-02: the window he is not using saves by itself once its planner has the fewest steps (`settleSteps`), and Chrome tells it of the other's save some 20 ms late, so `isBehind()` says no and its old copy goes over the new food. Caught in `ai-check` 7002 (1 run in 7): 2 ms after the first window's save. Most likely `ai-check` 124 too. To mend: that save must not write what it did not work out itself, or only the window in use does it.
 - [low] **OpenAI's answers can show raw signs and long web addresses.** Read in the code, 2026-12-28: they are put up as plain text, so a word in bold comes with its stars, a source with its whole address. Claude is told to write neither; only for when the PC is away. He would see it: a proposal.
 - [low] **A sodium limit of 0 is loosened one milligram at a time.** Seen 2026-12-28: a card then says +748, and calories, protein and fiber give way instead (a step is a tenth of the goal, and of 0 that is 1). Nobody eats no sodium, so rare; a step fit for the unit would do it. He would see it, a proposal.
 - [low] **After more than a year without a weigh-in, the next one starts the weight estimate over.** By the rule, 2026-12-28: the year counts back from the last weigh-in, so a new one after such a gap stands alone and the burn is the formula's again. Cannot happen before 2028.
@@ -43,6 +43,8 @@ Candidate free-time work, one line each.
 
 - [low] Proposal: Save in Weight says nothing when it is done: the dialog stays open and, with nothing changed, looks exactly the same (2026-12-24, `press-check` seed 31). Close it like the other dialogs, or a mark on the button.
 
+- [low] **A fresh browser after two months misses a day in Weight.** Read in the code and by Codex, 2027-01-02: `asOf` folds the day of the PC's copy and drops it as over 60 days old before `body.days` has it. In a browser that held that day itself it is right since v125.
+
 ## Done and dead ends
 
 Newest first: date, item, what came of it. Older than these: **In short**, below.
@@ -53,8 +55,11 @@ Newest first: date, item, what came of it. Older than these: **In short**, below
   The same look ends a loss between two windows: a press within 100 ms of the other window's save put the old copy over it (steps and a weigh-in gone on v124).
   After 61 days away the last day's calories reach Weight before the past days drop it.
   Proof: eleven presses by hand on both builds; `days-check` presses before the app has looked, and stays away two months once: seven kinds of fault on v124, none now. `all-check` 7001: 16 of 17 clean.
-  The other, `ai-check` 7002, comes and goes: 3 of 19 runs here, none of 11 on v124, but a log of every save caught it, and it is no press: the second window's own save, in code this did not touch (Menu).
-  Not covered: his phone; another device that sees that day first after 61 days still drops it without its calories (read in the code, `asOf`).
+  The other, `ai-check` 7002, comes and goes: 3 of 21 runs here, none of 12 on v124, but a log of every save caught it, and it is no press: the second window's own save, in code this did not touch (Menu).
+  Codex: three finds. Two true, played before and after, mended: with another window already on the new day, an old "End the day", − or Reset still touched that new day; a food for today only, tapped after midnight, went nowhere (it comes along to today now).
+  The third, a fresh browser after two months away, is on the Menu. After these mends `press` 7011 and 7012, `plan` 7011 and 7012, `days` 7011 to 7013, `names`: clean; the rest not run again.
+  `days` 7012 had one fault, the check's own: past a year it expected days that Weight drops by its rule.
+  Not covered: his phone.
 
 - **2027-01-01, lead of the search for faults where two windows or devices change something.** `CACHE_VERSION` v124.
   Codex: two finds, both true, each played on v123 first, then mended.

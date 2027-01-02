@@ -150,7 +150,9 @@ def main():
                     same(f'a past day', [str(d), h['plate'], h['ex'], h['steps'], h['kcal']], [str(d), r['plate'], r['ex'], r['steps'], round(books.kcal(r['plate']))])
                     if books.log.get(d, {}).get('r', 0) < 700 and h['pct'] >= .9:
                         fault('a day hardly logged counts for the week', f'{d}: {h}')
-            same('the calories for the weight estimate', {d: {k: v for k, v in r.items() if k != 'g'} for d, r in s['log'].items()}, {str(d): r for d, r in sorted(books.log.items())})
+            year = str(max((d for d in books.weighed if d <= books.day), default=books.day) - timedelta(365))     # older ones go, at the next new day
+            same('the calories for the weight estimate', {d: {k: v for k, v in r.items() if k != 'g'} for d, r in s['log'].items() if d >= year},
+                 {str(d): r for d, r in sorted(books.log.items()) if str(d) >= year})
             same('the weigh-ins', s['weights'], len(books.weighed))
             if set(books.past) <= set(iso):
                 week = books.week({d: r['pct'] for d, r in iso.items()})
